@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# 平台目录不提交：CI 每次用 flutter create 生成 android/ios，只取平台壳，不覆盖 lib/。
+set -euo pipefail
+
+ORG="dev.ink"
+NAME="moxianji"
+TMP=".scaffold"
+
+rm -rf "$TMP"
+flutter create --project-name "$NAME" --org "$ORG" --platforms=android,ios "$TMP"
+cp -r "$TMP/android" .
+cp -r "$TMP/ios" .
+rm -rf "$TMP"
+
+# iOS 相册权限说明：image_picker 选图需要
+if [[ "$(uname)" == "Darwin" && -f ios/Runner/Info.plist ]]; then
+  /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 选择相册里的图片用作墨线机图片位" ios/Runner/Info.plist \
+    || /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription 选择相册里的图片用作墨线机图片位" ios/Runner/Info.plist
+fi

@@ -1,0 +1,21 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+pubspec.lock.bak
+
+# 平台目录由 CI 里的 flutter create 生成，不提交
+/android/
+/ios/
+/macos/
+/linux/
+/windows/
+/web/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store
