@@ -26,10 +26,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
+      - name: 发布 APK 到 Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: moxianji-android
-          path: build/app/outputs/flutter-apk/app-release.apk
+          tag_name: v0.1.0
+          name: 墨线机 v0.1.0（内测）
+          body: |
+            第一屏原型：白/浅灰、圆角；个人卡、图片位、底部 dock。
+
+            - `app-release.apk`：Android 直接安装
+            - `moxianji-ios-unsigned.zip`：iOS 无签名包，装机需用你自己的 Apple 账号重签
+          files: build/app/outputs/flutter-apk/app-release.apk
 
   ios:
     runs-on: macos-15
@@ -46,28 +53,9 @@ jobs:
         run: flutter build ios --release --no-codesign
       - name: 打包 Runner.app
         run: cd build/ios/iphoneos && zip -qry ../../../moxianji-ios-unsigned.zip Runner.app
-      - uses: actions/upload-artifact@v4
-        with:
-          name: moxianji-ios-unsigned
-          path: moxianji-ios-unsigned.zip
-
-  release:
-    needs: [android, ios]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-      - name: 发布到 Releases
+      - name: 发布 iOS 包到 Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.${{ github.run_number }}
-          name: 墨线机 v0.1.${{ github.run_number }}
-          body: |
-            第一屏原型（白/浅灰、圆角；个人卡、图片位、dock）。
-
-            - `app-release.apk`：Android 直接安装
-            - `moxianji-ios-unsigned.zip`：iOS 无签名包，装机需用你自己的 Apple 账号重签
-          files: |
-            artifacts/moxianji-android/app-release.apk
-            artifacts/moxianji-ios-unsigned/moxianji-ios-unsigned.zip
+          tag_name: v0.1.0
+          name: 墨线机 v0.1.0（内测）
+          files: moxianji-ios-unsigned.zip
