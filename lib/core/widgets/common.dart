@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../store.dart';
-import '../theme.dart';
+import '../kernel.dart';
+import '../../theme.dart';
 
-/// 模拟小手机的状态栏：时间、信号、电量。
+/// 模拟小手机的状态栏：时间、信号、电量、模型状态。
 class SimStatusBar extends StatefulWidget {
   const SimStatusBar({super.key, this.onRightTap});
 
@@ -33,15 +33,12 @@ class _SimStatusBarState extends State<SimStatusBar> {
     super.dispose();
   }
 
-  String get _clock {
-    final h = _now.hour.toString().padLeft(2, '0');
-    final m = _now.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
+  String get _clock =>
+      '${two(_now.hour)}:${two(_now.minute)}';
 
   @override
   Widget build(BuildContext context) {
-    final connected = AppStore.instance.apiKey.trim().isNotEmpty;
+    final connected = Kernel.instance.connected;
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 10, 18, 4),
       child: Row(
@@ -108,7 +105,7 @@ class _SimStatusBarState extends State<SimStatusBar> {
   }
 }
 
-/// 小手机里每个应用页的统一外壳：状态栏 + 页头 + 内容。
+/// 小手机里每个应用页的统一外壳。
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
@@ -132,7 +129,10 @@ class AppPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
           child: Row(
             children: [
-              _RoundButton(icon: Icons.arrow_back_ios_new_rounded, onTap: onBack),
+              RoundTapButton(
+                icon: Icons.arrow_back_ios_new_rounded,
+                onTap: onBack,
+              ),
               const SizedBox(width: 10),
               Text(
                 title,
@@ -160,21 +160,6 @@ class RoundTapButton extends StatelessWidget {
     required this.onTap,
     this.color = inkInk,
   });
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => _RoundButton(
-        icon: icon,
-        onTap: onTap,
-        color: color,
-      );
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.onTap, this.color = inkInk});
 
   final IconData icon;
   final VoidCallback onTap;
@@ -250,8 +235,6 @@ class EmptyHint extends StatelessWidget {
 }
 
 String two(int n) => n.toString().padLeft(2, '0');
-
-String formatDate(DateTime d) => '${d.year}.${two(d.month)}.${two(d.day)}';
 
 String weekdayName(DateTime d) {
   const names = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];

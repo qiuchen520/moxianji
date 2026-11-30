@@ -1,38 +1,102 @@
 import 'package:flutter/material.dart';
 
-import '../llm.dart';
-import '../models.dart';
-import '../store.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../../core/app_mode.dart';
+import '../../core/llm.dart';
+import '../../core/models.dart';
+import '../../core/plugin.dart';
+import '../../core/services.dart';
+import '../../core/slot.dart';
+import '../../core/storage.dart';
+import '../../core/widgets/common.dart';
+import '../../theme.dart';
 
-/// 砚友：角色列表 + 聊天。
-class ChatApp extends StatefulWidget {
-  const ChatApp({super.key, required this.characterId, required this.onBack});
-
-  final String? characterId;
-  final VoidCallback onBack;
+/// 砚友：聊天。聊天记录只在自己 Box（moxianji_chat）里，
+/// 人物卡通过 CharactersService 契约读，不碰别人的 Box。
+class ChatPlugin extends MoXianPlugin {
+  final ModuleStore _store = ModuleStore('chat');
+  final Map<String, List<ChatMessage>> _chats = {};
 
   @override
-  State<ChatApp> createState() => _ChatAppState();
+  String get id => 'chat';
+
+  @override
+  String get version => '0.2.0';
+
+  @override
+  String name(AppMode mode) => mode == AppMode.modern ? '聊天' : '砚友';
+
+  @override
+  IconData icon(AppMode mode) => mode == AppMode.modern
+      ? Icons.chat_bubble_rounded
+      : Icons.forum_rounded;
+
+  @override
+  bool get showInDock => true;
+
+  @override
+  Future<void> init() async {
+    await _store.open();
+    final raw = _store.readJson('chats');
+    if (raw is Map) {
+      for (final entry in raw.entries) {
+        final key = entry.key;
+        final value = entry.value;
+        if (key is String && value is List) {
+          _chats[key] = value
+              .whereType<Map>()
+              .map((m) => ChatMessage.fromJson(Map<String, dynamic>.from(m)))
+              .toList();
+        }
+      }
+    }
+    notifyListeners();
+  }
+
+  List<ChatMessage> messagesOf(String characterId) =>
+      _chats[characterId] ??= <ChatMessage>[];
+
+  CharactersService? charactersOf(PluginHost host) {
+    final plugin = host.registry.byId('characters');
+    return plugin is CharactersService ? plugin : null;
+  }
+
+  Future<void> persist() => _store.writeJson(
+        'chats',
+        _chats.map((k, v) => MapEntry(k, v.map((m) => m.toJson()).toList())),
+      );
+
+  /// 流式回复时逐字刷新界面用。
+  void touch() => notifyListeners();
+
+  @override
+  Future<void> reset() async {
+    _chats.clear();
+    await _store.writeJson('chats', <String, dynamic>{});
+    notifyListeners();
+  }
+
+  @override
+  Widget? buildUI(PluginHost host) => _ChatPage(plugin: this, host: host);
 }
 
-class _ChatAppState extends State<ChatApp> {
-  final AppStore _store = AppStore.instance;
+class _ChatPage extends StatefulWidget {
+  const _ChatPage({required this.plugin, required this.host});
+
+  final ChatPlugin plugin;
+  final PluginHost host;
+
+  @override
+  State<_ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<_ChatPage> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
-  String? _currentId;
+  String? _characterId;
   bool _busy = false;
   LlmStream? _stream;
 
-  @override
-  void initState() {
-    super.initState();
-    _currentId = widget.characterId;
-    if (_currentId != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _ensureGreeting());
-    }
-  }
+  CharactersService? get _service => widget.plugin.charactersOf(widget.host);
 
   @override
   void dispose() {
@@ -42,26 +106,26 @@ class _ChatAppState extends State<ChatApp> {
     super.dispose();
   }
 
-  Character? get _current {
-    if (_currentId == null) return null;
-    for (final c in _store.characters) {
-      if (c.id == _currentId) return c;
-    }
-    return null;
+  void _openThread(String characterId) {
+    setState(() => _characterId = characterId);
+    _ensureGreeting();
+    _scrollToBottom();
   }
 
   void _ensureGreeting() {
-    final ch = _current;
-    if (ch == null) return;
-    final messages = _store.messagesOf(ch.id);
-    if (messages.isEmpty && ch.greeting.trim().isNotEmpty) {
+    final id = _characterId;
+    if (id == null) return;
+    final character = _service?.find(id);
+    if (character == null) return;
+    final messages = widget.plugin.messagesOf(id);
+    if (messages.isEmpty && character.greeting.trim().isNotEmpty) {
       messages.add(ChatMessage(
         role: 'assistant',
-        text: ch.greeting,
+        text: character.greeting,
         at: DateTime.now().millisecondsSinceEpoch,
       ));
-      _store.save();
-      if (mounted) setState(() {});
+      widget.plugin.persist();
+      setState(() {});
     }
   }
 
@@ -77,48 +141,57 @@ class _ChatAppState extends State<ChatApp> {
   }
 
   Future<void> _send() async {
-    final ch = _current;
+    final id = _characterId;
+    final character = id == null ? null : _service?.find(id);
     final text = _input.text.trim();
-    if (ch == null || text.isEmpty || _busy) return;
+    if (id == null || character == null || text.isEmpty || _busy) return;
     _input.clear();
     final now = DateTime.now().millisecondsSinceEpoch;
-    _store.addMessage(ch.id, ChatMessage(role: 'user', text: text, at: now));
-    final history = List<ChatMessage>.from(_store.messagesOf(ch.id));
+    final messages = widget.plugin.messagesOf(id);
+    messages.add(ChatMessage(role: 'user', text: text, at: now));
+    final history = List<ChatMessage>.from(messages);
     final reply = ChatMessage(role: 'assistant', text: '', at: now);
-    _store.addMessage(ch.id, reply);
+    messages.add(reply);
+    widget.plugin.touch();
     setState(() => _busy = true);
     _scrollToBottom();
-    if (_store.apiKey.trim().isEmpty) {
+
+    final kernel = widget.host.kernel;
+    if (!kernel.connected) {
       reply.text = '还没接上模型。去「机枢」填接口地址和密钥，再回来聊。';
-      _store.save();
-      setState(() => _busy = false);
+      await widget.plugin.persist();
+      widget.plugin.touch();
+      if (mounted) setState(() => _busy = false);
       return;
     }
     final stream = LlmStream(
       onDelta: (delta) {
         reply.text += delta;
+        widget.plugin.touch();
         if (mounted) setState(() {});
         _scrollToBottom();
       },
       onDone: () {
         if (!mounted) return;
         setState(() => _busy = false);
-        _store.save();
+        widget.plugin.persist();
+        widget.plugin.touch();
       },
       onError: (error) {
         reply.text = error;
         if (!mounted) return;
         setState(() => _busy = false);
-        _store.save();
+        widget.plugin.persist();
+        widget.plugin.touch();
       },
     );
     _stream = stream;
     await stream.start(
-      apiBase: _store.apiBase,
-      apiKey: _store.apiKey,
-      model: _store.apiModel,
-      character: ch,
-      userName: _store.userName,
+      apiBase: kernel.apiBase,
+      apiKey: kernel.apiKey,
+      model: kernel.apiModel,
+      character: character,
+      userName: kernel.userName,
       history: history,
     );
   }
@@ -129,9 +202,9 @@ class _ChatAppState extends State<ChatApp> {
   }
 
   void _regenerate() {
-    final ch = _current;
-    if (ch == null || _busy) return;
-    final messages = _store.messagesOf(ch.id);
+    final id = _characterId;
+    if (id == null || _busy) return;
+    final messages = widget.plugin.messagesOf(id);
     if (messages.isEmpty) return;
     var index = messages.length - 1;
     if (messages[index].role == 'assistant') {
@@ -142,25 +215,36 @@ class _ChatAppState extends State<ChatApp> {
       final last = messages.removeAt(index);
       _input.text = last.text;
       _send();
+    } else {
+      widget.plugin.touch();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _store,
+      animation: widget.plugin,
       builder: (context, _) {
-        if (_current == null) return _buildList();
-        return _buildThread(_current!);
+        final id = _characterId;
+        if (id == null) return _buildList();
+        final character = _service?.find(id);
+        if (character == null) {
+          return AppPage(
+            title: widget.plugin.name(widget.host.mode),
+            onBack: widget.host.back,
+            child: const EmptyHint(text: '这个人不在了'),
+          );
+        }
+        return _buildThread(character);
       },
     );
   }
 
   Widget _buildList() {
-    final characters = _store.characters;
+    final characters = _service?.allCharacters ?? const <CharacterBrief>[];
     return AppPage(
-      title: '砚友',
-      onBack: widget.onBack,
+      title: widget.plugin.name(widget.host.mode),
+      onBack: widget.host.back,
       child: characters.isEmpty
           ? const EmptyHint(text: '墨谱里还没有人，先去添一位')
           : ListView.separated(
@@ -168,20 +252,16 @@ class _ChatAppState extends State<ChatApp> {
               itemCount: characters.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
-                final c = characters[index];
-                final messages = _store.messagesOf(c.id);
+                final character = characters[index];
+                final messages = widget.plugin.messagesOf(character.id);
                 final last = messages.isEmpty ? '' : messages.last.text;
                 return InkCard(
                   padding: const EdgeInsets.all(14),
                   radius: 22,
-                  onTap: () {
-                    setState(() => _currentId = c.id);
-                    _ensureGreeting();
-                    _scrollToBottom();
-                  },
+                  onTap: () => _openThread(character.id),
                   child: Row(
                     children: [
-                      _Avatar(character: c, size: 48),
+                      _Avatar(name: character.name, size: 48),
                       const SizedBox(width: 13),
                       Expanded(
                         child: Column(
@@ -190,7 +270,7 @@ class _ChatAppState extends State<ChatApp> {
                             Row(
                               children: [
                                 Text(
-                                  c.name,
+                                  character.name,
                                   style: const TextStyle(
                                     fontSize: 15.5,
                                     fontWeight: FontWeight.w600,
@@ -199,7 +279,7 @@ class _ChatAppState extends State<ChatApp> {
                                 ),
                                 const SizedBox(width: 7),
                                 Text(
-                                  c.tagline,
+                                  character.tagline,
                                   style: const TextStyle(
                                     fontSize: 10.5,
                                     color: inkMuted,
@@ -228,21 +308,12 @@ class _ChatAppState extends State<ChatApp> {
     );
   }
 
-  Widget _buildThread(Character c) {
-    final messages = _store.messagesOf(c.id);
+  Widget _buildThread(CharacterBrief character) {
+    final messages = widget.plugin.messagesOf(character.id);
     return AppPage(
-      title: c.name,
-      onBack: () {
-        if (widget.characterId == null) {
-          setState(() => _currentId = null);
-        } else {
-          widget.onBack();
-        }
-      },
-      action: RoundTapButton(
-        icon: Icons.refresh_rounded,
-        onTap: _regenerate,
-      ),
+      title: character.name,
+      onBack: () => setState(() => _characterId = null),
+      action: RoundTapButton(icon: Icons.refresh_rounded, onTap: _regenerate),
       child: Column(
         children: [
           Expanded(
@@ -250,14 +321,29 @@ class _ChatAppState extends State<ChatApp> {
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               itemCount: messages.length,
-              itemBuilder: (context, index) {
-                final m = messages[index];
-                return _Bubble(message: m, character: c);
-              },
+              itemBuilder: (context, index) => _Bubble(
+                message: messages[index],
+                characterName: character.name,
+              ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ExtensionSlot(
+                slotId: 'chat_input',
+                data: {'character': character.name},
+                onEmit: (value) {
+                  if (value is String) {
+                    setState(() => _input.text = _input.text + value);
+                  }
+                },
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -311,9 +397,9 @@ class _ChatAppState extends State<ChatApp> {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.character, required this.size});
+  const _Avatar({required this.name, required this.size});
 
-  final Character character;
+  final String name;
   final double size;
 
   @override
@@ -331,7 +417,7 @@ class _Avatar extends StatelessWidget {
         ),
       ),
       child: Text(
-        character.name.isEmpty ? '墨' : character.name.characters.first,
+        name.isEmpty ? '墨' : name.characters.first,
         style: TextStyle(
           fontSize: size * 0.38,
           fontWeight: FontWeight.w600,
@@ -343,10 +429,10 @@ class _Avatar extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.character});
+  const _Bubble({required this.message, required this.characterName});
 
   final ChatMessage message;
-  final Character character;
+  final String characterName;
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +442,7 @@ class _Bubble extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 10),
         child: Row(
           children: [
-            _Avatar(character: character, size: 30),
+            _Avatar(name: characterName, size: 30),
             const SizedBox(width: 8),
             const Text(
               '落笔中…',

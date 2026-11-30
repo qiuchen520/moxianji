@@ -1,47 +1,173 @@
 import 'package:flutter/material.dart';
 
-import '../models.dart';
-import '../store.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../../core/app_mode.dart';
+import '../../core/models.dart';
+import '../../core/plugin.dart';
+import '../../core/services.dart';
+import '../../core/storage.dart';
+import '../../core/widgets/common.dart';
+import '../../theme.dart';
 
-/// 墨谱：角色卡管理。
-class CharactersApp extends StatelessWidget {
-  const CharactersApp({super.key, required this.onBack});
+/// 墨谱：人物卡。数据只在 moxianji_characters 这个 Box 里。
+class CharactersPlugin extends MoXianPlugin implements CharactersService {
+  final ModuleStore _store = ModuleStore('characters');
+  final List<Character> _characters = <Character>[];
 
-  final VoidCallback onBack;
+  @override
+  String get id => 'characters';
+
+  @override
+  String get version => '0.2.0';
+
+  @override
+  String name(AppMode mode) => mode == AppMode.modern ? '角色' : '墨谱';
+
+  @override
+  IconData icon(AppMode mode) =>
+      mode == AppMode.modern ? Icons.people_alt_rounded : Icons.badge_rounded;
+
+  List<Character> get characters => List<Character>.unmodifiable(_characters);
+
+  @override
+  List<CharacterBrief> get allCharacters =>
+      _characters.map(CharacterBrief.of).toList();
+
+  @override
+  CharacterBrief? find(String id) {
+    for (final character in _characters) {
+      if (character.id == id) return CharacterBrief.of(character);
+    }
+    return null;
+  }
+
+  Character? byId(String id) {
+    for (final character in _characters) {
+      if (character.id == id) return character;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> init() async {
+    await _store.open();
+    final raw = _store.readJson('list');
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) {
+          _characters.add(Character.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
+    if (_characters.isEmpty) _seed();
+    notifyListeners();
+  }
+
+  void _seed() {
+    _characters.addAll([
+      Character(
+        id: 'ch_qingchuan',
+        name: '青川',
+        tagline: '山野画师',
+        persona: '说话慢，只讲眼前看到的景，不讲大道理。',
+        greeting: '山里的雾还没散。你来得早。',
+      ),
+      Character(
+        id: 'ch_wujiu',
+        name: '无咎',
+        tagline: '负酒游侠',
+        persona: '嘴贫，爱酒，但知道什么时候收住。',
+        greeting: '来得正好，坛子刚开。坐。',
+      ),
+      Character(
+        id: 'ch_amo',
+        name: '阿墨',
+        tagline: '墨池小灵',
+        persona: '天真，话短，喜欢问问题。',
+        greeting: '你身上有墨的味道。',
+      ),
+    ]);
+  }
+
+  Future<void> _persist() => _store.writeJson(
+        'list',
+        _characters.map((c) => c.toJson()).toList(),
+      );
+
+  Future<void> upsert(Character character) async {
+    final index = _characters.indexWhere((c) => c.id == character.id);
+    if (index >= 0) {
+      _characters[index] = character;
+    } else {
+      _characters.add(character);
+    }
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> remove(String id) async {
+    _characters.removeWhere((c) => c.id == id);
+    await _persist();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> reset() async {
+    _characters.clear();
+    _seed();
+    await _persist();
+    notifyListeners();
+  }
+
+  String newId() => 'ch${DateTime.now().millisecondsSinceEpoch}';
+
+  @override
+  Widget? buildUI(PluginHost host) => _CharactersPage(plugin: this, host: host);
+}
+
+class _CharactersPage extends StatelessWidget {
+  const _CharactersPage({required this.plugin, required this.host});
+
+  final CharactersPlugin plugin;
+  final PluginHost host;
+
+  void _openEditor(BuildContext context, Character? character) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CharacterEditor(plugin: plugin, character: character),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final store = AppStore.instance;
     return AnimatedBuilder(
-      animation: store,
+      animation: plugin,
       builder: (context, _) => AppPage(
-        title: '墨谱',
-        onBack: onBack,
+        title: plugin.name(host.mode),
+        onBack: host.back,
         action: RoundTapButton(
           icon: Icons.add_rounded,
           onTap: () => _openEditor(context, null),
         ),
-        child: store.characters.isEmpty
+        child: plugin.characters.isEmpty
             ? const EmptyHint(text: '还没有角色，点右上角添一位')
             : ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-                itemCount: store.characters.length,
+                itemCount: plugin.characters.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
-                  final c = store.characters[index];
+                  final character = plugin.characters[index];
                   return InkCard(
                     padding: const EdgeInsets.all(15),
                     radius: 22,
-                    onTap: () => _openEditor(context, c),
+                    onTap: () => _openEditor(context, character),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
                             Text(
-                              c.name,
+                              character.name,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
@@ -50,7 +176,7 @@ class CharactersApp extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              c.tagline,
+                              character.tagline,
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: inkMuted,
@@ -66,7 +192,9 @@ class CharactersApp extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          c.persona.isEmpty ? '还没写人设' : c.persona,
+                          character.persona.isEmpty
+                              ? '还没写人设'
+                              : character.persona,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -75,7 +203,7 @@ class CharactersApp extends StatelessWidget {
                             color: inkMuted,
                           ),
                         ),
-                        if (c.greeting.isNotEmpty) ...[
+                        if (character.greeting.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -87,7 +215,7 @@ class CharactersApp extends StatelessWidget {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              '开场：${c.greeting}',
+                              '开场：${character.greeting}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -105,19 +233,12 @@ class CharactersApp extends StatelessWidget {
       ),
     );
   }
-
-  void _openEditor(BuildContext context, Character? character) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CharacterEditor(character: character),
-      ),
-    );
-  }
 }
 
 class CharacterEditor extends StatefulWidget {
-  const CharacterEditor({super.key, this.character});
+  const CharacterEditor({super.key, required this.plugin, this.character});
 
+  final CharactersPlugin plugin;
   final Character? character;
 
   @override
@@ -152,25 +273,24 @@ class _CharacterEditorState extends State<CharacterEditor> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    final store = AppStore.instance;
-    final character = widget.character ??
-        Character(id: store.newId('ch'), name: name);
+    final character =
+        widget.character ?? Character(id: widget.plugin.newId(), name: name);
     character.name = name;
     character.tagline = _tagline.text.trim();
     character.persona = _persona.text.trim();
     character.greeting = _greeting.text.trim();
-    await store.upsertCharacter(character);
+    await widget.plugin.upsert(character);
     if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _delete() async {
-    final c = widget.character;
-    if (c == null) return;
+    final character = widget.character;
+    if (character == null) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('删掉这位？'),
-        content: Text('「${c.name}」和 TA 的聊天会一起清掉。'),
+        content: Text('「${character.name}」和 TA 的聊天会一起清掉。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -184,7 +304,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       ),
     );
     if (ok == true && mounted) {
-      await AppStore.instance.removeCharacter(c.id);
+      await widget.plugin.remove(character.id);
       if (mounted) Navigator.of(context).pop();
     }
   }
@@ -214,10 +334,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
                     ),
                   ),
                   const Spacer(),
-                  TextButton(
-                    onPressed: _save,
-                    child: const Text('收下'),
-                  ),
+                  TextButton(onPressed: _save, child: const Text('收下')),
                 ],
               ),
             ),

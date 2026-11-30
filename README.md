@@ -1,38 +1,36 @@
 # 墨线机 · 原生版（Flutter）
 
-从零重写的原生 Android / iOS 版本。旧网页、ref2-run、React 全部不碰。
+一台装在你手机里的“小手机”。微内核 + 插件化，白/浅灰、干净圆角。
 
 ## 技术栈
 
-- Flutter（stable）+ Dart，Material 3
-- 图片选择：`image_picker`（相册）
-- 构建：全部交给 GitHub Actions，本机不装 Flutter/Android SDK
+- Flutter（stable）+ Material 3
+- 数据：Hive（每插件一个 Box，互不污染）
+- 图片：`image_picker` + 应用私有目录
+- 模型：OpenAI 兼容 `/chat/completions`，流式
+- 构建：GitHub Actions 自动出 Android APK / iOS 无签名包，发布到 Releases
 
-## 平台目录由 CI 生成
+## 架构
 
-`android/`、`ios/` 不提交，由 `tool/scaffold.sh` 调 `flutter create` 生成平台壳，
-因此本仓库只有 `lib/` 里的业务代码。改了 `pubspec.yaml` 的包名/依赖后照常提交即可。
+```
+lib/core/       微内核：Kernel、MoXianPlugin、PluginRegistry、ExtensionSlot、ModuleStore、LlmStream
+lib/modules/    插件：chat / characters / album / diary / settings / phrase(扩展示例)
+lib/main.dart   注册插件（一行一个）
+docs/           开发日记、插件接入指南
+```
+
+- 桌面图标、dock、小组件全部由注册表遍历渲染，不写死。
+- 插槽：`ExtensionSlot(slotId: 'chat_input')`，扩展按注册顺序插入。
+- 数据隔离：插件只能用 `ModuleStore('<id>')`，内核数据走 `Kernel` 接口，别的插件数据走契约（如 `CharactersService`）。
+
+接入新插件看 [`docs/插件接入指南.md`](docs/插件接入指南.md)。
 
 ## 出包
 
-推送到 `main` 或手动触发 `build` 工作流：
+推 `main` 或手动触发 `build` 工作流：
 
-- `moxianji-android`：`app-release.apk`
-- `moxianji-ios-unsigned`：无签名 `Runner.app`（装 iPhone 需要自己的 Apple 账号重签）
+- `moxianji-arm64.apk`：64 位手机，体积小
+- `moxianji-universal.apk`：通用包
+- `moxianji-ios-unsigned.zip`：iOS 无签名，装机需自己重签
 
-## 目录
-
-```
-lib/
-  main.dart                 入口
-  theme.dart                白/浅灰 + 圆角
-  home/home_screen.dart     第一屏
-  home/widgets/             个人卡 / 图片位 / dock
-tool/scaffold.sh            生成 android、ios 平台壳
-.github/workflows/build.yml Android + iOS 构建
-```
-
-## 已定目标（逐项做）
-
-第一屏 → 聊天 → 角色 → 日记 → 相册；白/浅灰、干净、圆角；底部 dock 带应用名；
-图片位白底圆角 + 加号可换图；个人卡自定义圆滑样式。
+平台目录 `android/`、`ios/` 不提交，CI 用 `tool/scaffold.sh` 生成。

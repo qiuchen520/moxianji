@@ -1,12 +1,26 @@
 import 'package:flutter/material.dart';
 
-import 'shell.dart';
-import 'store.dart';
+import 'core/kernel.dart';
+import 'core/shell.dart';
+import 'modules/album/album_plugin.dart';
+import 'modules/characters/characters_plugin.dart';
+import 'modules/chat/chat_plugin.dart';
+import 'modules/diary/diary_plugin.dart';
+import 'modules/phrase/phrase_plugin.dart';
+import 'modules/settings/settings_plugin.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppStore.instance.load();
+  // 注册表：新插件一行。静态注册，以后要做服务器下发只换这一处数据源。
+  await Kernel.instance.boot([
+    ChatPlugin(),
+    CharactersPlugin(),
+    AlbumPlugin(),
+    DiaryPlugin(),
+    SettingsPlugin(),
+    PhrasePlugin(), // 扩展示例：只往 chat_input 插槽里塞东西
+  ]);
   runApp(const InkApp());
 }
 
@@ -15,11 +29,14 @@ class InkApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: '墨线机',
-      debugShowCheckedModeBanner: false,
-      theme: inkTheme,
-      home: const Shell(),
+    return AnimatedBuilder(
+      animation: Kernel.instance,
+      builder: (context, _) => MaterialApp(
+        title: '墨线机',
+        debugShowCheckedModeBanner: false,
+        theme: inkThemeFor(Kernel.instance.mode),
+        home: const Shell(),
+      ),
     );
   }
 }

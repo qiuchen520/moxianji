@@ -1,44 +1,145 @@
 import 'package:flutter/material.dart';
 
-import '../models.dart';
-import '../store.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../../core/app_mode.dart';
+import '../../core/plugin.dart';
+import '../../core/storage.dart';
+import '../../core/widgets/common.dart';
+import '../../theme.dart';
 
-/// 日课：日记。
-class DiaryApp extends StatelessWidget {
-  const DiaryApp({super.key, required this.onBack});
+/// 日课自己的模型。
+class DiaryEntry {
+  DiaryEntry({
+    required this.id,
+    required this.date,
+    this.title = '',
+    this.body = '',
+  });
 
-  final VoidCallback onBack;
+  final String id;
+  final String date;
+  String title;
+  String body;
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'date': date, 'title': title, 'body': body};
+
+  factory DiaryEntry.fromJson(Map<String, dynamic> json) => DiaryEntry(
+        id: json['id'] as String,
+        date: json['date'] as String,
+        title: json['title'] as String? ?? '',
+        body: json['body'] as String? ?? '',
+      );
+}
+
+/// 日课：日记。数据只在 moxianji_diary 里。
+class DiaryPlugin extends MoXianPlugin {
+  final ModuleStore _store = ModuleStore('diary');
+  final List<DiaryEntry> _entries = <DiaryEntry>[];
+
+  @override
+  String get id => 'diary';
+
+  @override
+  String get version => '0.2.0';
+
+  @override
+  String name(AppMode mode) => mode == AppMode.modern ? '日记' : '日课';
+
+  @override
+  IconData icon(AppMode mode) =>
+      mode == AppMode.modern ? Icons.edit_calendar_rounded : Icons.menu_book_rounded;
+
+  @override
+  bool get showInDock => true;
+
+  List<DiaryEntry> get entries => List<DiaryEntry>.unmodifiable(_entries);
+
+  @override
+  Future<void> init() async {
+    await _store.open();
+    final raw = _store.readJson('list');
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) {
+          _entries.add(DiaryEntry.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
+    _entries.sort((a, b) => b.date.compareTo(a.date));
+    notifyListeners();
+  }
+
+  Future<void> _persist() => _store.writeJson(
+        'list',
+        _entries.map((e) => e.toJson()).toList(),
+      );
+
+  Future<void> upsert(DiaryEntry entry) async {
+    final index = _entries.indexWhere((e) => e.id == entry.id);
+    if (index >= 0) {
+      _entries[index] = entry;
+    } else {
+      _entries.add(entry);
+    }
+    _entries.sort((a, b) => b.date.compareTo(a.date));
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> remove(String id) async {
+    _entries.removeWhere((e) => e.id == id);
+    await _persist();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> reset() async {
+    _entries.clear();
+    await _persist();
+    notifyListeners();
+  }
+
+  String newId() => 'd${DateTime.now().millisecondsSinceEpoch}';
+
+  @override
+  Widget? buildUI(PluginHost host) => _DiaryPage(plugin: this, host: host);
+}
+
+class _DiaryPage extends StatelessWidget {
+  const _DiaryPage({required this.plugin, required this.host});
+
+  final DiaryPlugin plugin;
+  final PluginHost host;
 
   @override
   Widget build(BuildContext context) {
-    final store = AppStore.instance;
     return AnimatedBuilder(
-      animation: store,
+      animation: plugin,
       builder: (context, _) => AppPage(
-        title: '日课',
-        onBack: onBack,
+        title: plugin.name(host.mode),
+        onBack: host.back,
         action: RoundTapButton(
           icon: Icons.edit_note_rounded,
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const DiaryEditor()),
+            MaterialPageRoute<void>(
+              builder: (_) => DiaryEditor(plugin: plugin),
+            ),
           ),
         ),
-        child: store.diaries.isEmpty
+        child: plugin.entries.isEmpty
             ? const EmptyHint(text: '还没有日课。点右上角写一篇')
             : ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-                itemCount: store.diaries.length,
+                itemCount: plugin.entries.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
-                  final entry = store.diaries[index];
+                  final entry = plugin.entries[index];
                   return InkCard(
                     padding: const EdgeInsets.all(16),
                     radius: 22,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => DiaryEditor(entry: entry),
+                        builder: (_) => DiaryEditor(plugin: plugin, entry: entry),
                       ),
                     ),
                     child: Column(
@@ -97,8 +198,9 @@ class DiaryApp extends StatelessWidget {
 }
 
 class DiaryEditor extends StatefulWidget {
-  const DiaryEditor({super.key, this.entry});
+  const DiaryEditor({super.key, required this.plugin, this.entry});
 
+  final DiaryPlugin plugin;
   final DiaryEntry? entry;
 
   @override
@@ -128,23 +230,22 @@ class _DiaryEditorState extends State<DiaryEditor> {
   }
 
   Future<void> _save() async {
-    final store = AppStore.instance;
-    final entry = widget.entry ??
-        DiaryEntry(id: store.newId('d'), date: _date);
+    final entry =
+        widget.entry ?? DiaryEntry(id: widget.plugin.newId(), date: _date);
     entry.title = _title.text.trim();
     entry.body = _body.text.trim();
     if (entry.title.isEmpty && entry.body.isEmpty) {
       if (mounted) Navigator.of(context).pop();
       return;
     }
-    await store.upsertDiary(entry);
+    await widget.plugin.upsert(entry);
     if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _delete() async {
     final entry = widget.entry;
     if (entry == null) return;
-    await AppStore.instance.removeDiary(entry.id);
+    await widget.plugin.remove(entry.id);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -161,9 +262,7 @@ class _DiaryEditorState extends State<DiaryEditor> {
                 children: [
                   RoundTapButton(
                     icon: Icons.arrow_back_ios_new_rounded,
-                    onTap: () {
-                      _save();
-                    },
+                    onTap: _save,
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -181,10 +280,7 @@ class _DiaryEditorState extends State<DiaryEditor> {
                       onTap: _delete,
                     ),
                   const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: _save,
-                    child: const Text('收好'),
-                  ),
+                  TextButton(onPressed: _save, child: const Text('收好')),
                 ],
               ),
             ),

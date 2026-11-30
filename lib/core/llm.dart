@@ -4,8 +4,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
+import 'services.dart';
 
-/// OpenAI 兼容的 /chat/completions 流式调用。返回 client 用于「停笔」。
+/// 内核提供的底层 AI 接口：OpenAI 兼容 /chat/completions 流式调用。
+/// 插件不自己造请求，统一走这里。
+
 class LlmStream {
   LlmStream({required this.onDelta, required this.onDone, required this.onError});
 
@@ -21,13 +24,14 @@ class LlmStream {
     _client?.close();
   }
 
-  static String _normalize(String base) {
+  static String normalize(String base) {
     var b = base.trim();
     while (b.endsWith('/')) {
       b = b.substring(0, b.length - 1);
     }
-    if (b.endsWith('/chat/completions')) {
-      b = b.substring(0, b.length - '/chat/completions'.length);
+    const suffix = '/chat/completions';
+    if (b.endsWith(suffix)) {
+      b = b.substring(0, b.length - suffix.length);
     }
     return b;
   }
@@ -36,11 +40,11 @@ class LlmStream {
     required String apiBase,
     required String apiKey,
     required String model,
-    required Character character,
+    required CharacterBrief character,
     required String userName,
     required List<ChatMessage> history,
   }) async {
-    final url = '${_normalize(apiBase)}/chat/completions';
+    final url = '${normalize(apiBase)}/chat/completions';
     try {
       final client = http.Client();
       _client = client;
@@ -67,10 +71,13 @@ class LlmStream {
       final response = await client.send(request);
       if (response.statusCode != 200) {
         final body = await response.stream.bytesToString();
-        _stopped ? onDone() : onError('HTTP ${response.statusCode}：${_short(body)}');
+        if (_stopped) {
+          onDone();
+        } else {
+          onError('HTTP ${response.statusCode}：${_short(body)}');
+        }
         return;
       }
-      String buffer = '';
       await for (final chunk
           in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
         if (_stopped) break;
@@ -86,9 +93,8 @@ class LlmStream {
               as Map<String, dynamic>?;
           final content = delta?['content'];
           if (content is String && content.isNotEmpty) onDelta(content);
-          buffer += content is String ? content : '';
         } catch (_) {
-          // 半截 JSON 直接跳过，流还会继续
+          // 半截 JSON 跳过，流继续
         }
       }
       onDone();

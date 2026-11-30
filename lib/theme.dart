@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'core/app_mode.dart';
+
 /// 墨线机：白 / 浅灰，干净圆角，不用米黄纸纹。
 const Color inkBg = Color(0xFFF5F6F8);
 const Color inkSurface = Colors.white;
@@ -26,6 +28,22 @@ final ThemeData inkTheme = ThemeData(
     bodySmall: TextStyle(color: inkMuted, fontSize: 12),
   ),
 );
+
+// shortcut: 古今模式目前只切名字/图标/底色，卡片仍是同一套白色；要全量换肤再说。
+ThemeData inkThemeFor(AppMode mode) {
+  if (mode == AppMode.classic) {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: const Color(0xFFF7F4EF),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF4A443C),
+        brightness: Brightness.light,
+      ).copyWith(surface: Colors.white),
+    );
+  }
+  return inkTheme;
+}
 
 const BoxShadow inkShadow = BoxShadow(
   color: Color(0x0F000000),

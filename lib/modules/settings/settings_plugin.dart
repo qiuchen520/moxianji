@@ -3,22 +3,56 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import '../store.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../../core/app_mode.dart';
+import '../../core/llm.dart';
+import '../../core/plugin.dart';
+import '../../core/registry.dart';
+import '../../core/storage.dart';
+import '../../core/widgets/common.dart';
+import '../../theme.dart';
 
-/// 机枢：模型接入与数据。
-class SettingsApp extends StatefulWidget {
-  const SettingsApp({super.key, required this.onBack});
-
-  final VoidCallback onBack;
+/// 机枢：全局设置、古今切换、插件注册表、数据清理。
+/// 它自己的 Box（moxianji_settings）只存界面偏好。
+class SettingsPlugin extends MoXianPlugin {
+  final ModuleStore _store = ModuleStore('settings');
 
   @override
-  State<SettingsApp> createState() => _SettingsAppState();
+  String get id => 'settings';
+
+  @override
+  String get version => '0.2.0';
+
+  @override
+  String name(AppMode mode) => mode == AppMode.modern ? '设置' : '机枢';
+
+  @override
+  IconData icon(AppMode mode) =>
+      mode == AppMode.modern ? Icons.tune_rounded : Icons.settings_rounded;
+
+  @override
+  bool get showInDock => true;
+
+  @override
+  Future<void> init() async {
+    await _store.open();
+    notifyListeners();
+  }
+
+  @override
+  Widget? buildUI(PluginHost host) => _SettingsPage(plugin: this, host: host);
 }
 
-class _SettingsAppState extends State<SettingsApp> {
-  final AppStore _store = AppStore.instance;
+class _SettingsPage extends StatefulWidget {
+  const _SettingsPage({required this.plugin, required this.host});
+
+  final SettingsPlugin plugin;
+  final PluginHost host;
+
+  @override
+  State<_SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<_SettingsPage> {
   late final TextEditingController _name;
   late final TextEditingController _base;
   late final TextEditingController _key;
@@ -28,10 +62,11 @@ class _SettingsAppState extends State<SettingsApp> {
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: _store.userName);
-    _base = TextEditingController(text: _store.apiBase);
-    _key = TextEditingController(text: _store.apiKey);
-    _model = TextEditingController(text: _store.apiModel);
+    final kernel = widget.host.kernel;
+    _name = TextEditingController(text: kernel.userName);
+    _base = TextEditingController(text: kernel.apiBase);
+    _key = TextEditingController(text: kernel.apiKey);
+    _model = TextEditingController(text: kernel.apiModel);
   }
 
   @override
@@ -44,11 +79,11 @@ class _SettingsAppState extends State<SettingsApp> {
   }
 
   Future<void> _save({bool quiet = false}) async {
-    await _store.setSettings(
-      name: _name.text.trim().isEmpty ? '旅人' : _name.text.trim(),
-      base: _base.text.trim(),
-      key: _key.text.trim(),
-      model: _model.text.trim().isEmpty ? 'deepseek-chat' : _model.text.trim(),
+    await widget.host.kernel.saveSettings(
+      name: _name.text,
+      base: _base.text,
+      key: _key.text,
+      model: _model.text,
     );
     if (!mounted) return;
     if (!quiet) {
@@ -65,25 +100,21 @@ class _SettingsAppState extends State<SettingsApp> {
   Future<void> _test() async {
     await _save(quiet: true);
     setState(() => _testing = true);
+    final kernel = widget.host.kernel;
     final stopwatch = Stopwatch()..start();
     String message;
     try {
-      var base = _store.apiBase.trim();
-      while (base.endsWith('/')) {
-        base = base.substring(0, base.length - 1);
-      }
-      if (base.endsWith('/chat/completions')) {
-        base = base.substring(0, base.length - '/chat/completions'.length);
-      }
+      final url =
+          '${LlmStream.normalize(kernel.apiBase)}/chat/completions';
       final response = await http
           .post(
-            Uri.parse('$base/chat/completions'),
+            Uri.parse(url),
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': 'Bearer ${_store.apiKey}',
+              'Authorization': 'Bearer ${kernel.apiKey}',
             },
             body: jsonEncode({
-              'model': _store.apiModel,
+              'model': kernel.apiModel,
               'messages': [
                 {'role': 'user', 'content': '只回一个字：好'}
               ],
@@ -125,12 +156,12 @@ class _SettingsAppState extends State<SettingsApp> {
     );
   }
 
-  Future<void> _clear() async {
+  Future<void> _resetAll() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('清空重来？'),
-        content: const Text('角色、聊天、日记、相册全部清掉，不能恢复。'),
+        title: const Text('清空所有插件数据？'),
+        content: const Text('每个插件只清自己的 Box：聊天、相册、日记、人物卡都会没。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -144,7 +175,9 @@ class _SettingsAppState extends State<SettingsApp> {
       ),
     );
     if (ok == true) {
-      await _store.clearAll();
+      for (final plugin in widget.host.registry.all) {
+        await plugin.reset();
+      }
     }
   }
 
@@ -153,19 +186,33 @@ class _SettingsAppState extends State<SettingsApp> {
 
   @override
   Widget build(BuildContext context) {
+    final kernel = widget.host.kernel;
     return AppPage(
-      title: '机枢',
-      onBack: widget.onBack,
+      title: widget.plugin.name(widget.host.mode),
+      onBack: widget.host.back,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
         children: [
           const _SectionLabel('称呼'),
           _Field(controller: _name, hint: '角色怎么称呼你'),
+          const _SectionLabel('模式'),
+          Row(
+            children: [
+              for (final mode in AppMode.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(mode == AppMode.modern ? '今 · 白话' : '古 · 雅称'),
+                    selected: kernel.mode == mode,
+                    onSelected: (_) => widget.host.kernel.setMode(mode),
+                  ),
+                ),
+            ],
+          ),
           const _SectionLabel('模型接入（OpenAI 兼容）'),
           _Field(controller: _base, hint: 'https://api.deepseek.com/v1'),
           _Field(controller: _key, hint: 'API Key', obscure: true),
           _Field(controller: _model, hint: 'deepseek-chat'),
-          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
@@ -197,16 +244,17 @@ class _SettingsAppState extends State<SettingsApp> {
               ),
             ],
           ),
-          const SizedBox(height: 26),
+          const _SectionLabel('插件注册表（静态注册）'),
+          _PluginList(registry: widget.host.registry),
           const _SectionLabel('数据'),
           InkCard(
             padding: const EdgeInsets.all(16),
             radius: 20,
-            onTap: _clear,
+            onTap: _resetAll,
             child: const Row(
               children: [
                 Text(
-                  '清空重来',
+                  '清空所有插件数据',
                   style: TextStyle(fontSize: 14, color: Color(0xFFB4544E)),
                 ),
                 Spacer(),
@@ -218,10 +266,59 @@ class _SettingsAppState extends State<SettingsApp> {
           const SizedBox(height: 18),
           const Center(
             child: Text(
-              '墨线机 0.2.0 · 数据只在这台手机上',
+              '墨线机 0.2.0 · 微内核 + 插件',
               style: TextStyle(fontSize: 10.5, color: inkMuted),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PluginList extends StatelessWidget {
+  const _PluginList({required this.registry});
+
+  final PluginRegistry registry;
+
+  @override
+  Widget build(BuildContext context) {
+    final plugins = registry.all;
+    return InkCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      radius: 20,
+      child: Column(
+        children: [
+          for (final plugin in plugins)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Text(
+                    plugin.id,
+                    style: const TextStyle(fontSize: 12.5, color: inkInk),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: inkSoft,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      plugin.isExtension ? '扩展' : '应用',
+                      style: const TextStyle(fontSize: 9.5, color: inkMuted),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'v${plugin.version}',
+                    style: const TextStyle(fontSize: 10.5, color: inkMuted),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -236,7 +333,7 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
       child: Text(
         text,
         style: const TextStyle(fontSize: 12, color: inkMuted),
