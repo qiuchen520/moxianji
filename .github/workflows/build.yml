@@ -25,7 +25,15 @@ jobs:
         run: bash tool/scaffold.sh
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter build apk --release --target-platform android-arm64
+      - name: 打 arm64 包
+        run: |
+          flutter build apk --release --split-per-abi
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/moxianji-arm64.apk
+      - name: 打通用包（含 32 位，给老机器）
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk dist/moxianji-universal.apk
       - name: 发布 APK 到 Releases
         uses: softprops/action-gh-release@v2
         with:
@@ -34,9 +42,12 @@ jobs:
           body: |
             第一屏原型：白/浅灰、圆角；个人卡、图片位、底部 dock。
 
-            - `app-release.apk`：Android 直接安装
+            - `moxianji-arm64.apk`：64 位手机用这个，体积小
+            - `moxianji-universal.apk`：通用包（含 32 位 + x86），体积大，给老机器/模拟器
             - `moxianji-ios-unsigned.zip`：iOS 无签名包，装机需用你自己的 Apple 账号重签
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: |
+            dist/moxianji-arm64.apk
+            dist/moxianji-universal.apk
 
   ios:
     runs-on: macos-15
