@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
-import 'home/home_screen.dart';
+import 'shell.dart';
+import 'store.dart';
 import 'theme.dart';
 
-void main() => runApp(const InkApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppStore.instance.load();
+  runApp(const InkApp());
+}
 
 class InkApp extends StatelessWidget {
   const InkApp({super.key});
@@ -14,7 +19,7 @@ class InkApp extends StatelessWidget {
       title: '墨线机',
       debugShowCheckedModeBanner: false,
       theme: inkTheme,
-      home: const HomeScreen(),
+      home: const Shell(),
     );
   }
 }
