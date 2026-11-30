@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -47,3 +50,24 @@ jobs:
         with:
           name: moxianji-ios-unsigned
           path: moxianji-ios-unsigned.zip
+
+  release:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: 发布到 Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: 墨线机 v0.1.${{ github.run_number }}
+          body: |
+            第一屏原型（白/浅灰、圆角；个人卡、图片位、dock）。
+
+            - `app-release.apk`：Android 直接安装
+            - `moxianji-ios-unsigned.zip`：iOS 无签名包，装机需用你自己的 Apple 账号重签
+          files: |
+            artifacts/moxianji-android/app-release.apk
+            artifacts/moxianji-ios-unsigned/moxianji-ios-unsigned.zip
