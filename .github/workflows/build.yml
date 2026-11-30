@@ -44,7 +44,7 @@ jobs:
 
             - `moxianji-arm64.apk`：64 位手机用这个，体积小
             - `moxianji-universal.apk`：通用包（含 32 位 + x86），给老机器/模拟器
-            - `moxianji-ios-unsigned.ipa`：iOS 无签名包，用你自己的 Apple 账号重签后安装
+            iOS 目前只跑编译检查（本 workflow 不产 iOS 包，真机包需要 Apple 签名，见 docs/开发日记.md）。
           files: |
             dist/moxianji-arm64.apk
             dist/moxianji-universal.apk
@@ -60,22 +60,5 @@ jobs:
       - name: 生成平台壳
         run: bash tool/scaffold.sh
       - run: flutter pub get
-      - name: 生成 iOS 工程（含 Pods，不签名编译）
-        run: flutter build ios --release --config-only
-      - name: xcodebuild 无签名 archive
-        run: |
-          cd ios
-          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
-            -sdk iphoneos -archivePath ../build/Runner.xcarchive archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""
-      - name: 打成无签名 ipa
-        run: |
-          mkdir -p build/Payload
-          cp -R build/Runner.xcarchive/Products/Applications/Runner.app build/Payload/
-          cd build && zip -qry moxianji-ios-unsigned.ipa Payload
-      - name: 发布 iOS 包到 Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.2.0
-          name: 墨线机 v0.2.0（微内核）
-          files: build/moxianji-ios-unsigned.ipa
+      - name: iOS 编译检查（模拟器，不需要签名）
+        run: flutter build ios --debug --simulator
