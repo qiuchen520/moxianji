@@ -58,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           '点 + 换图',
                           style: TextStyle(
                             fontSize: 12,
-                            color: inkMuted.withValues(alpha: 0.9),
+                            color: inkMuted,
                           ),
                         ),
                       ],
