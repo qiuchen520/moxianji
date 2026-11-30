@@ -57,7 +57,10 @@ class ChatPlugin extends MoXianPlugin {
 
   CharactersService? charactersOf(PluginHost host) {
     final plugin = host.registry.byId('characters');
-    return plugin is CharactersService ? plugin : null;
+    if (plugin == null) return null;
+    return plugin is CharactersService
+        ? plugin as CharactersService
+        : null;
   }
 
   Future<void> persist() => _store.writeJson(
