@@ -181,7 +181,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 620.dp)
+                .widthIn(max = 560.dp)
                 .fillMaxSize()
                 .padding(horizontal = 18.dp),
         ) {
