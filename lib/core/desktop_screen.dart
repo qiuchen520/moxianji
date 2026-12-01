@@ -139,9 +139,6 @@ class _DesktopPage extends StatefulWidget {
 
 class _DesktopPageState extends State<_DesktopPage>
     with SingleTickerProviderStateMixin {
-  static const double _margin = 22;
-  static const double _gap = 16;
-
   final GlobalKey _gridKey = GlobalKey();
   late final AnimationController _jiggle = AnimationController(
     vsync: this,
@@ -226,17 +223,30 @@ class _DesktopPageState extends State<_DesktopPage>
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cell =
-            (constraints.maxWidth - _margin * 2 - _gap * 3) / DesktopLayout.columns;
+        // 自适应：小手机/普通手机/大手机/平板共用同一套比例，只换尺寸
+        final screenW = MediaQuery.sizeOf(context).width;
+        final contentW = screenW < 600 ? screenW : 600.0;
+        final margin = (contentW * 0.055).clamp(16.0, 40.0);
+        final gap = (contentW * 0.04).clamp(12.0, 22.0);
+        var cell =
+            (contentW - margin * 2 - gap * 3) / DesktopLayout.columns;
+        final cellByHeight = (constraints.maxHeight -
+                gap * (DesktopLayout.rows - 1)) /
+            DesktopLayout.rows;
+        if (cell > cellByHeight) cell = cellByHeight;
+        final iconSize = (cell * 0.72).clamp(44.0, 68.0);
+        final labelSize = (iconSize * 0.185).clamp(10.0, 12.5);
         final gridHeight =
-            cell * DesktopLayout.rows + _gap * (DesktopLayout.rows - 1);
+            cell * DesktopLayout.rows + gap * (DesktopLayout.rows - 1);
         final items = List<HomeItem>.from(_page.items);
 
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onLongPress: widget.onEnterEdit,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: _margin),
+            padding: EdgeInsets.symmetric(
+              horizontal: (screenW - contentW) / 2 + margin,
+            ),
             child: Align(
               alignment: Alignment.topCenter,
               child: DragTarget<String>(
@@ -246,10 +256,10 @@ class _DesktopPageState extends State<_DesktopPage>
                       _gridKey.currentContext?.findRenderObject() as RenderBox?;
                   if (box == null) return;
                   final local = box.globalToLocal(details.offset);
-                  final col = (local.dx / (cell + _gap))
+                  final col = (local.dx / (cell + gap))
                       .floor()
                       .clamp(0, DesktopLayout.columns - 1);
-                  final row = (local.dy / (cell + _gap))
+                  final row = (local.dy / (cell + gap))
                       .floor()
                       .clamp(0, DesktopLayout.rows - 1);
                   _move(details.data, col, row);
@@ -262,13 +272,14 @@ class _DesktopPageState extends State<_DesktopPage>
                       children: [
                         for (var i = 0; i < items.length; i++)
                           Positioned(
-                            left: items[i].col * (cell + _gap),
-                            top: items[i].row * (cell + _gap),
+                            left: items[i].col * (cell + gap),
+                            top: items[i].row * (cell + gap),
                             width: _spanX(items[i]) * cell +
-                                (_spanX(items[i]) - 1) * _gap,
+                                (_spanX(items[i]) - 1) * gap,
                             height: _spanY(items[i]) * cell +
-                                (_spanY(items[i]) - 1) * _gap,
-                            child: _buildItem(items[i], cell, i),
+                                (_spanY(items[i]) - 1) * gap,
+                            child: _buildItem(
+                                items[i], cell, i, iconSize, labelSize),
                           ),
                       ],
                     ),
@@ -282,7 +293,8 @@ class _DesktopPageState extends State<_DesktopPage>
     );
   }
 
-  Widget _buildItem(HomeItem item, double cell, int index) {
+  Widget _buildItem(
+      HomeItem item, double cell, int index, double iconSize, double labelSize) {
     final isWidget = item.kind == 'widget';
 
     Widget content = isWidget
@@ -290,6 +302,8 @@ class _DesktopPageState extends State<_DesktopPage>
         : _AppIconItem(
             host: widget.host,
             item: item,
+            iconSize: iconSize,
+            labelSize: labelSize,
             onTap: () => widget.onOpen(item.moduleId),
           );
 
@@ -305,8 +319,8 @@ class _DesktopPageState extends State<_DesktopPage>
         feedback: Material(
           color: Colors.transparent,
           child: SizedBox(
-            width: _spanX(item) * cell + (_spanX(item) - 1) * _gap,
-            height: _spanY(item) * cell + (_spanY(item) - 1) * _gap,
+            width: _spanX(item) * cell + (_spanX(item) - 1) * gap,
+            height: _spanY(item) * cell + (_spanY(item) - 1) * gap,
             child: Opacity(opacity: 0.92, child: content),
           ),
         ),
@@ -354,10 +368,10 @@ class _DesktopPageState extends State<_DesktopPage>
               onPanUpdate: (details) {
                 setState(() {
                   _resizeSpanX = (item.spanX +
-                          (details.delta.dx / (cell + _gap)).round())
+                          (details.delta.dx / (cell + gap)).round())
                       .clamp(1, DesktopLayout.columns - item.col);
                   _resizeSpanY = (item.spanY +
-                          (details.delta.dy / (cell + _gap)).round())
+                          (details.delta.dy / (cell + gap)).round())
                       .clamp(1, DesktopLayout.rows - item.row);
                 });
               },
@@ -387,11 +401,15 @@ class _AppIconItem extends StatelessWidget {
   const _AppIconItem({
     required this.host,
     required this.item,
+    required this.iconSize,
+    required this.labelSize,
     required this.onTap,
   });
 
   final PluginHost host;
   final HomeItem item;
+  final double iconSize;
+  final double labelSize;
   final VoidCallback onTap;
 
   @override
@@ -405,14 +423,18 @@ class _AppIconItem extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const SizedBox(height: 4),
-          AppIconTile(icon: icon, visual: visualOf(item.moduleId)),
-          const SizedBox(height: 6),
+          AppIconTile(
+            icon: icon,
+            visual: visualOf(item.moduleId),
+            size: iconSize,
+          ),
+          const SizedBox(height: 5),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11,
+            style: TextStyle(
+              fontSize: labelSize,
               fontWeight: FontWeight.w500,
               color: inkInk,
             ),
@@ -617,6 +639,7 @@ class _Dock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = registry.dock;
+    final dockIcon = (MediaQuery.sizeOf(context).width * 0.142).clamp(44.0, 60.0);
     return SizedBox(
       height: 84,
       child: GlassCard(
@@ -633,7 +656,7 @@ class _Dock extends StatelessWidget {
                 child: AppIconTile(
                   icon: plugin.icon(host.mode),
                   visual: visualOf(plugin.id),
-                  size: 54,
+                  size: dockIcon,
                 ),
               ),
           ],
