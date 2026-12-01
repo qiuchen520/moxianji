@@ -16,10 +16,10 @@ void main() {
       expect(layout.fits(page, 3, 0, 2, 1), isFalse); // 超列
     });
 
-    test('nearestFree：占用的格子就近找空位', () {
+    test('nearestFree：不忽略自己时会避开被占格子', () {
       final page = HomePage(items: [app('a', 1, 1)]);
       final layout = DesktopLayout(pages: [page]);
-      final spot = layout.nearestFree(page, 1, 1, 1, 1, ignoreId: 'a');
+      final spot = layout.nearestFree(page, 1, 1, 1, 1);
       expect(spot, isNotNull);
       expect(spot![0] == 1 && spot[1] == 1, isFalse);
     });
