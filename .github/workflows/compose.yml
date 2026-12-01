@@ -36,7 +36,9 @@ jobs:
             echo "KEY_ALIAS=${{ secrets.MOXIANJI_KEY_ALIAS }}"
           } >> "$GITHUB_ENV"
       - name: 打 arm64 release APK
-        run: gradle :composeApp:assembleRelease --no-daemon
+        run: |
+          gradle :composeApp:assembleRelease --no-daemon
+          cp composeApp/build/outputs/apk/release/composeApp-release.apk moxianji-compose-arm64.apk
       - name: 发布到公开仓库
         uses: softprops/action-gh-release@v2
         with:
@@ -51,7 +53,7 @@ jobs:
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。
             Flutter 旧版的用户需要先卸载旧版（同包名、同签名，但数据格式不同）。
-          files: moxianji-compose/composeApp/build/outputs/apk/release/composeApp-release.apk
+          files: moxianji-compose/moxianji-compose-arm64.apk
 
   ios:
     runs-on: macos-15
