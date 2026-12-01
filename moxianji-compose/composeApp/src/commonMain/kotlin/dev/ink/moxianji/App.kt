@@ -33,7 +33,7 @@ private val Line = Color(0xFFE9EBEF)
 
 /** 墨线机桌面：Compose Multiplatform 版的第一版视觉基准。 */
 @Composable
-fun App() {
+fun App(clockText: String) {
     MaterialTheme(colorScheme = lightColorScheme(background = Color(0xFFF5F6F8))) {
         Box(
             modifier = Modifier
@@ -54,9 +54,9 @@ fun App() {
                     .padding(horizontal = 22.dp),
             ) {
                 Spacer(Modifier.height(14.dp))
-                StatusBar()
+                StatusBar(clockText)
                 Spacer(Modifier.height(14.dp))
-                ClockWidget()
+                ClockWidget(clockText)
                 Spacer(Modifier.height(24.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -111,9 +111,9 @@ fun App() {
 }
 
 @Composable
-private fun StatusBar() {
+private fun StatusBar(clockText: String) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(platformTime(), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(clockText, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
         Text("信号", color = Muted, fontSize = 10.sp)
         Spacer(Modifier.size(6.dp))
@@ -126,10 +126,10 @@ private fun StatusBar() {
 }
 
 @Composable
-private fun ClockWidget() {
+private fun ClockWidget(clockText: String) {
     Column {
         Text(
-            text = platformTime(),
+            text = clockText,
             color = Ink,
             fontSize = 54.sp,
             fontWeight = FontWeight.Light,
