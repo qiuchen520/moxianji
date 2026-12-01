@@ -155,8 +155,9 @@ class DeskState(private val store: LayoutStore) {
         if (index < 0) return
         val folder = items[index]
         val rest = folder.children - appId
-        val cell = findFreeCell(items.filter { it.id != folderId }, folder.page, 1, 1, cols, rows)
+        // 文件夹还在的话，它自己那格也要占着，不然拿出来的应用会堆在文件夹身上
         if (rest.isEmpty()) items.removeAt(index) else items[index] = folder.copy(children = rest)
+        val cell = findFreeCell(items, folder.page, 1, 1, cols, rows)
         when {
             cell != null -> items.add(DeskItem("i${seq++}", appId, folder.page, cell.col, cell.row))
             !dock.contains(appId) -> dock.add(appId)

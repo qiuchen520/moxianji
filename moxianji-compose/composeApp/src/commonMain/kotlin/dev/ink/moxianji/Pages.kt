@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -35,6 +38,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+
+/** 盖在桌面上的页面必须吃掉所有手指事件，否则会点到背后藏起来的桌面。 */
+@Composable
+private fun PageScrim(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Wallpaper)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+    ) {
+        content()
+    }
+}
 
 /** 所有页面的顶栏：返回 + 标题。 */
 @Composable
@@ -89,13 +113,9 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, secr
 /** 机枢：接口地址 / 密钥 / 模型。 */
 @Composable
 fun SettingsPage(settings: AppSettings, onBack: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Wallpaper)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-    ) {
-        PageHeader("机枢", onBack)
+    PageScrim {
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
+            PageHeader("机枢", onBack)
         Spacer(Modifier.height(18.dp))
         Column(Modifier.widthIn(max = 560.dp)) {
             Field("接口地址", settings.apiBase, { settings.apiBase = it })
@@ -103,17 +123,18 @@ fun SettingsPage(settings: AppSettings, onBack: () -> Unit) {
             Field("模型", settings.model, { settings.model = it })
             Field("你的名字", settings.userName, { settings.userName = it })
             Spacer(Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Ink)
-                    .clickable {
-                        settings.save()
-                        onBack()
-                    }
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
-            ) {
-                Text("保存", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Ink)
+                        .clickable {
+                            settings.save()
+                            onBack()
+                        }
+                        .padding(horizontal = 22.dp, vertical = 12.dp),
+                ) {
+                    Text("保存", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
     }
@@ -170,13 +191,9 @@ fun ChatPage(settings: AppSettings, onBack: () -> Unit) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Wallpaper)
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-    ) {
-        PageHeader("聊天", onBack)
+    PageScrim {
+        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp)) {
+            PageHeader("聊天", onBack)
         Spacer(Modifier.height(10.dp))
         if (!settings.ready) {
             Text("还没接上模型。点右上返回，打开「设置」里的机枢填一下。", color = Muted, fontSize = 11.sp)
@@ -249,6 +266,7 @@ fun ChatPage(settings: AppSettings, onBack: () -> Unit) {
                     .padding(horizontal = 18.dp, vertical = 13.dp),
             ) {
                 Text("发送", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
             }
         }
     }

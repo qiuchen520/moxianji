@@ -2,6 +2,9 @@ package dev.ink.moxianji
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -42,7 +45,20 @@ fun App(clockText: String, store: LayoutStore) {
 @Composable
 private fun PlaceholderPage(title: String, isChat: Boolean, onBack: () -> Unit) {
     val name = appInfo(title)?.name ?: title
-    Box(Modifier.fillMaxSize().background(Wallpaper)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Wallpaper)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+    ) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
             Text(
                 "返回",

@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.4.1-compose
-          name: 墨线机 v0.4.1（Compose 版）
+          tag_name: v0.4.2-compose
+          name: 墨线机 v0.4.2（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -69,6 +69,7 @@ jobs:
             - 新：机枢（API 地址/密钥/模型）设置页、聊天页（OpenAI 兼容接口，安卓可用）
             - 时钟变成可移除/可再添加的组件；编辑模式（长按空白进入）可点叉移除、拉角改文件夹大小
             - 编辑模式两根手指往外滑调出组件库；文件夹改名/尺寸生效；dock 在纯白背景上可见
+            - 修：从文件夹拖出的应用会堆在文件夹身上；打开应用时还能点到背后桌面
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。
             Flutter 旧版的用户需要先卸载旧版（同包名、同签名，但数据格式不同）。
