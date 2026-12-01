@@ -6,12 +6,20 @@ import 'package:flutter/services.dart';
 import 'desktop_layout.dart';
 import 'desktop_metrics.dart';
 
+enum DragMode { move, resize }
+
 class DragHit {
-  const DragHit({required this.item, required this.page, required this.rect});
+  const DragHit({
+    required this.item,
+    required this.page,
+    required this.rect,
+    this.mode = DragMode.move,
+  });
 
   final HomeItem item;
   final int page;
   final Rect rect;
+  final DragMode mode;
 }
 
 class DragSession {
@@ -21,7 +29,8 @@ class DragSession {
     required this.moduleId,
     required this.sourcePage,
     required this.fromDock,
-    required this.footprint,
+    required this.spanX,
+    required this.spanY,
     required this.grabOffset,
   });
 
@@ -30,12 +39,17 @@ class DragSession {
   final String moduleId;
   final int sourcePage;
   final bool fromDock;
-  final Size footprint;
-  final Offset grabOffset;
+  final int spanX;
+  final int spanY;
+  final Offset grabOffset; // 手指相对原图左上角
+
+  Size footprint(DesktopMetrics metrics) => Size(
+        spanX * metrics.cell + (spanX - 1) * metrics.gap,
+        spanY * metrics.cell + (spanY - 1) * metrics.gap,
+      );
 }
 
-/// 自研的指针拖拽控制器：状态放在桌面根节点，不依赖页面存活，
-/// 所以拖到边缘翻页时拖拽不会断。
+/// 指针拖拽控制器：状态放在桌面根节点，不依赖页面存活，翻页时拖拽不断。
 class DesktopDragController extends ChangeNotifier {
   static const Duration longPressDelay = Duration(milliseconds: 380);
   static const double touchSlop = 10;
@@ -48,6 +62,14 @@ class DesktopDragController extends ChangeNotifier {
   bool editing = false;
   bool overDock = false;
   bool overTrash = false;
+
+  // 拉伸预览
+  String? resizeItemId;
+  int resizeSpanX = 1;
+  int resizeSpanY = 1;
+  Rect? _resizeRect;
+  int _resizeCol = 0;
+  int _resizeRow = 0;
 
   // 桌面每帧同步进来的几何
   Size screenSize = Size.zero;
@@ -69,7 +91,7 @@ class DesktopDragController extends ChangeNotifier {
   void Function(DragSession session, int col, int row)? onDropGrid;
   void Function(DragSession session)? onDropDock;
   void Function(DragSession session)? onDropTrash;
-  void Function()? onInvalidDrop;
+  void Function(String itemId, int spanX, int spanY)? onResizeCommit;
 
   Offset? _downAt;
   Timer? _pressTimer;
@@ -79,14 +101,19 @@ class DesktopDragController extends ChangeNotifier {
   bool _suppressExitOnUp = false;
 
   bool get dragging => session != null;
+  bool get resizing => resizeItemId != null;
 
   int _clampInt(int v, int min, int max) => v < min ? min : (v > max ? max : v);
 
   void pointerDown(Offset local) {
-    if (session != null) return;
+    if (session != null || resizing) return;
     _pointerDown = true;
     _downAt = local;
     final hit = hitTest?.call(local);
+    if (hit != null && editing && hit.mode == DragMode.resize) {
+      _beginResize(hit);
+      return;
+    }
     if (hit != null && editing) {
       _startFromHit(hit, local);
       return;
@@ -110,6 +137,10 @@ class DesktopDragController extends ChangeNotifier {
   }
 
   void pointerMove(Offset local) {
+    if (resizing) {
+      _updateResize(local);
+      return;
+    }
     final down = _downAt;
     if (down != null && (local - down).distance > touchSlop) {
       _pressTimer?.cancel();
@@ -129,6 +160,16 @@ class DesktopDragController extends ChangeNotifier {
     _edgeTimer?.cancel();
     _edgeTimer = null;
     _edgeDir = 0;
+
+    if (resizing) {
+      final id = resizeItemId!;
+      final spanX = resizeSpanX;
+      final spanY = resizeSpanY;
+      _clearResize();
+      onResizeCommit?.call(id, spanX, spanY);
+      HapticFeedback.selectionClick();
+      return;
+    }
 
     final current = session;
     if (current == null) {
@@ -159,6 +200,7 @@ class DesktopDragController extends ChangeNotifier {
     _downAt = null;
     _pressTimer?.cancel();
     _pressTimer = null;
+    _clearResize();
     clear();
   }
 
@@ -171,6 +213,45 @@ class DesktopDragController extends ChangeNotifier {
     session = null;
     overDock = false;
     overTrash = false;
+    _clearResize();
+    notifyListeners();
+  }
+
+  void _clearResize() {
+    resizeItemId = null;
+    _resizeRect = null;
+  }
+
+  void _beginResize(DragHit hit) {
+    _pressTimer?.cancel();
+    _pressTimer = null;
+    resizeItemId = hit.item.id;
+    resizeSpanX = hit.item.spanX;
+    resizeSpanY = hit.item.spanY;
+    _resizeRect = hit.rect;
+    _resizeCol = hit.item.col;
+    _resizeRow = hit.item.row;
+    HapticFeedback.selectionClick();
+    notifyListeners();
+  }
+
+  void _updateResize(Offset local) {
+    final rect = _resizeRect;
+    if (rect == null || cell <= 0) return;
+    final step = cell + gap;
+    final spanX = _clampInt(
+      ((local.dx - rect.left) / step).round(),
+      1,
+      DesktopMetrics.columns - _resizeCol,
+    );
+    final spanY = _clampInt(
+      ((local.dy - rect.top) / step).round(),
+      1,
+      DesktopMetrics.rows - _resizeRow,
+    );
+    if (spanX == resizeSpanX && spanY == resizeSpanY) return;
+    resizeSpanX = spanX;
+    resizeSpanY = spanY;
     notifyListeners();
   }
 
@@ -189,21 +270,20 @@ class DesktopDragController extends ChangeNotifier {
       moduleId: hit.item.moduleId,
       sourcePage: hit.page,
       fromDock: false,
-      footprint: hit.rect.size,
+      spanX: hit.item.spanX,
+      spanY: hit.item.spanY,
       grabOffset: local - hit.rect.topLeft,
     );
     pointer.value = local;
     notifyListeners();
   }
 
-  /// 从 dock 图标开始拖（dock 在 PageView 之外，不会因为翻页被回收）。
   void beginDockDrag({
     required String moduleId,
     required Offset local,
-    required Size footprint,
     required Offset grabOffset,
   }) {
-    if (session != null) return;
+    if (session != null || resizing) return;
     if (!editing) {
       editing = true;
       onEnterEdit?.call();
@@ -215,7 +295,8 @@ class DesktopDragController extends ChangeNotifier {
       moduleId: moduleId,
       sourcePage: -1,
       fromDock: true,
-      footprint: footprint,
+      spanX: 1,
+      spanY: 1,
       grabOffset: grabOffset,
     );
     pointer.value = local;
@@ -237,10 +318,8 @@ class DesktopDragController extends ChangeNotifier {
   }
 
   void _updateHover(Offset local) {
-    final dock = dockRect;
-    final trash = trashRect;
-    overDock = dock?.contains(local) ?? false;
-    overTrash = trash?.contains(local) ?? false;
+    overDock = dockRect?.contains(local) ?? false;
+    overTrash = trashRect?.contains(local) ?? false;
   }
 
   void _updateEdge(Offset local) {
@@ -295,8 +374,6 @@ class DesktopDragController extends ChangeNotifier {
         DesktopMetrics.rows - 1,
       );
       onDropGrid?.call(s, col, row);
-    } else {
-      onInvalidDrop?.call();
     }
     clear();
   }

@@ -200,6 +200,27 @@ class Kernel extends ChangeNotifier {
     return true;
   }
 
+  /// 改小组件尺寸；放不下返回 false。
+  Future<bool> resizeItem(
+      String itemId, int spanX, int spanY, int pageIndex) async {
+    final item = layout.find(itemId);
+    if (item == null || pageIndex < 0 || pageIndex >= layout.pages.length) {
+      return false;
+    }
+    final page = layout.pages[pageIndex];
+    final spot = layout.nearestFree(
+        page, item.col, item.row, spanX, spanY,
+        ignoreId: itemId);
+    if (spot == null) return false;
+    item.col = spot[0];
+    item.row = spot[1];
+    item.spanX = spanX;
+    item.spanY = spanY;
+    await saveLayout();
+    notifyListeners();
+    return true;
+  }
+
   /// 从 dock 拖回桌面：在指定页找空位新建一个图标。
   Future<bool> addFromDock(String moduleId, int pageIndex) async {
     if (pageIndex < 0 || pageIndex >= layout.pages.length) return false;
@@ -213,6 +234,18 @@ class Kernel extends ChangeNotifier {
       col: spot[0],
       row: spot[1],
     ));
+    await saveLayout();
+    notifyListeners();
+    return true;
+  }
+
+  /// 把应用插入 dock 指定位置（已存在则移动位置）；满了返回 false。
+  Future<bool> insertDock(String moduleId, int index) async {
+    final existing = layout.dock.contains(moduleId);
+    if (!existing && layout.dockFull) return false;
+    layout.dock.remove(moduleId);
+    final clamped = index.clamp(0, layout.dock.length).toInt();
+    layout.dock.insert(clamped, moduleId);
     await saveLayout();
     notifyListeners();
     return true;
