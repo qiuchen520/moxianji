@@ -432,20 +432,27 @@ private fun ClockWidget(clockText: String) {
 private fun QuoteCard(modifier: Modifier = Modifier, lifted: Boolean = false) {
     Column(
         modifier = modifier
-            .then(if (lifted) Modifier.shadow(20.dp, RoundedCornerShape(22.dp)) else Modifier)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color.White.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(22.dp))
+            .then(
+                if (lifted) Modifier.shadow(22.dp, RoundedCornerShape(24.dp))
+                else Modifier.shadow(8.dp, RoundedCornerShape(24.dp), spotColor = Color(0x22B4544E)),
+            )
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.92f), Color(0xFFF3EFF3).copy(alpha = 0.72f)),
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(24.dp))
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            "诗意", color = Color(0xFFB4544E), fontSize = 10.5.sp,
+            "诗 意", color = Color(0xFFB4544E), fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
         )
-        Spacer(Modifier.height(4.dp))
-        Text("山静似太古", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Text("日长如小年", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(6.dp))
+        Text("山静似太古", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text("日长如小年", color = Muted, fontSize = 11.5.sp)
     }
 }
 
@@ -457,35 +464,46 @@ private fun AppIcon(
 ) {
     Column(
         modifier = modifier.then(
-            if (lifted) Modifier.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f } else Modifier,
+            if (lifted) Modifier.graphicsLayer { scaleX = 1.12f; scaleY = 1.12f } else Modifier,
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(54.dp)
-                .shadow(if (lifted) 18.dp else 0.dp, RoundedCornerShape(16.dp))
-                .clip(RoundedCornerShape(16.dp))
+                .size(56.dp)
+                .shadow(
+                    elevation = if (lifted) 22.dp else 9.dp,
+                    shape = RoundedCornerShape(17.dp),
+                    ambientColor = info.tint.copy(alpha = 0.5f),
+                    spotColor = info.tint.copy(alpha = 0.55f),
+                )
+                .clip(RoundedCornerShape(17.dp))
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.92f),
-                            info.tint.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.98f),
+                            info.tint.copy(alpha = 0.30f),
                         ),
                     ),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(16.dp)),
+                .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(17.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 info.icon,
                 contentDescription = info.name,
                 tint = info.tint,
-                modifier = Modifier.size(25.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
-        Spacer(Modifier.height(5.dp))
-        Text(info.name, color = Ink, fontSize = 10.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            info.name,
+            color = Ink.copy(alpha = 0.82f),
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -495,8 +513,14 @@ private fun DockIcon(info: AppInfo, dimmed: Boolean = false) {
         modifier = Modifier
             .size(52.dp)
             .alpha(if (dimmed) 0.3f else 1f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.62f)),
+            .shadow(6.dp, RoundedCornerShape(15.dp), spotColor = info.tint.copy(alpha = 0.45f))
+            .clip(RoundedCornerShape(15.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.95f), info.tint.copy(alpha = 0.22f)),
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(15.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(info.icon, contentDescription = null, tint = info.tint, modifier = Modifier.size(26.dp))

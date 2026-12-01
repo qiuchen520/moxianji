@@ -25,12 +25,13 @@ fun App(clockText: String, store: LayoutStore) {
             contentAlignment = Alignment.Center,
         ) {
             if (maxWidth > 720.dp) {
+                val shellHeight = minOf(maxHeight - 40.dp, 920.dp)
                 Box(
                     modifier = Modifier
-                        .width(PHONE_WIDTH)
-                        .height(minOf(maxHeight - 60.dp, 880.dp))
-                        .shadow(30.dp, RoundedCornerShape(48.dp))
-                        .clip(RoundedCornerShape(48.dp))
+                        .width(maxOf(PHONE_WIDTH, minOf(shellHeight * 0.47f, 448.dp)))
+                        .height(shellHeight)
+                        .shadow(42.dp, RoundedCornerShape(52.dp), spotColor = Color(0x55303A4A), ambientColor = Color(0x33303A4A))
+                        .clip(RoundedCornerShape(52.dp))
                         .background(Wallpaper),
                 ) {
                     DesktopContent(clockText, store)

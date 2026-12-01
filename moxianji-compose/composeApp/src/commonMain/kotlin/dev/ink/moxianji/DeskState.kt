@@ -52,7 +52,9 @@ class DeskState(private val store: LayoutStore) {
     /** 网格 → dock：原位置直接删掉，不是复制。 */
     fun moveToDock(appId: String, index: Int, itemId: String) {
         if (!dock.contains(appId)) dock.add(index.coerceIn(0, dock.size), appId)
+        val page = items.firstOrNull { it.id == itemId }?.page ?: 0
         items.removeAll { it.id == itemId }
+        compact(page)
         persist()
     }
 
@@ -72,6 +74,19 @@ class DeskState(private val store: LayoutStore) {
         items.add(DeskItem("i${seq++}", appId, page, col, row))
         persist()
         return true
+    }
+
+    /** 有东西被移走后把这一页压实，桌面上不会留下空档。 */
+    private fun compact(page: Int) {
+        val pageItems = items.filter { it.page == page }.sortedWith(compareBy({ it.row }, { it.col }))
+        if (pageItems.isEmpty()) return
+        val placed = mutableListOf<DeskItem>()
+        for (item in pageItems) {
+            val cell = findFreeCell(placed, page, item.spanX, item.spanY) ?: continue
+            placed.add(item.copy(col = cell.col, row = cell.row))
+        }
+        items.removeAll { it.page == page }
+        items.addAll(placed)
     }
 
     /** 组件目前只能摆 1×1 / 2×1；拖到某格后自动找第一个放得下的位置。 */

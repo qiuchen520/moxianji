@@ -43,7 +43,7 @@ fun findFreeCell(
 
 /** 一行一个占位：id|appId|page|col|row|spanX|spanY，最后一行 dock|appId,appId */
 fun encodeLayout(items: List<DeskItem>, dock: List<String>): String = buildString {
-    append("v1\n")
+    append("v2\n")
     for (item in items) {
         append("${item.id}|${item.appId}|${item.page}|${item.col}|${item.row}|${item.spanX}|${item.spanY}\n")
     }
@@ -53,7 +53,7 @@ fun encodeLayout(items: List<DeskItem>, dock: List<String>): String = buildStrin
 data class SavedLayout(val items: List<DeskItem>, val dock: List<String>)
 
 fun decodeLayout(raw: String?): SavedLayout? {
-    if (raw.isNullOrBlank() || !raw.startsWith("v1\n")) return null
+    if (raw.isNullOrBlank() || !raw.startsWith("v2\n")) return null
     val items = mutableListOf<DeskItem>()
     var dock = emptyList<String>()
     for (line in raw.lineSequence().drop(1)) {
