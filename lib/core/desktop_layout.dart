@@ -1,5 +1,5 @@
-/// 桌面布局：仿 Android Launcher 的 CellLayout —— 4 列网格、占位检测、
-/// 拖动换位、长按编辑、小组件拉伸。
+/// 桌面布局：仿 Android Launcher 的 CellLayout —— 自适应列数、占位检测、
+/// 拖动换位、长按编辑、小组件拉伸、竖横屏自动重排。
 class HomeItem {
   HomeItem({
     required this.id,
@@ -66,11 +66,15 @@ class HomePage {
 }
 
 class DesktopLayout {
-  DesktopLayout({required this.pages, List<String>? dock})
-      : dock = dock ?? <String>[];
+  DesktopLayout({
+    required this.pages,
+    List<String>? dock,
+    this.columns = defaultColumns,
+    this.rows = defaultRows,
+  }) : dock = dock ?? <String>[];
 
-  static const int columns = 4;
-  static const int rows = 6;
+  static const int defaultColumns = 4;
+  static const int defaultRows = 6;
   static const int maxDock = 4;
 
   final List<HomePage> pages;
@@ -78,9 +82,15 @@ class DesktopLayout {
   /// 底部 dock 成员（moduleId，最多 4 个）。
   final List<String> dock;
 
+  /// 当前网格列数/行数（随屏幕方向和尺寸变化）。
+  int columns;
+  int rows;
+
   Map<String, dynamic> toJson() => {
         'pages': pages.map((p) => p.toJson()).toList(),
         'dock': dock,
+        'columns': columns,
+        'rows': rows,
       };
 
   factory DesktopLayout.fromJson(Map<String, dynamic> json) {
@@ -94,6 +104,8 @@ class DesktopLayout {
     return DesktopLayout(
       pages: pages.isEmpty ? [HomePage()] : pages,
       dock: dock,
+      columns: (json['columns'] as int? ?? defaultColumns).clamp(3, 10).toInt(),
+      rows: (json['rows'] as int? ?? defaultRows).clamp(3, 10).toInt(),
     );
   }
 
@@ -190,5 +202,49 @@ class DesktopLayout {
       }
     }
     return null;
+  }
+
+  /// 屏幕方向/尺寸变化后：改列行数，并把所有条目按阅读顺序重排（溢出的挪到新页）。
+  void setGrid(int newColumns, int newRows) {
+    if (newColumns == columns && newRows == rows) return;
+    columns = newColumns;
+    rows = newRows;
+    _reflowAll();
+  }
+
+  void _reflowAll() {
+    final ordered = <HomeItem>[];
+    for (final page in pages) {
+      page.items.sort((a, b) {
+        final byRow = a.row.compareTo(b.row);
+        return byRow != 0 ? byRow : a.col.compareTo(b.col);
+      });
+      ordered.addAll(page.items);
+      page.items.clear();
+    }
+    var pageIndex = 0;
+    for (final item in ordered) {
+      item.spanX = item.spanX.clamp(1, columns).toInt();
+      item.spanY = item.spanY.clamp(1, rows).toInt();
+      var placed = false;
+      for (var p = pageIndex; p < pages.length; p++) {
+        final spot = firstFree(pages[p], item.spanX, item.spanY);
+        if (spot == null) continue;
+        item.col = spot[0];
+        item.row = spot[1];
+        pages[p].items.add(item);
+        pageIndex = p;
+        placed = true;
+        break;
+      }
+      if (!placed) {
+        final page = HomePage();
+        pages.add(page);
+        item.col = 0;
+        item.row = 0;
+        page.items.add(item);
+        pageIndex = pages.length - 1;
+      }
+    }
   }
 }

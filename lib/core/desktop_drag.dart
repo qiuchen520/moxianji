@@ -68,6 +68,7 @@ class DesktopDragController extends ChangeNotifier {
   int resizeSpanX = 1;
   int resizeSpanY = 1;
   Rect? _resizeRect;
+  Offset? _resizeDown;
   int _resizeCol = 0;
   int _resizeRow = 0;
 
@@ -82,6 +83,8 @@ class DesktopDragController extends ChangeNotifier {
   Rect? trashRect;
   int currentPage = 0;
   int pageCount = 1;
+  int columns = 4;
+  int rows = 6;
 
   // 桌面注入的回调
   DragHit? Function(Offset local)? hitTest;
@@ -229,6 +232,7 @@ class DesktopDragController extends ChangeNotifier {
     resizeSpanX = hit.item.spanX;
     resizeSpanY = hit.item.spanY;
     _resizeRect = hit.rect;
+    _resizeDown = null;
     _resizeCol = hit.item.col;
     _resizeRow = hit.item.row;
     HapticFeedback.selectionClick();
@@ -238,16 +242,19 @@ class DesktopDragController extends ChangeNotifier {
   void _updateResize(Offset local) {
     final rect = _resizeRect;
     if (rect == null || cell <= 0) return;
+    // 死区：刚按下没移动时不要跳动
+    _resizeDown ??= local;
+    if ((local - _resizeDown!).distance < 8) return;
     final step = cell + gap;
     final spanX = _clampInt(
       ((local.dx - rect.left) / step).round(),
       1,
-      DesktopMetrics.columns - _resizeCol,
+      columns - _resizeCol,
     );
     final spanY = _clampInt(
       ((local.dy - rect.top) / step).round(),
       1,
-      DesktopMetrics.rows - _resizeRow,
+      rows - _resizeRow,
     );
     if (spanX == resizeSpanX && spanY == resizeSpanY) return;
     resizeSpanX = spanX;
@@ -366,12 +373,12 @@ class DesktopDragController extends ChangeNotifier {
       final col = _clampInt(
         ((local.dx - gridOrigin.dx) / (cell + gap)).floor(),
         0,
-        DesktopMetrics.columns - 1,
+        columns - 1,
       );
       final row = _clampInt(
         ((local.dy - gridOrigin.dy) / (cell + gap)).floor(),
         0,
-        DesktopMetrics.rows - 1,
+        rows - 1,
       );
       onDropGrid?.call(s, col, row);
     }
@@ -395,6 +402,8 @@ class DesktopDragController extends ChangeNotifier {
     required int page,
     required int pages,
     required bool isEditing,
+    required int columnCount,
+    required int rowCount,
   }) {
     screenSize = screen;
     gridOrigin = origin;
@@ -407,5 +416,7 @@ class DesktopDragController extends ChangeNotifier {
     currentPage = page;
     pageCount = pages;
     editing = isEditing;
+    columns = columnCount;
+    rows = rowCount;
   }
 }

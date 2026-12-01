@@ -168,6 +168,14 @@ class Kernel extends ChangeNotifier {
     );
   }
 
+  /// 屏幕方向/尺寸变了：改网格并重排（保持所有条目，溢出到新页）。
+  Future<void> setGrid(int columns, int rows) async {
+    if (layout.columns == columns && layout.rows == rows) return;
+    layout.setGrid(columns, rows);
+    await saveLayout();
+    notifyListeners();
+  }
+
   Future<void> saveLayout() async {
     await _box?.put('layout', jsonEncode(layout.toJson()));
   }

@@ -107,8 +107,8 @@ class _DesktopScreenState extends State<DesktopScreen> {
       if (!rect.contains(local)) continue;
       if (_drag.editing &&
           item.kind == 'widget' &&
-          local.dx > rect.right - 36 &&
-          local.dy > rect.bottom - 36) {
+          local.dx > rect.right - 30 &&
+          local.dy > rect.bottom - 30) {
         return DragHit(
             item: item, page: _page, rect: rect, mode: DragMode.resize);
       }
@@ -134,21 +134,33 @@ class _DesktopScreenState extends State<DesktopScreen> {
 
   Future<void> _dropDock(DragSession session) async {
     if (session.kind != 'app') return;
-    final dock = _drag.dockRect;
     final ids = _kernel.layout.dock;
-    var index = ids.length;
-    if (dock != null && ids.isNotEmpty && dock.width > 0) {
-      final step = dock.width / ids.length;
-      index = ((_drag.pointer.value.dx - dock.left) / step)
-          .round()
-          .clamp(0, ids.length)
-          .toInt();
-    }
-    final ok = await _kernel.insertDock(session.moduleId, index);
-    if (!ok) {
-      _toast('dock 满了（最多 4 个）');
+    if (session.fromDock) {
+      final dock = _drag.dockRect;
+      var index = ids.length;
+      if (dock != null && ids.isNotEmpty && dock.width > 0) {
+        final step = dock.width / ids.length;
+        index = ((_drag.pointer.value.dx - dock.left) / step)
+            .round()
+            .clamp(0, ids.length)
+            .toInt();
+      }
+      await _kernel.insertDock(session.moduleId, index);
+      HapticFeedback.selectionClick();
       return;
     }
+    if (!ids.contains(session.moduleId) && ids.length >= 4) {
+      _toast('dock 满了，先把 dock 里的应用拖出来');
+      return;
+    }
+    final ok = await _kernel.insertDock(session.moduleId, ids.length);
+    if (!ok) {
+      _toast('dock 满了，先把 dock 里的应用拖出来');
+      return;
+    }
+    // 页面 → dock 是「移动」，不是复制
+    final itemId = session.itemId;
+    if (itemId != null) await _kernel.deleteItem(itemId);
     HapticFeedback.selectionClick();
   }
 
@@ -252,6 +264,8 @@ class _DesktopScreenState extends State<DesktopScreen> {
       page: _page,
       pages: _kernel.layout.pages.length,
       isEditing: _editing,
+      columnCount: _metrics.columns,
+      rowCount: _metrics.rows,
     );
   }
 
@@ -281,8 +295,11 @@ class _DesktopScreenState extends State<DesktopScreen> {
                           MediaQuery.sizeOf(context),
                           availableHeight: constraints.maxHeight,
                         );
-                        WidgetsBinding.instance
-                            .addPostFrameCallback((_) => _measure());
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          _measure();
+                          _kernel.setGrid(
+                              _metrics.columns, _metrics.rows);
+                        });
                         return PageView.builder(
                           key: _pagesKey,
                           controller: _controller,
@@ -401,64 +418,106 @@ class _DesktopScreenState extends State<DesktopScreen> {
           listenable: _drag,
           builder: (context, _) {
             final session = _drag.session;
-            if (session == null || _drag.overDock || _drag.overTrash) {
-              return const SizedBox.shrink();
-            }
-            final pointer = _drag.pointer.value;
-            if (!(_drag.pageAreaRect?.contains(pointer) ?? false)) {
-              return const SizedBox.shrink();
-            }
-            final pages = _kernel.layout.pages;
-            if (_page < 0 || _page >= pages.length) {
-              return const SizedBox.shrink();
-            }
-            final page = pages[_page];
-            final col = _metrics.columnAt(pointer.dx, _drag.gridOrigin);
-            final row = _metrics.rowAt(pointer.dy, _drag.gridOrigin);
-            final spot = _kernel.layout.nearestFree(
-              page,
-              col,
-              row,
-              session.spanX,
-              session.spanY,
-              ignoreId: session.itemId,
-            );
-            if (spot == null) return const SizedBox.shrink();
-            final rect = _metrics.itemRect(
-              HomeItem(
-                id: 'preview',
-                kind: session.kind,
-                moduleId: session.moduleId,
-                col: spot[0],
-                row: spot[1],
-                spanX: session.spanX,
-                spanY: session.spanY,
-              ),
-              _drag.gridOrigin,
-            );
-            final box = _rootKey.currentContext?.findRenderObject() as RenderBox?;
+            if (session == null) return const SizedBox.shrink();
+            final box =
+                _rootKey.currentContext?.findRenderObject() as RenderBox?;
             if (box == null) return const SizedBox.shrink();
-            final topLeft = box.globalToLocal(rect.topLeft);
-            return Stack(
-              children: [
-                Positioned(
-                  left: topLeft.dx,
-                  top: topLeft.dy,
-                  width: rect.width,
-                  height: rect.height,
-                  child: Opacity(
-                    opacity: 0.28,
-                    child: _PreviewGhost(
-                      host: widget.host,
-                      session: session,
+            final pointer = _drag.pointer.value;
+            final localPointer = box.globalToLocal(pointer);
+            final children = <Widget>[];
+
+            // 跟手的小幽灵：不是完整图标，只是个小标记，知道手在哪
+            children.add(Positioned(
+              left: localPointer.dx - 16,
+              top: localPointer.dy - 16,
+              child: Opacity(
+                opacity: 0.55,
+                child: _FollowGhost(host: widget.host, session: session),
+              ),
+            ));
+
+            // 目标格淡色预告：放下去会变成什么样
+            if (!_drag.overDock &&
+                !_drag.overTrash &&
+                (_drag.pageAreaRect?.contains(pointer) ?? false)) {
+              final pages = _kernel.layout.pages;
+              if (_page >= 0 && _page < pages.length) {
+                final page = pages[_page];
+                final col = _metrics.columnAt(pointer.dx, _drag.gridOrigin);
+                final row = _metrics.rowAt(pointer.dy, _drag.gridOrigin);
+                final spot = _kernel.layout.nearestFree(
+                  page,
+                  col,
+                  row,
+                  session.spanX,
+                  session.spanY,
+                  ignoreId: session.itemId,
+                );
+                if (spot != null) {
+                  final rect = _metrics.itemRect(
+                    HomeItem(
+                      id: 'preview',
+                      kind: session.kind,
+                      moduleId: session.moduleId,
+                      col: spot[0],
+                      row: spot[1],
+                      spanX: session.spanX,
+                      spanY: session.spanY,
                     ),
-                  ),
-                ),
-              ],
-            );
+                    _drag.gridOrigin,
+                  );
+                  final topLeft = box.globalToLocal(rect.topLeft);
+                  children.add(Positioned(
+                    left: topLeft.dx,
+                    top: topLeft.dy,
+                    width: rect.width,
+                    height: rect.height,
+                    child: Opacity(
+                      opacity: 0.28,
+                      child: _PreviewGhost(host: widget.host, session: session),
+                    ),
+                  ));
+                }
+              }
+            }
+            return Stack(children: children);
           },
         ),
       ),
+    );
+  }
+}
+
+class _FollowGhost extends StatelessWidget {
+  const _FollowGhost({required this.host, required this.session});
+
+  final PluginHost host;
+  final DragSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final plugin = host.registry.byId(session.moduleId);
+    if (session.kind == 'widget') {
+      return Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x26000000),
+                blurRadius: 8,
+                offset: Offset(0, 3)),
+          ],
+        ),
+        child: const Icon(Icons.widgets_outlined, size: 16, color: inkMuted),
+      );
+    }
+    return AppIconTile(
+      icon: plugin?.icon(host.mode) ?? Icons.apps_rounded,
+      visual: visualOf(session.moduleId),
+      size: 32,
     );
   }
 }

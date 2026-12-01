@@ -32,14 +32,15 @@ void main() {
     });
 
     test('firstFree：满页返回 null', () {
+      final layout = DesktopLayout(pages: [HomePage()]);
       final items = <HomeItem>[];
-      for (var r = 0; r < DesktopLayout.rows; r++) {
-        for (var c = 0; c < DesktopLayout.columns; c++) {
+      for (var r = 0; r < layout.rows; r++) {
+        for (var c = 0; c < layout.columns; c++) {
           items.add(app('i${c}_$r', c, r));
         }
       }
       final page = HomePage(items: items);
-      final layout = DesktopLayout(pages: [page]);
+      layout.pages[0] = page;
       expect(layout.firstFree(page, 1, 1), isNull);
     });
   });
@@ -111,6 +112,56 @@ void main() {
       });
       expect(layout.dock, isEmpty);
       expect(layout.pages.single.items.single.moduleId, 'chat');
+    });
+  });
+
+  group('方向/尺寸自适应', () {
+    test('列数按宽度切：手机 4、横屏/小平板 6、大平板 8', () {
+      expect(DesktopMetrics.columnsFor(390), 4);
+      expect(DesktopMetrics.columnsFor(700), 6);
+      expect(DesktopMetrics.columnsFor(1000), 8);
+    });
+
+    test('setGrid 重排：所有条目保留、不重叠、不超界', () {
+      final layout = DesktopLayout(pages: [
+        HomePage(items: [
+          app('a', 0, 0),
+          app('b', 1, 0),
+          app('c', 2, 0),
+          app('d', 3, 0),
+        ]),
+      ]);
+      layout.setGrid(6, 4);
+      expect(layout.columns, 6);
+      final all = layout.pages.expand((p) => p.items).toList();
+      expect(all.length, 4);
+      for (final item in all) {
+        expect(item.col + item.spanX, lessThanOrEqualTo(layout.columns));
+        expect(item.row + item.spanY, lessThanOrEqualTo(layout.rows));
+        expect(
+          all.where((other) =>
+              other != item &&
+              other.col < item.col + item.spanX &&
+              other.col + other.spanX > item.col &&
+              other.row < item.row + item.spanY &&
+              other.row + other.spanY > item.row),
+          isEmpty,
+        );
+      }
+    });
+
+    test('列数变少时溢出条目会挪到新页', () {
+      final layout = DesktopLayout(pages: [HomePage()]);
+      final items = <HomeItem>[];
+      for (var r = 0; r < layout.rows; r++) {
+        for (var c = 0; c < layout.columns; c++) {
+          items.add(app('i${c}_$r', c, r));
+        }
+      }
+      layout.pages[0] = HomePage(items: items);
+      layout.setGrid(4, 3);
+      final total = layout.pages.fold<int>(0, (n, p) => n + p.items.length);
+      expect(total, items.length);
     });
   });
 
