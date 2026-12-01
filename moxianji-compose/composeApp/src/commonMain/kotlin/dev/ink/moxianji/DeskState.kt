@@ -76,6 +76,7 @@ class DeskState(private val store: LayoutStore) {
 
     /** 网格 → dock：原位置直接删掉，不是复制。 */
     fun moveToDock(appId: String, index: Int, itemId: String) {
+        if (appId == FOLDER) return // 文件夹不进 dock，避免拖下去就没了
         if (!dock.contains(appId)) dock.add(index.coerceIn(0, dock.size), appId)
         val page = items.firstOrNull { it.id == itemId }?.page ?: 0
         items.removeAll { it.id == itemId }
@@ -101,23 +102,23 @@ class DeskState(private val store: LayoutStore) {
         return true
     }
 
-    /** 把一个应用拖到另一个应用上 = 建文件夹；拖到文件夹上 = 放进去。 */
-    fun makeFolder(targetId: String, draggedId: String): Boolean {
+    /**
+     * 把应用压到另一个应用上：合成文件夹；压到文件夹上：放进去。
+     * draggedItemId 为空表示这个应用是从 dock 里拖出来的。
+     */
+    fun combine(targetId: String, appId: String, draggedItemId: String?): Boolean {
         val targetIndex = items.indexOfFirst { it.id == targetId }
-        val draggedIndex = items.indexOfFirst { it.id == draggedId }
-        if (targetIndex < 0 || draggedIndex < 0) return false
+        if (targetIndex < 0) return false
         val target = items[targetIndex]
-        val dragged = items[draggedIndex]
-        if (target.spanX != 1 || target.spanY != 1 || dragged.spanX != 1 || dragged.spanY != 1) return false
-        if (appInfo(dragged.appId)?.isWidget == true) return false
-        if (target.appId != FOLDER && appInfo(target.appId)?.isWidget == true) return false
-        val children = if (target.appId == FOLDER) {
-            (target.children + dragged.appId).distinct()
+        if (target.spanX != 1 || target.spanY != 1) return false
+        if (appInfo(appId)?.isWidget == true) return false
+        val fallen = if (target.appId == FOLDER) {
+            (target.children + appId).distinct()
         } else {
-            listOf(target.appId, dragged.appId).distinct()
+            listOf(target.appId, appId).distinct()
         }
-        items[targetIndex] = target.copy(appId = FOLDER, children = children)
-        items.removeAll { it.id == dragged.id }
+        items[targetIndex] = target.copy(appId = FOLDER, children = fallen)
+        if (draggedItemId != null) items.removeAll { it.id == draggedItemId } else dock.remove(appId)
         persist()
         return true
     }
@@ -135,6 +136,26 @@ class DeskState(private val store: LayoutStore) {
             !dock.contains(appId) -> dock.add(appId)
         }
         persist()
+    }
+
+    fun renameItem(id: String, name: String) {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        items[index] = items[index].copy(title = name.trim())
+        persist()
+    }
+
+    /** 文件夹/组件拉角改大小。 */
+    fun resizeItem(id: String, spanX: Int, spanY: Int): Boolean {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val item = items[index]
+        val sx = spanX.coerceIn(1, cols - item.col)
+        val sy = spanY.coerceIn(1, rows - item.row)
+        if (!canPlace(item.page, item.col, item.row, sx, sy, exceptId = id)) return false
+        items[index] = item.copy(spanX = sx, spanY = sy)
+        persist()
+        return true
     }
 
     /** 有东西被移走后把这一页压实，桌面上不会留下空档。 */

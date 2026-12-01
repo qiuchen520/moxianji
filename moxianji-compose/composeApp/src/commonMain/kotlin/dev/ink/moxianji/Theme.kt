@@ -3,12 +3,12 @@ package dev.ink.moxianji
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-internal val Ink = Color(0xFF2A2723)
-internal val Muted = Color(0xFF8C8478)
+internal val Ink = Color(0xFF16181B)
+internal val Muted = Color(0xFF7C7C7C)
 
-/** 米白纸色，比纯白暖一点。 */
+/** 纯白背景，最多有一点点纸的层次。 */
 internal val Wallpaper = Brush.linearGradient(
-    colors = listOf(Color(0xFFFDFBF7), Color(0xFFF7F0E4), Color(0xFFFBF6EC)),
+    colors = listOf(Color.White, Color(0xFFFCFCFC), Color.White),
 )
 
 internal fun Color.lightened(amount: Float = 0.22f): Color = Color(

@@ -17,6 +17,8 @@ data class DeskItem(
     val spanY: Int = 1,
     /** 只有文件夹才有：里面装的 appId。 */
     val children: List<String> = emptyList(),
+    /** 文件夹名字，空着就用默认名。 */
+    val title: String = "",
 )
 
 data class Cell(val col: Int, val row: Int)
@@ -68,11 +70,11 @@ fun reflowItems(items: List<DeskItem>, cols: Int, rows: Int, pages: Int = PAGES)
 
 /** 头行 v4|列数|行数，之后一行一个占位：id|appId|page|col|row|spanX|spanY|children，最后一行 dock|a,b */
 fun encodeLayout(items: List<DeskItem>, dock: List<String>, cols: Int, rows: Int): String = buildString {
-    append("v4|$cols|$rows\n")
+    append("v5|$cols|$rows\n")
     for (item in items) {
         append(
             "${item.id}|${item.appId}|${item.page}|${item.col}|${item.row}|" +
-                "${item.spanX}|${item.spanY}|${item.children.joinToString(",")}\n",
+                "${item.spanX}|${item.spanY}|${item.children.joinToString(",")}|${item.title}\n",
         )
     }
     append("dock|${dock.joinToString(",")}\n")
@@ -89,8 +91,8 @@ fun decodeLayout(raw: String?): SavedLayout? {
     if (raw.isNullOrBlank()) return null
     val lines = raw.lineSequence().toList()
     val head = lines.firstOrNull()?.split("|") ?: return null
-    // v3 也能读（老存档不丢），v4 多一列 children
-    if (head.size != 3 || (head[0] != "v3" && head[0] != "v4")) return null
+    // v3/v4/v5 都能读（老存档不丢）
+    if (head.size != 3 || head[0] !in listOf("v3", "v4", "v5")) return null
     val cols = head[1].toIntOrNull() ?: return null
     val rows = head[2].toIntOrNull() ?: return null
     val items = mutableListOf<DeskItem>()
@@ -102,14 +104,15 @@ fun decodeLayout(raw: String?): SavedLayout? {
             continue
         }
         val f = line.split("|")
-        if (f.size != 7 && f.size != 8) continue
+        if (f.size !in 7..9) continue
         val page = f[2].toIntOrNull() ?: continue
         val col = f[3].toIntOrNull() ?: continue
         val row = f[4].toIntOrNull() ?: continue
         val spanX = f[5].toIntOrNull() ?: continue
         val spanY = f[6].toIntOrNull() ?: continue
-        val children = if (f.size == 8) f[7].split(",").filter { it.isNotBlank() } else emptyList()
-        items.add(DeskItem(f[0], f[1], page, col, row, spanX, spanY, children))
+        val children = if (f.size >= 8) f[7].split(",").filter { it.isNotBlank() } else emptyList()
+        val title = if (f.size == 9) f[8] else ""
+        items.add(DeskItem(f[0], f[1], page, col, row, spanX, spanY, children, title))
     }
     return SavedLayout(items, dock, cols, rows)
 }
