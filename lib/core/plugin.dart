@@ -80,6 +80,10 @@ abstract class MoXianPlugin extends ChangeNotifier {
   /// 桌面小组件；返回 null 表示不上桌面。
   Widget? buildWidget(PluginHost host) => null;
 
+  /// 桌面小组件默认占几格（桌面 4 列 × 6 行）。
+  int get widgetSpanX => 2;
+  int get widgetSpanY => 2;
+
   /// 插槽里的内容；返回 null 表示这个插槽不渲染。
   Widget? buildSlot(String slotId, SlotContext ctx) => null;
 }

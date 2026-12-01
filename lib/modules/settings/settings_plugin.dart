@@ -246,6 +246,19 @@ class _SettingsPageState extends State<_SettingsPage> {
           ),
           const _SectionLabel('插件注册表（静态注册）'),
           _PluginList(registry: widget.host.registry),
+          const _SectionLabel('桌面'),
+          InkCard(
+            padding: const EdgeInsets.all(16),
+            radius: 20,
+            onTap: () => widget.host.kernel.resetLayout(),
+            child: const Row(
+              children: [
+                Text('重置桌面布局', style: TextStyle(fontSize: 14, color: inkInk)),
+                Spacer(),
+                Icon(Icons.restart_alt_rounded, size: 18, color: inkMuted),
+              ],
+            ),
+          ),
           const _SectionLabel('数据'),
           InkCard(
             padding: const EdgeInsets.all(16),
