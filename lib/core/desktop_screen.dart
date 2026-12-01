@@ -292,7 +292,10 @@ class _DesktopScreenState extends State<DesktopScreen> {
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         _metrics = DesktopMetrics.of(
-                          MediaQuery.sizeOf(context),
+                          Size(
+                            constraints.maxWidth,
+                            MediaQuery.sizeOf(context).height,
+                          ),
                           availableHeight: constraints.maxHeight,
                         );
                         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -955,20 +958,20 @@ class _Dock extends StatelessWidget {
     final ids = host.kernel.layout.dock;
     final screenW = MediaQuery.sizeOf(context).width;
     final iconSize =
-        (screenW * 0.12).clamp(40.0, 52.0).toDouble();
+        (screenW * 0.135).clamp(48.0, 58.0).toDouble();
     final pillWidth = ids.isEmpty
-        ? 180.0
-        : (24 + ids.length * (iconSize + 10.0)).clamp(120.0, 420.0).toDouble();
+        ? 200.0
+        : (32 + ids.length * (iconSize + 14.0)).clamp(200.0, 460.0).toDouble();
     return ListenableBuilder(
       listenable: drag,
       builder: (context, _) {
         return SizedBox(
-          height: 80,
+          height: 88,
           child: Center(
             child: SizedBox(
               width: pillWidth,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(32),
                   gradient: LinearGradient(
