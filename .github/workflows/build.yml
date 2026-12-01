@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - "docs/**"
       - "README.md"
+      - "moxianji-compose/**"
+      - ".github/workflows/compose.yml"
   workflow_dispatch:
 
 permissions:

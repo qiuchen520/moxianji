@@ -1,0 +1,71 @@
+name: compose
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "moxianji-compose/**"
+      - ".github/workflows/compose.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: moxianji-compose
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: 恢复固定签名
+        run: |
+          echo "${{ secrets.MOXIANJI_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PASSWORD=${{ secrets.MOXIANJI_STORE_PASSWORD }}"
+            echo "KEY_PASSWORD=${{ secrets.MOXIANJI_STORE_PASSWORD }}"
+            echo "KEY_ALIAS=${{ secrets.MOXIANJI_KEY_ALIAS }}"
+          } >> "$GITHUB_ENV"
+      - name: 打 arm64 release APK
+        run: gradle :composeApp:assembleRelease --no-daemon
+      - name: 发布到公开仓库
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: qiuchen520/moxianji-releases
+          token: ${{ secrets.RELEASE_TOKEN }}
+          tag_name: v0.3.0-compose
+          name: 墨线机 v0.3.0（Compose 版）
+          body: |
+            用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
+
+            目前只有桌面第一屏（视觉基准），后续逐个补应用。
+
+            安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。
+            Flutter 旧版的用户需要先卸载旧版（同包名、同签名，但数据格式不同）。
+          files: moxianji-compose/composeApp/build/outputs/apk/release/composeApp-release.apk
+
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: moxianji-compose
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: iOS 编译检查（Kotlin/Native）
+        run: gradle :composeApp:compileKotlinIosSimulatorArm64 --no-daemon
