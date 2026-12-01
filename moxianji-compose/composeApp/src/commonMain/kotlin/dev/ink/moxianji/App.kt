@@ -68,10 +68,10 @@ fun App(clockText: String) {
                         .clip(RoundedCornerShape(48.dp))
                         .background(Wallpaper),
                 ) {
-                    DesktopContent(clockText, padding = 18)
+                    DesktopContent(clockText, padding = 18.dp)
                 }
             } else {
-                DesktopContent(clockText, padding = 20)
+                DesktopContent(clockText, padding = 20.dp)
             }
         }
     }
