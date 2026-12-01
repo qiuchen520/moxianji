@@ -109,6 +109,9 @@ class Kernel extends ChangeNotifier {
     } else {
       layout = _defaultLayout();
     }
+    if (layout.dock.isEmpty) {
+      layout.dock.addAll(registry.dock.map((p) => p.id));
+    }
   }
 
   DesktopLayout _defaultLayout() {
@@ -156,7 +159,13 @@ class Kernel extends ChangeNotifier {
       if (app('diary', 0, 5) != null) app('diary', 0, 5)!,
       if (app('settings', 1, 5) != null) app('settings', 1, 5)!,
     ];
-    return DesktopLayout(pages: [HomePage(items: items)]);
+    final dockIds = registry.dock.map((p) => p.id).toList();
+    return DesktopLayout(
+      pages: [HomePage(items: items)],
+      dock: dockIds.isEmpty
+          ? registry.apps.take(DesktopLayout.maxDock).map((p) => p.id).toList()
+          : dockIds,
+    );
   }
 
   Future<void> saveLayout() async {
@@ -165,6 +174,66 @@ class Kernel extends ChangeNotifier {
 
   Future<void> updateLayout(void Function(DesktopLayout layout) mutate) async {
     mutate(layout);
+    await saveLayout();
+    notifyListeners();
+  }
+
+  /// 把一个条目移到指定页的指定格；放不下返回 false。
+  Future<bool> moveItem(String itemId, int pageIndex, int col, int row) async {
+    final item = layout.find(itemId);
+    if (item == null || pageIndex < 0 || pageIndex >= layout.pages.length) {
+      return false;
+    }
+    final target = layout.pages[pageIndex];
+    final spot = layout.nearestFree(target, col, row, item.spanX, item.spanY,
+        ignoreId: itemId);
+    if (spot == null) return false;
+    final fromPage = layout.pageOf(itemId);
+    if (fromPage != null && fromPage != pageIndex) {
+      layout.pages[fromPage].items.removeWhere((e) => e.id == itemId);
+      target.items.add(item);
+    }
+    item.col = spot[0];
+    item.row = spot[1];
+    await saveLayout();
+    notifyListeners();
+    return true;
+  }
+
+  /// 从 dock 拖回桌面：在指定页找空位新建一个图标。
+  Future<bool> addFromDock(String moduleId, int pageIndex) async {
+    if (pageIndex < 0 || pageIndex >= layout.pages.length) return false;
+    final page = layout.pages[pageIndex];
+    final spot = layout.firstFree(page, 1, 1);
+    if (spot == null) return false;
+    page.items.add(HomeItem(
+      id: 'item_${moduleId}_${DateTime.now().microsecondsSinceEpoch}',
+      kind: 'app',
+      moduleId: moduleId,
+      col: spot[0],
+      row: spot[1],
+    ));
+    await saveLayout();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> addToDock(String moduleId) async {
+    final ok = layout.addDock(moduleId);
+    if (!ok) return false;
+    await saveLayout();
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> removeFromDock(String moduleId) async {
+    if (!layout.removeDock(moduleId)) return;
+    await saveLayout();
+    notifyListeners();
+  }
+
+  Future<void> deleteItem(String itemId) async {
+    if (!layout.removeItem(itemId)) return;
     await saveLayout();
     notifyListeners();
   }

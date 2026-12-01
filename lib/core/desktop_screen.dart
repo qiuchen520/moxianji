@@ -1,16 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import 'app_visuals.dart';
+import 'desktop_drag.dart';
 import 'desktop_layout.dart';
+import 'desktop_metrics.dart';
 import 'kernel.dart';
 import 'plugin.dart';
 import 'registry.dart';
 import 'widgets/common.dart';
 
-/// iOS 18 风的桌面：壁纸固定、图标是实心方糖、页面左右翻、长按编辑可自由摆放。
+/// iOS 18 风桌面：固定壁纸、4×6 自由网格、多页翻页、长按拿起、拖拽换位、
+/// 边缘自动翻页、拖进/拖出 dock、拖到删除区删除。
 class DesktopScreen extends StatefulWidget {
   const DesktopScreen({super.key, required this.host});
 
@@ -21,15 +25,128 @@ class DesktopScreen extends StatefulWidget {
 }
 
 class _DesktopScreenState extends State<DesktopScreen> {
+  final GlobalKey _rootKey = GlobalKey();
+  final GlobalKey _pagesKey = GlobalKey();
+  final GlobalKey _dockKey = GlobalKey();
+  final GlobalKey _trashKey = GlobalKey();
   final PageController _controller = PageController();
+  final DesktopDragController _drag = DesktopDragController();
+
   bool _editing = false;
   int _page = 0;
+  DesktopMetrics _metrics = DesktopMetrics.of(const Size(390, 844));
 
   Kernel get _kernel => widget.host.kernel;
+
+  @override
+  void initState() {
+    super.initState();
+    _drag
+      ..hitTest = _hitTest
+      ..onEnterEdit = () {
+        if (mounted && !_editing) setState(() => _editing = true);
+        _drag.editing = true;
+      }
+      ..onExitEdit = () {
+        _drag.clear();
+        _drag.editing = false;
+        if (mounted && _editing) setState(() => _editing = false);
+      }
+      ..requestPage = _animateToPage
+      ..onDropGrid = _dropGrid
+      ..onDropDock = _dropDock
+      ..onDropTrash = _dropTrash;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _drag.dispose();
+    super.dispose();
+  }
+
+  Offset _toLocal(Offset global) {
+    final box = _rootKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return global;
+    return box.globalToLocal(global);
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(milliseconds: 1400),
+      ),
+    );
+  }
 
   void _open(String moduleId) {
     if (_kernel.registry.byId(moduleId) == null) return;
     widget.host.open(moduleId);
+  }
+
+  void _animateToPage(int index) {
+    if (!_controller.hasClients) return;
+    if (index < 0 || index >= _kernel.layout.pages.length) return;
+    _controller.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  DragHit? _hitTest(Offset local) {
+    final pages = _kernel.layout.pages;
+    if (_page < 0 || _page >= pages.length) return null;
+    final page = pages[_page];
+    for (final item in page.items) {
+      final rect = _metrics.itemRect(item, _drag.gridOrigin);
+      if (!rect.contains(local)) continue;
+      if (_drag.editing) {
+        // 编辑态：删除按钮和拉伸把手不参与「拿起」
+        if (local.dx < rect.left + 32 && local.dy < rect.top + 32) return null;
+        if (item.kind == 'widget' &&
+            local.dx > rect.right - 34 &&
+            local.dy > rect.bottom - 34) {
+          return null;
+        }
+      }
+      return DragHit(item: item, page: _page, rect: rect);
+    }
+    return null;
+  }
+
+  Future<void> _dropGrid(DragSession session, int col, int row) async {
+    if (session.fromDock) {
+      final ok = await _kernel.addFromDock(session.moduleId, _page);
+      if (!ok) _toast('这一页放不下了，换一页');
+      return;
+    }
+    final ok = await _kernel.moveItem(session.itemId!, _page, col, row);
+    if (!ok) _toast('这里放不下，换个位置');
+  }
+
+  Future<void> _dropDock(DragSession session) async {
+    if (session.kind != 'app') return;
+    final ok = await _kernel.addToDock(session.moduleId);
+    if (!ok) {
+      _toast(_kernel.layout.dockHas(session.moduleId)
+          ? '已经在 dock 里了'
+          : 'dock 满了（最多 4 个）');
+      return;
+    }
+    HapticFeedback.selectionClick();
+  }
+
+  Future<void> _dropTrash(DragSession session) async {
+    HapticFeedback.heavyImpact();
+    if (session.fromDock) {
+      await _kernel.removeFromDock(session.moduleId);
+    } else if (session.itemId != null) {
+      await _kernel.deleteItem(session.itemId!);
+    }
   }
 
   Future<void> _addItem() async {
@@ -50,7 +167,7 @@ class _DesktopScreenState extends State<DesktopScreen> {
       final spanY = module?.widgetSpanY ?? (isWidget ? 2 : 1);
       final spot = layout.firstFree(page, spanX, spanY);
       page.items.add(HomeItem(
-        id: 'item_${moduleId}_${DateTime.now().millisecondsSinceEpoch}',
+        id: 'item_${moduleId}_${DateTime.now().microsecondsSinceEpoch}',
         kind: isWidget ? 'widget' : 'app',
         moduleId: moduleId,
         col: spot?[0] ?? 0,
@@ -61,10 +178,46 @@ class _DesktopScreenState extends State<DesktopScreen> {
     });
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void _measure() {
+    final pageBox =
+        _pagesKey.currentContext?.findRenderObject() as RenderBox?;
+    final dockBox = _dockKey.currentContext?.findRenderObject() as RenderBox?;
+    final trashBox = _trashKey.currentContext?.findRenderObject() as RenderBox?;
+
+    Rect? pageRect;
+    Rect? dockRect;
+    Rect? trashRect;
+    var origin = _drag.gridOrigin;
+    if (pageBox != null && pageBox.hasSize) {
+      final topLeft = pageBox.localToGlobal(Offset.zero);
+      pageRect = Rect.fromLTWH(
+          topLeft.dx, topLeft.dy, pageBox.size.width, pageBox.size.height);
+      origin = topLeft + _metrics.gridOffset;
+    }
+    if (dockBox != null && dockBox.hasSize) {
+      final topLeft = dockBox.localToGlobal(Offset.zero);
+      dockRect = Rect.fromLTWH(
+          topLeft.dx, topLeft.dy, dockBox.size.width, dockBox.size.height);
+    }
+    if (trashBox != null && trashBox.hasSize) {
+      final topLeft = trashBox.localToGlobal(Offset.zero);
+      trashRect = Rect.fromLTWH(
+          topLeft.dx, topLeft.dy, trashBox.size.width, trashBox.size.height);
+    }
+    final screen = MediaQuery.sizeOf(context);
+    _drag.updateGeometry(
+      screen: screen,
+      origin: origin,
+      cellSize: _metrics.cell,
+      gapSize: _metrics.gap,
+      height: _metrics.gridHeight,
+      pageRect: pageRect,
+      dock: dockRect,
+      trash: trashRect,
+      page: _page,
+      pages: _kernel.layout.pages.length,
+      isEditing: _editing,
+    );
   }
 
   @override
@@ -74,46 +227,169 @@ class _DesktopScreenState extends State<DesktopScreen> {
       builder: (context, _) {
         final pages = _kernel.layout.pages;
         if (_page >= pages.length) _page = pages.length - 1;
-        return Column(
-          children: [
-            const SimStatusBar(),
-            const SizedBox(height: 4),
-            Expanded(
-              child: PageView.builder(
-                controller: _controller,
-                physics: _editing
-                    ? const NeverScrollableScrollPhysics()
-                    : const PageScrollPhysics(),
-                onPageChanged: (index) => setState(() => _page = index),
-                itemCount: pages.length,
-                itemBuilder: (context, index) => RepaintBoundary(
-                  child: _DesktopPage(
-                    host: widget.host,
-                    pageIndex: index,
-                    editing: _editing,
-                    onEnterEdit: () => setState(() => _editing = true),
-                    onOpen: _open,
+        return Listener(
+          key: _rootKey,
+          onPointerDown: (event) => _drag.pointerDown(event.position),
+          onPointerMove: (event) => _drag.pointerMove(event.position),
+          onPointerUp: (event) => _drag.pointerUp(event.position),
+          onPointerCancel: (_) => _drag.pointerCancel(),
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  const SimStatusBar(),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        _metrics = DesktopMetrics.of(
+                          MediaQuery.sizeOf(context),
+                          availableHeight: constraints.maxHeight,
+                        );
+                        WidgetsBinding.instance
+                            .addPostFrameCallback((_) => _measure());
+                        return PageView.builder(
+                          key: _pagesKey,
+                          controller: _controller,
+                          physics: (_editing || _drag.dragging)
+                              ? const NeverScrollableScrollPhysics()
+                              : const PageScrollPhysics(),
+                          onPageChanged: (index) {
+                            setState(() => _page = index);
+                            _drag.currentPage = index;
+                          },
+                          itemCount: pages.length,
+                          itemBuilder: (context, index) => RepaintBoundary(
+                            child: _DesktopPage(
+                              host: widget.host,
+                              pageIndex: index,
+                              editing: _editing,
+                              drag: _drag,
+                              metrics: _metrics,
+                              onOpen: _open,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
+                  _Dots(count: pages.length, current: _page),
+                  const SizedBox(height: 4),
+                  if (_editing)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                      child: _EditBar(
+                        onAdd: _addItem,
+                        onAddPage: () => _kernel.updateLayout((layout) {
+                          layout.pages.add(HomePage());
+                        }),
+                        onDone: () {
+                          _drag.clear();
+                          _drag.editing = false;
+                          setState(() => _editing = false);
+                        },
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: KeyedSubtree(
+                      key: _dockKey,
+                      child: _Dock(host: widget.host, drag: _drag),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            _Dots(count: pages.length, current: _page),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: _editing
-                  ? _EditBar(
-                      onAdd: _addItem,
-                      onAddPage: () => _kernel.updateLayout((layout) {
-                        layout.pages.add(HomePage());
-                      }),
-                      onDone: () => setState(() => _editing = false),
-                    )
-                  : _Dock(registry: _kernel.registry, host: widget.host),
-            ),
-          ],
+              if (_drag.dragging) _buildTrashZone(),
+              if (_drag.dragging) _buildDragLayer(),
+            ],
+          ),
         );
       },
+    );
+  }
+
+  Widget _buildTrashZone() {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 108,
+      child: Center(
+        child: ListenableBuilder(
+          listenable: _drag,
+          builder: (context, _) => Container(
+            key: _trashKey,
+            width: 132,
+            height: 54,
+            decoration: BoxDecoration(
+              color: _drag.overTrash
+                  ? const Color(0xFFB4544E)
+                  : Colors.white.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x1A000000),
+                    blurRadius: 16,
+                    offset: Offset(0, 6)),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.delete_outline_rounded,
+                    size: 20,
+                    color:
+                        _drag.overTrash ? Colors.white : const Color(0xFFB4544E)),
+                const SizedBox(width: 6),
+                Text(
+                  '删除',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: _drag.overTrash ? Colors.white : inkInk,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDragLayer() {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: ValueListenableBuilder<Offset>(
+          valueListenable: _drag.pointer,
+          builder: (context, pointer, _) {
+            final session = _drag.session;
+            if (session == null) return const SizedBox.shrink();
+            final local = _toLocal(pointer);
+            final topLeft = local - session.grabOffset;
+            return Stack(
+              children: [
+                Positioned(
+                  left: topLeft.dx,
+                  top: topLeft.dy,
+                  width: session.footprint.width,
+                  height: session.footprint.height,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 1.0, end: 1.06),
+                    duration: const Duration(milliseconds: 120),
+                    builder: (context, scale, child) => Transform.scale(
+                      scale: scale,
+                      child: child,
+                    ),
+                    child: _DragFeedback(
+                      host: widget.host,
+                      session: session,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -123,14 +399,16 @@ class _DesktopPage extends StatefulWidget {
     required this.host,
     required this.pageIndex,
     required this.editing,
-    required this.onEnterEdit,
+    required this.drag,
+    required this.metrics,
     required this.onOpen,
   });
 
   final PluginHost host;
   final int pageIndex;
   final bool editing;
-  final VoidCallback onEnterEdit;
+  final DesktopDragController drag;
+  final DesktopMetrics metrics;
   final ValueChanged<String> onOpen;
 
   @override
@@ -139,7 +417,6 @@ class _DesktopPage extends StatefulWidget {
 
 class _DesktopPageState extends State<_DesktopPage>
     with SingleTickerProviderStateMixin {
-  final GlobalKey _gridKey = GlobalKey();
   late final AnimationController _jiggle = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 320),
@@ -151,6 +428,7 @@ class _DesktopPageState extends State<_DesktopPage>
 
   Kernel get _kernel => widget.host.kernel;
   HomePage get _page => _kernel.layout.pages[widget.pageIndex];
+  DesktopMetrics get _m => widget.metrics;
 
   @override
   void initState() {
@@ -175,155 +453,96 @@ class _DesktopPageState extends State<_DesktopPage>
     super.dispose();
   }
 
-  void _move(String id, int col, int row) {
-    _kernel.updateLayout((layout) {
-      final page = layout.pages[widget.pageIndex];
-      final item = layout.find(id);
-      if (item == null) return;
-      final spot = layout.nearestFree(page, col, row, item.spanX, item.spanY,
-          ignoreId: id);
-      if (spot != null) {
-        item.col = spot[0];
-        item.row = spot[1];
-      }
-    });
-  }
-
-  void _remove(String id) {
-    _kernel.updateLayout((layout) {
-      layout.pages[widget.pageIndex].items.removeWhere((e) => e.id == id);
-    });
-  }
-
-  void _commitResize(String id) {
-    _kernel.updateLayout((layout) {
-      final page = layout.pages[widget.pageIndex];
-      final item = layout.find(id);
-      if (item == null) return;
-      final spot = layout.nearestFree(
-          page, item.col, item.row, _resizeSpanX, _resizeSpanY,
-          ignoreId: id);
-      if (spot != null) {
-        item.col = spot[0];
-        item.row = spot[1];
-        item.spanX = _resizeSpanX;
-        item.spanY = _resizeSpanY;
-      }
-    });
-    setState(() => _resizingId = null);
-  }
-
   int _spanX(HomeItem item) =>
       _resizingId == item.id ? _resizeSpanX : item.spanX;
 
   int _spanY(HomeItem item) =>
       _resizingId == item.id ? _resizeSpanY : item.spanY;
 
+  void _remove(HomeItem item) {
+    HapticFeedback.mediumImpact();
+    _kernel.deleteItem(item.id);
+  }
+
+  void _commitResize(HomeItem item) {
+    final spanX = _resizeSpanX;
+    final spanY = _resizeSpanY;
+    setState(() => _resizingId = null);
+    _kernel.updateLayout((layout) {
+      final page = layout.pages[widget.pageIndex];
+      final current = layout.find(item.id);
+      if (current == null) return;
+      final spot = layout.nearestFree(
+          page, current.col, current.row, spanX, spanY,
+          ignoreId: current.id);
+      if (spot != null) {
+        current.col = spot[0];
+        current.row = spot[1];
+        current.spanX = spanX;
+        current.spanY = spanY;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 自适应：小手机/普通手机/大手机/平板共用同一套比例，只换尺寸
-        final screenW = MediaQuery.sizeOf(context).width;
-        final contentW = screenW < 600 ? screenW : 600.0;
-        final margin = (contentW * 0.055).clamp(16.0, 40.0);
-        final gap = (contentW * 0.04).clamp(12.0, 22.0);
-        var cell =
-            (contentW - margin * 2 - gap * 3) / DesktopLayout.columns;
-        final cellByHeight = (constraints.maxHeight -
-                gap * (DesktopLayout.rows - 1)) /
-            DesktopLayout.rows;
-        if (cell > cellByHeight) cell = cellByHeight;
-        final iconSize = (cell * 0.72).clamp(44.0, 68.0);
-        final labelSize = (iconSize * 0.185).clamp(10.0, 12.5);
-        final gridHeight =
-            cell * DesktopLayout.rows + gap * (DesktopLayout.rows - 1);
-        final items = List<HomeItem>.from(_page.items);
+    final items = List<HomeItem>.from(_page.items);
+    final left = _m.gridOffset.dx;
+    final gap = _m.gap;
+    final cell = _m.cell;
 
-        return GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onLongPress: widget.onEnterEdit,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: (screenW - contentW) / 2 + margin,
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: DragTarget<String>(
-                onWillAcceptWithDetails: (_) => widget.editing,
-                onAcceptWithDetails: (details) {
-                  final box =
-                      _gridKey.currentContext?.findRenderObject() as RenderBox?;
-                  if (box == null) return;
-                  final local = box.globalToLocal(details.offset);
-                  final col = (local.dx / (cell + gap))
-                      .floor()
-                      .clamp(0, DesktopLayout.columns - 1);
-                  final row = (local.dy / (cell + gap))
-                      .floor()
-                      .clamp(0, DesktopLayout.rows - 1);
-                  _move(details.data, col, row);
-                },
-                builder: (context, candidate, rejected) {
-                  return SizedBox(
-                    key: _gridKey,
-                    height: gridHeight,
-                    child: Stack(
-                      children: [
-                        for (var i = 0; i < items.length; i++)
-                          Positioned(
-                            left: items[i].col * (cell + gap),
-                            top: items[i].row * (cell + gap),
-                            width: _spanX(items[i]) * cell +
-                                (_spanX(items[i]) - 1) * gap,
-                            height: _spanY(items[i]) * cell +
-                                (_spanY(items[i]) - 1) * gap,
-                            child: _buildItem(items[i], cell, i, iconSize,
-                                labelSize, gap),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: left),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          height: _m.gridHeight + 20,
+          child: Stack(
+            children: [
+              for (final item in items)
+                AnimatedPositioned(
+                  key: ValueKey(item.id),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  left: item.col * (cell + gap),
+                  top: item.row * (cell + gap),
+                  width: _spanX(item) * cell + (_spanX(item) - 1) * gap,
+                  height: _spanY(item) * cell + (_spanY(item) - 1) * gap,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 120),
+                    opacity: widget.drag.session?.itemId == item.id ? 0 : 1,
+                    child: _buildItem(item),
+                  ),
+                ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  Widget _buildItem(HomeItem item, double cell, int index, double iconSize,
-      double labelSize, double gap) {
+  Widget _buildItem(HomeItem item) {
     final isWidget = item.kind == 'widget';
+    final jiggleSeed = item.id.hashCode;
 
     Widget content = isWidget
-        ? _WidgetContent(host: widget.host, item: item, onOpen: widget.onOpen)
+        ? _WidgetContent(
+            host: widget.host,
+            item: item,
+            onOpen: widget.onOpen,
+          )
         : _AppIconItem(
             host: widget.host,
             item: item,
-            iconSize: iconSize,
-            labelSize: labelSize,
-            onTap: () => widget.onOpen(item.moduleId),
+            iconSize: _m.iconSize,
+            labelSize: _m.labelSize,
+            onTap: widget.editing ? null : () => widget.onOpen(item.moduleId),
           );
 
     if (widget.editing) {
       content = Jiggle(
         animation: _jiggle,
-        seed: index,
-        child: content,
-      );
-      content = LongPressDraggable<String>(
-        data: item.id,
-        dragAnchorStrategy: pointerDragAnchorStrategy,
-        feedback: Material(
-          color: Colors.transparent,
-          child: SizedBox(
-            width: _spanX(item) * cell + (_spanX(item) - 1) * gap,
-            height: _spanY(item) * cell + (_spanY(item) - 1) * gap,
-            child: Opacity(opacity: 0.92, child: content),
-          ),
-        ),
+        seed: jiggleSeed,
         child: content,
       );
     }
@@ -336,7 +555,7 @@ class _DesktopPageState extends State<_DesktopPage>
             left: 0,
             top: 0,
             child: GestureDetector(
-              onTap: () => _remove(item.id),
+              onTap: () => _remove(item),
               child: Container(
                 width: 22,
                 height: 22,
@@ -345,7 +564,9 @@ class _DesktopPageState extends State<_DesktopPage>
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                        color: Color(0x22000000), blurRadius: 6, offset: Offset(0, 2)),
+                        color: Color(0x22000000),
+                        blurRadius: 6,
+                        offset: Offset(0, 2)),
                   ],
                 ),
                 child: const Icon(Icons.close_rounded,
@@ -366,16 +587,19 @@ class _DesktopPageState extends State<_DesktopPage>
                 });
               },
               onPanUpdate: (details) {
+                final cellStep = cell + gap;
+                var spanX = ((details.delta.dx / cellStep).round() + _resizeSpanX)
+                    .clamp(1, DesktopMetrics.columns - item.col)
+                    .toInt();
+                var spanY = ((details.delta.dy / cellStep).round() + _resizeSpanY)
+                    .clamp(1, DesktopMetrics.rows - item.row)
+                    .toInt();
                 setState(() {
-                  _resizeSpanX = (item.spanX +
-                          (details.delta.dx / (cell + gap)).round())
-                      .clamp(1, DesktopLayout.columns - item.col);
-                  _resizeSpanY = (item.spanY +
-                          (details.delta.dy / (cell + gap)).round())
-                      .clamp(1, DesktopLayout.rows - item.row);
+                  _resizeSpanX = spanX;
+                  _resizeSpanY = spanY;
                 });
               },
-              onPanEnd: (_) => _commitResize(item.id),
+              onPanEnd: (_) => _commitResize(item),
               child: Container(
                 width: 26,
                 height: 26,
@@ -384,7 +608,9 @@ class _DesktopPageState extends State<_DesktopPage>
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                        color: Color(0x22000000), blurRadius: 6, offset: Offset(0, 2)),
+                        color: Color(0x22000000),
+                        blurRadius: 6,
+                        offset: Offset(0, 2)),
                   ],
                 ),
                 child: const Icon(Icons.open_in_full_rounded,
@@ -410,7 +636,7 @@ class _AppIconItem extends StatelessWidget {
   final HomeItem item;
   final double iconSize;
   final double labelSize;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -440,6 +666,41 @@ class _AppIconItem extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DragFeedback extends StatelessWidget {
+  const _DragFeedback({required this.host, required this.session});
+
+  final PluginHost host;
+  final DragSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final plugin = host.registry.byId(session.moduleId);
+    if (session.kind == 'widget') {
+      return GlassCard(
+        radius: 24,
+        opacity: 0.85,
+        child: Center(
+          child: Text(
+            plugin?.name(host.mode) ?? session.moduleId,
+            style: const TextStyle(fontSize: 12, color: inkInk),
+          ),
+        ),
+      );
+    }
+    final size = (session.footprint.height * 0.72).clamp(40.0, 70.0).toDouble();
+    return Center(
+      child: Transform.scale(
+        scale: 1.05,
+        child: AppIconTile(
+          icon: plugin?.icon(host.mode) ?? Icons.apps_rounded,
+          visual: visualOf(session.moduleId),
+          size: size,
+        ),
       ),
     );
   }
@@ -609,7 +870,7 @@ class _Dots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      padding: const EdgeInsets.only(top: 4, bottom: 2),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -631,35 +892,117 @@ class _Dots extends StatelessWidget {
 }
 
 class _Dock extends StatelessWidget {
-  const _Dock({required this.registry, required this.host});
+  const _Dock({
+    required this.host,
+    required this.drag,
+  });
 
-  final PluginRegistry registry;
   final PluginHost host;
+  final DesktopDragController drag;
+  @override
+  Widget build(BuildContext context) {
+    final ids = host.kernel.layout.dock;
+    final iconSize =
+        (MediaQuery.sizeOf(context).width * 0.142).clamp(44.0, 60.0).toDouble();
+    return ListenableBuilder(
+      listenable: drag,
+      builder: (context, _) {
+        return SizedBox(
+          height: 84,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(34),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: drag.overDock ? 0.92 : 0.62),
+                  Colors.white.withValues(alpha: drag.overDock ? 0.85 : 0.5),
+                ],
+              ),
+              border: Border.all(
+                color: drag.overDock
+                    ? const Color(0xFF5B8DEF)
+                    : Colors.white.withValues(alpha: 0.55),
+                width: drag.overDock ? 2 : 0.8,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x0D000000),
+                    blurRadius: 16,
+                    offset: Offset(0, 8)),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                for (final id in ids)
+                  _DockIcon(
+                    host: host,
+                    drag: drag,
+                    moduleId: id,
+                    size: iconSize,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DockIcon extends StatelessWidget {
+  const _DockIcon({
+    required this.host,
+    required this.drag,
+    required this.moduleId,
+    required this.size,
+  });
+
+  final PluginHost host;
+  final DesktopDragController drag;
+  final String moduleId;
+  final double size;
+
+  void _begin(Offset global) {
+    drag.beginDockDrag(
+      moduleId: moduleId,
+      local: global,
+      footprint: Size(size, size),
+      grabOffset: Offset(size / 2, size / 2),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final items = registry.dock;
-    final dockIcon = (MediaQuery.sizeOf(context).width * 0.142).clamp(44.0, 60.0);
-    return SizedBox(
-      height: 84,
-      child: GlassCard(
-        radius: 34,
-        opacity: 0.55,
-        blur: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            for (final plugin in items)
-              GestureDetector(
-                onTap: () => host.open(plugin.id),
-                child: AppIconTile(
-                  icon: plugin.icon(host.mode),
-                  visual: visualOf(plugin.id),
-                  size: dockIcon,
-                ),
-              ),
-          ],
+    final plugin = host.registry.byId(moduleId);
+    if (plugin == null) return const SizedBox.shrink();
+    final hidden = drag.session?.fromDock == true &&
+        drag.session?.moduleId == moduleId;
+    final editing = drag.editing;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: (editing || drag.dragging) ? null : () => host.open(moduleId),
+      // 普通态：长按拿起
+      onLongPressStart: editing ? null : (d) => _begin(d.globalPosition),
+      onLongPressMoveUpdate:
+          editing ? null : (d) => drag.externalMove(d.globalPosition),
+      onLongPressEnd:
+          editing ? null : (d) => drag.externalUp(d.globalPosition),
+      // 编辑态：按住即拖
+      onPanStart: editing ? (d) => _begin(d.globalPosition) : null,
+      onPanUpdate:
+          editing ? (d) => drag.externalMove(d.globalPosition) : null,
+      onPanEnd: editing ? (_) => drag.externalUp(drag.pointer.value) : null,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 120),
+        opacity: hidden ? 0 : 1,
+        child: AppIconTile(
+          icon: plugin.icon(host.mode),
+          visual: visualOf(moduleId),
+          size: size,
         ),
       ),
     );
@@ -680,9 +1023,9 @@ class _EditBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 62,
+      height: 56,
       child: GlassCard(
-        radius: 30,
+        radius: 28,
         opacity: 0.62,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Row(
@@ -746,7 +1089,6 @@ class _AddSheet extends StatelessWidget {
       child: GlassCard(
         radius: 30,
         opacity: 0.9,
-        blur: 30,
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
         child: SafeArea(
           top: false,
@@ -783,7 +1125,8 @@ class _AddSheet extends StatelessWidget {
                   for (final id in widgets)
                     ActionChip(
                       label: Text(_labelFor(id)),
-                      onPressed: () => Navigator.of(context).pop('widget:$id'),
+                      onPressed: () =>
+                          Navigator.of(context).pop('widget:$id'),
                     ),
                 ],
               ),

@@ -66,21 +66,64 @@ class HomePage {
 }
 
 class DesktopLayout {
-  DesktopLayout({required this.pages});
+  DesktopLayout({required this.pages, List<String>? dock})
+      : dock = dock ?? <String>[];
 
   static const int columns = 4;
   static const int rows = 6;
+  static const int maxDock = 4;
 
   final List<HomePage> pages;
 
-  Map<String, dynamic> toJson() => {'pages': pages.map((p) => p.toJson()).toList()};
+  /// 底部 dock 成员（moduleId，最多 4 个）。
+  final List<String> dock;
+
+  Map<String, dynamic> toJson() => {
+        'pages': pages.map((p) => p.toJson()).toList(),
+        'dock': dock,
+      };
 
   factory DesktopLayout.fromJson(Map<String, dynamic> json) {
     final pages = (json['pages'] as List<dynamic>? ?? [])
         .whereType<Map>()
         .map((e) => HomePage.fromJson(Map<String, dynamic>.from(e)))
         .toList();
-    return DesktopLayout(pages: pages.isEmpty ? [HomePage()] : pages);
+    final dock = (json['dock'] as List<dynamic>? ?? [])
+        .whereType<String>()
+        .toList();
+    return DesktopLayout(
+      pages: pages.isEmpty ? [HomePage()] : pages,
+      dock: dock,
+    );
+  }
+
+  bool get dockFull => dock.length >= maxDock;
+
+  bool dockHas(String moduleId) => dock.contains(moduleId);
+
+  /// 返回 false 表示重复或已满，调用方负责提示。
+  bool addDock(String moduleId) {
+    if (dockHas(moduleId) || dockFull) return false;
+    dock.add(moduleId);
+    return true;
+  }
+
+  bool removeDock(String moduleId) => dock.remove(moduleId);
+
+  int? pageOf(String itemId) {
+    for (var i = 0; i < pages.length; i++) {
+      if (pages[i].items.any((e) => e.id == itemId)) return i;
+    }
+    return null;
+  }
+
+  bool removeItem(String itemId) {
+    for (final page in pages) {
+      final before = page.items.length;
+      page.items.removeWhere((e) => e.id == itemId);
+      if (page.items.length != before) return true;
+    }
+    return false;
   }
 
   HomeItem? itemAt(HomePage page, int col, int row, {String? ignoreId}) {
@@ -138,12 +181,7 @@ class DesktopLayout {
     return null;
   }
 
-  int pageIndexOf(String itemId) {
-    for (var i = 0; i < pages.length; i++) {
-      if (pages[i].items.any((e) => e.id == itemId)) return i;
-    }
-    return 0;
-  }
+  int pageIndexOf(String itemId) => pageOf(itemId) ?? 0;
 
   HomeItem? find(String itemId) {
     for (final page in pages) {

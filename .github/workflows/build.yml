@@ -30,6 +30,7 @@ jobs:
       - name: 生成图标（墨 / 中文名）
         run: dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
       - name: 固定签名
         env:
           KEYSTORE_B64: ${{ secrets.MOXIANJI_KEYSTORE_B64 }}
