@@ -278,8 +278,8 @@ class _DesktopPageState extends State<_DesktopPage>
                                 (_spanX(items[i]) - 1) * gap,
                             height: _spanY(items[i]) * cell +
                                 (_spanY(items[i]) - 1) * gap,
-                            child: _buildItem(
-                                items[i], cell, i, iconSize, labelSize),
+                            child: _buildItem(items[i], cell, i, iconSize,
+                                labelSize, gap),
                           ),
                       ],
                     ),
@@ -293,8 +293,8 @@ class _DesktopPageState extends State<_DesktopPage>
     );
   }
 
-  Widget _buildItem(
-      HomeItem item, double cell, int index, double iconSize, double labelSize) {
+  Widget _buildItem(HomeItem item, double cell, int index, double iconSize,
+      double labelSize, double gap) {
     final isWidget = item.kind == 'widget';
 
     Widget content = isWidget
