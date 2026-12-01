@@ -3,9 +3,10 @@ package dev.ink.moxianji
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +25,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -92,11 +95,12 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
     val openFolderId = remember { mutableStateOf<String?>(null) }
     val renameId = remember { mutableStateOf<String?>(null) }
     val renameText = remember { mutableStateOf("") }
+    val pickerOpen = remember { mutableStateOf(false) }
     val gridFrame = remember { mutableStateOf(Rect.Zero) }
     val dockFrame = remember { mutableStateOf(Rect.Zero) }
+    val pagerFrame = remember { mutableStateOf(Rect.Zero) }
     val origin = remember { mutableStateOf(Offset.Zero) }
     val rootFrame = remember { mutableStateOf(Rect.Zero) }
-    val pagerFrame = remember { mutableStateOf(Rect.Zero) }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -108,20 +112,16 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
             .pointerInput(Unit) { detectTapGestures { editing.value = false } },
         contentAlignment = Alignment.TopCenter,
     ) {
-        // 手机 5 列，平板 7 列：平板上就是平板该有的密度，不是被拉宽的手机
         val wide = maxWidth > 720.dp
         val contentMax = if (wide) 1000.dp else 560.dp
         val cols = if (wide) 7 else 5
         val cellHdp = if (wide) 112.dp else 92.dp
         val iconSize = if (wide) 64.dp else 56.dp
-        // 行数按剩下的高度算，保证最后一排不会压到 dock 上
-        val topPad = if (wide) 34.dp else 22.dp
-        val afterClock = if (wide) 20.dp else 8.dp
-        // 留一点余量，宁可少一排也不让最后一排被裁
-        val reserved = topPad + 96.dp + afterClock + 20.dp + 80.dp + 16.dp
+        val topPad = if (wide) 30.dp else 24.dp
+        val reserved = topPad + 20.dp + 10.dp + 80.dp + 16.dp
         val gridAvail = maxHeight - reserved
         val rows = (((gridAvail + GapY) / (cellHdp + GapY)).toInt())
-            .coerceIn(2, if (wide) 7 else 5)
+            .coerceIn(2, if (wide) 7 else 6)
 
         LaunchedEffect(cols, rows) { desk.configure(cols, rows) }
 
@@ -132,6 +132,7 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
         val dockPad = with(density) { 14.dp.toPx() }
         val dockIconPx = with(density) { 52.dp.toPx() }
         val dockSpace = with(density) { 16.dp.toPx() }
+        val corner = with(density) { 30.dp.toPx() }
 
         /** 网格的固定位置：以 pager 为参照，翻页动画中也不会漂。 */
         fun gridRect(): Rect {
@@ -179,7 +180,6 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
         }
 
         fun startDrag(info: DragInfo) {
-            editing.value = true
             drag.value = info
         }
 
@@ -205,7 +205,6 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
             }
             var page = if (cur.flip != 0) cur.targetPage else pager.currentPage
             var flip = cur.flip
-            // 以页面区域的左右边缘为准：平板上桌面是居中的，屏幕边缘够不着
             val bounds = pagerFrame.value
             val root = if (bounds.width > 0f) bounds else rootFrame.value
             when {
@@ -243,7 +242,6 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                 return
             }
             if (info.itemId != null && !info.moved) {
-                // 长按不动：文件夹改名字
                 val item = desk.items.firstOrNull { it.id == info.itemId }
                 if (item != null && item.appId == FOLDER) {
                     renameId.value = item.id
@@ -252,18 +250,15 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                 }
             }
             if (info.overDock && info.spanX == 1 && info.spanY == 1) {
-                if (info.appId == FOLDER) return // 文件夹不进 dock，留在原处
+                if (info.appId == FOLDER) return
                 val index = dockIndexAt(info.pos.x)
                 if (info.itemId == null) desk.reorderDock(info.appId, index)
                 else desk.moveToDock(info.appId, index, info.itemId)
                 return
             }
             if (info.target == null) {
-                // 压到别的图标上：合成文件夹（从 dock 拖过来也行）
                 val under = itemAtWindow(info.pos, info.targetPage)
-                if (under != null && under.id != info.itemId && under.appId != FOLDER) {
-                    desk.combine(under.id, info.appId, info.itemId)
-                } else if (under != null && under.id != info.itemId && under.appId == FOLDER) {
+                if (under != null && under.id != info.itemId) {
                     desk.combine(under.id, info.appId, info.itemId)
                 }
                 return
@@ -279,9 +274,7 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                 .fillMaxSize()
                 .padding(horizontal = 18.dp),
         ) {
-            Spacer(Modifier.height(if (wide) 34.dp else 22.dp))
-            ClockWidget(clockText)
-            Spacer(Modifier.height(if (wide) 20.dp else 8.dp))
+            Spacer(Modifier.height(topPad))
 
             HorizontalPager(
                 state = pager,
@@ -302,25 +295,69 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                             .onGloballyPositioned {
                                 if (page == pager.currentPage) gridFrame.value = it.boundsInWindow()
                             }
+                            // 长按空白：进编辑模式；编辑模式里再长按：打开组件库
+                            .pointerInput(page) {
+                                detectTapGestures(
+                                    onLongPress = { local ->
+                                        if (itemAt(local, page) == null) {
+                                            if (!editing.value) editing.value = true
+                                            else pickerOpen.value = true
+                                        }
+                                    },
+                                    onTap = { local ->
+                                        if (!editing.value) {
+                                            val item = itemAt(local, page)
+                                            if (item != null) {
+                                                if (item.appId == FOLDER) openFolderId.value = item.id
+                                                else if (appInfo(item.appId)?.isWidget != true) {
+                                                    onOpenApp(item.appId)
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                            // 编辑模式下两根手指往外滑：调出组件库
+                            .pointerInput(page, editing.value) {
+                                if (!editing.value) return@pointerInput
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    var lastDistance = 0f
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val pressed = event.changes.filter { it.pressed }
+                                        if (pressed.isEmpty()) break
+                                        if (pressed.size >= 2) {
+                                            val distance =
+                                                (pressed[0].position - pressed[1].position).getDistance()
+                                            if (lastDistance > 0f && distance - lastDistance > 12f) {
+                                                pickerOpen.value = true
+                                                break
+                                            }
+                                            lastDistance = distance
+                                        } else {
+                                            lastDistance = 0f
+                                        }
+                                    }
+                                }
+                            }
                             .pointerInput(page) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { local ->
                                         val item = itemAt(local, page)
                                         if (item != null) {
-                                            val origin = gridRect().topLeft
-                                            val start = origin + local
+                                            val start = gridRect().topLeft + local
                                             val stepX = cellWidthPx() + gapX
                                             val stepY = cellH + gapY
-                                            val right = local.x
-                                            val bottom = local.y
-                                            val itemRight = item.col * stepX + item.spanX * cellWidthPx() +
-                                                (item.spanX - 1) * gapX
-                                            val itemBottom = item.row * stepY + item.spanY * cellH +
-                                                (item.spanY - 1) * gapY
-                                            val nearCorner = with(density) { 30.dp.toPx() }
+                                            val itemRight = item.col * stepX +
+                                                item.spanX * cellWidthPx() + (item.spanX - 1) * gapX
+                                            val itemBottom = item.row * stepY +
+                                                item.spanY * cellH + (item.spanY - 1) * gapY
                                             val resizing = editing.value && item.appId == FOLDER &&
-                                                right > itemRight - nearCorner && right < itemRight + nearCorner &&
-                                                bottom > itemBottom - nearCorner && bottom < itemBottom + nearCorner
+                                                local.x > itemRight - corner &&
+                                                local.x < itemRight + corner &&
+                                                local.y > itemBottom - corner &&
+                                                local.y < itemBottom + corner
                                             startDrag(
                                                 DragInfo(
                                                     appId = item.appId,
@@ -353,13 +390,21 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                         for (item in desk.viewFor()) {
                             if (item.page != page) continue
                             if (drag.value?.itemId == item.id) continue
-                            DeskItemView(item, cellW, cellHdp, iconSize, editing.value) {
-                                if (item.appId == FOLDER) openFolderId.value = item.id
-                                else if (appInfo(item.appId) != null) onOpenApp(item.appId)
-                            }
+                            DeskItemView(
+                                item = item,
+                                cellW = cellW,
+                                cellH = cellHdp,
+                                iconSize = iconSize,
+                                editing = editing.value,
+                                clockText = clockText,
+                                onTap = {
+                                    if (item.appId == FOLDER) openFolderId.value = item.id
+                                    else if (appInfo(item.appId)?.isWidget != true) onOpenApp(item.appId)
+                                },
+                                onDelete = { desk.removeItem(item.id) },
+                            )
                         }
 
-                        // 落点预告：能放下的位置画一块淡色影子
                         val preview = drag.value
                         if (preview != null && !preview.overDock && preview.targetPage == page) {
                             val cell = preview.target
@@ -375,10 +420,10 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                                             height = cellHdp * preview.spanY + GapY * (preview.spanY - 1),
                                         )
                                         .clip(RoundedCornerShape(18.dp))
-                                        .background(Color.White.copy(alpha = 0.5f))
+                                        .background(Color.White.copy(alpha = 0.6f))
                                         .border(
                                             1.dp,
-                                            Color.White.copy(alpha = 0.9f),
+                                            Color(0xFFDCDCDC),
                                             RoundedCornerShape(18.dp),
                                         ),
                                 )
@@ -394,7 +439,6 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
             )
             Spacer(Modifier.height(10.dp))
 
-            // Dock：常驻应用栏。桌面应用拖下来就住这儿，拖出去就回到桌面。
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val drop = drag.value
                 val hovering = drop != null && drop.overDock && drop.spanX == 1
@@ -413,24 +457,22 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                                             .coerceIn(0, desk.dock.lastIndex)
                                         val appId = desk.dock.getOrNull(index)
                                         if (appId != null) {
+                                            val start = dockFrame.value.topLeft + Offset(
+                                                dockPad + index * step + dockIconPx / 2,
+                                                local.y,
+                                            )
                                             startDrag(
                                                 DragInfo(
                                                     appId = appId,
                                                     itemId = null,
                                                     spanX = 1,
                                                     spanY = 1,
-                                                    pos = dockFrame.value.topLeft + Offset(
-                                                        dockPad + index * step + dockIconPx / 2,
-                                                        local.y,
-                                                    ),
+                                                    pos = start,
                                                     target = null,
                                                     targetPage = pager.currentPage,
                                                     overDock = true,
                                                     flip = 0,
-                                                    startPos = dockFrame.value.topLeft + Offset(
-                                                        dockPad + index * step + dockIconPx / 2,
-                                                        local.y,
-                                                    ),
+                                                    startPos = start,
                                                 ),
                                             )
                                         }
@@ -448,10 +490,10 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                             )
                         }
                         .clip(RoundedCornerShape(26.dp))
-                        .background(Color.White.copy(alpha = if (hovering) 0.72f else 0.55f))
+                        .background(Color(0xFFF0F0F0).copy(alpha = if (hovering) 0.98f else 0.85f))
                         .border(
                             if (hovering) 1.5.dp else 1.dp,
-                            Color.White.copy(alpha = if (hovering) 0.95f else 0.8f),
+                            if (hovering) Color(0xFFD5D5D5) else Color(0xFFE4E4E4),
                             RoundedCornerShape(26.dp),
                         )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -461,7 +503,7 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                     if (desk.dock.isEmpty() && !hovering) {
                         Text(
                             "长按应用，拖到这儿常驻",
-                            color = Muted.copy(alpha = 0.85f),
+                            color = Muted.copy(alpha = 0.9f),
                             fontSize = 11.sp,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
@@ -476,18 +518,17 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
-        // 编辑中给一个「完成」，点空白也能退出
         if (editing.value) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 18.dp, end = 18.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.7f))
-                    .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFFE4E4E4), CircleShape)
                     .clickable { editing.value = false }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
@@ -495,12 +536,13 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
             }
         }
 
-        // 跟着手指走的那一份（从窗口左上角算坐标，别被居中摆放带偏）
+        // 跟着手指走的那一份
         val floating = drag.value
-        if (floating != null) {
+        if (floating != null && !floating.resizing) {
             val wPx = cellWidthPx() * floating.spanX + gapX * (floating.spanX - 1)
             val hPx = cellH * floating.spanY + gapY * (floating.spanY - 1)
             val info = appInfo(floating.appId)
+            val folder = desk.items.firstOrNull { it.id == floating.itemId }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -515,15 +557,23 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                         height = with(density) { hPx.toDp() },
                     ),
             ) {
-                if (floating.appId == FOLDER) {
-                    FolderIcon(
-                        desk.viewFor().firstOrNull { it.id == floating.itemId }?.children ?: emptyList(),
-                        iconSize,
+                when {
+                    floating.appId == FOLDER -> FolderTile(
+                        children = folder?.children ?: emptyList(),
+                        title = "",
+                        width = with(density) { wPx.toDp() },
+                        height = with(density) { hPx.toDp() },
+                        lifted = true,
+                        modifier = Modifier.align(Alignment.TopStart),
+                    )
+
+                    info?.appId == "widget.clock" -> ClockCard(
+                        clockText,
                         Modifier.align(Alignment.TopStart),
                     )
-                } else if (info != null) {
-                    if (info.isWidget) QuoteCard(Modifier.fillMaxSize(), lifted = true)
-                    else AppIcon(
+
+                    info != null && info.isWidget -> QuoteCard(Modifier.fillMaxSize(), lifted = true)
+                    info != null -> AppIcon(
                         info,
                         lifted = true,
                         size = iconSize,
@@ -533,13 +583,13 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
             }
         }
 
-        // 打开文件夹：铺一层卡片，点外面关掉
+        // 打开文件夹
         val opened = openFolderId.value?.let { id -> desk.viewFor().firstOrNull { it.id == id } }
         if (opened != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0x331F1B16))
+                    .background(Color(0x2216181B))
                     .pointerInput(Unit) { detectTapGestures { openFolderId.value = null } },
                 contentAlignment = Alignment.Center,
             ) {
@@ -547,8 +597,8 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                     modifier = Modifier
                         .widthIn(max = 380.dp)
                         .clip(RoundedCornerShape(30.dp))
-                        .background(Color(0xFFFCF8F0))
-                        .border(1.dp, Color.White, RoundedCornerShape(30.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(30.dp))
                         .pointerInput(Unit) { detectTapGestures { } }
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -560,8 +610,8 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(16.dp))
-                    val rows = (opened.children.size + 2) / 3
-                    for (row in 0 until rows) {
+                    val rowCount = (opened.children.size + 2) / 3
+                    for (row in 0 until rowCount) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
                             verticalAlignment = Alignment.Top,
@@ -591,11 +641,7 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                         }
                         Spacer(Modifier.height(14.dp))
                     }
-                    Text(
-                        "长按应用可以拖出来",
-                        color = Muted,
-                        fontSize = 10.5.sp,
-                    )
+                    Text("长按应用可以拖出来", color = Muted, fontSize = 10.5.sp)
                 }
             }
         }
@@ -649,7 +695,7 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .clickable {
-                                    renaming.let { desk.renameItem(it.id, renameText.value) }
+                                    desk.renameItem(renaming.id, renameText.value)
                                     renameId.value = null
                                 }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -658,8 +704,52 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                 }
             }
         }
+
+        // 组件库
+        if (pickerOpen.value) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x2216181B))
+                    .pointerInput(Unit) { detectTapGestures { pickerOpen.value = false } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 340.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(26.dp))
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .padding(18.dp),
+                ) {
+                    Text("组件", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(4.dp))
+                    Text("点一下放到桌面空位", color = Muted, fontSize = 10.5.sp)
+                    Spacer(Modifier.height(14.dp))
+                    AppCatalog.filter { it.isWidget }.forEach { info ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    desk.addWidget(info.appId)
+                                    pickerOpen.value = false
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppIcon(info, size = 40.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(info.name, color = Ink, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
+
 @Composable
 private fun DeskItemView(
     item: DeskItem,
@@ -667,7 +757,9 @@ private fun DeskItemView(
     cellH: Dp,
     iconSize: Dp,
     editing: Boolean,
+    clockText: String,
     onTap: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -679,64 +771,97 @@ private fun DeskItemView(
                 width = cellW * item.spanX + GapX * (item.spanX - 1),
                 height = cellH * item.spanY + GapY * (item.spanY - 1),
             )
-            .pointerInput(item.id) { detectTapGestures { onTap() } },
+            .pointerInput(item.id, editing) {
+                detectTapGestures { if (!editing) onTap() }
+            },
     ) {
         val info = appInfo(item.appId)
-        if (editing && item.appId == FOLDER) {
+        when {
+            item.appId == FOLDER -> FolderTile(
+                children = item.children,
+                title = item.title.ifBlank { "文件夹" },
+                width = cellW * item.spanX + GapX * (item.spanX - 1),
+                height = cellH * item.spanY + GapY * (item.spanY - 1),
+                lifted = false,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+
+            info?.appId == "widget.clock" -> ClockCard(clockText, Modifier.fillMaxSize())
+            info != null && info.isWidget -> QuoteCard(Modifier.fillMaxSize())
+            info != null -> AppIcon(info, size = iconSize, modifier = Modifier.align(Alignment.TopCenter))
+        }
+
+        if (editing) {
             Box(
                 Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 2.dp, bottom = 2.dp)
-                    .size(18.dp)
+                    .align(Alignment.TopStart)
+                    .padding(2.dp)
+                    .size(20.dp)
                     .clip(CircleShape)
                     .background(Color.White)
-                    .border(1.dp, Color(0xFFD9D9D9), CircleShape),
+                    .border(1.dp, Color(0xFFDDDDDD), CircleShape)
+                    .clickable { onDelete() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.OpenInFull,
-                    contentDescription = "调整大小",
+                    Icons.Outlined.Close,
+                    contentDescription = "移除",
                     tint = Muted,
                     modifier = Modifier.size(12.dp),
                 )
             }
-        }
-        when {
-            item.appId == FOLDER -> FolderIcon(
-                item.children,
-                iconSize,
-                Modifier.align(Alignment.TopCenter),
-            )
-
-            info != null && info.isWidget -> QuoteCard(Modifier.fillMaxSize())
-            info != null -> AppIcon(info, size = iconSize, modifier = Modifier.align(Alignment.TopCenter))
+            if (item.appId == FOLDER) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(2.dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFDDDDDD), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Outlined.OpenInFull,
+                        contentDescription = "调整大小",
+                        tint = Muted,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
         }
     }
 }
 
-/** 文件夹：2×2 的小图标积木。 */
+/** 文件夹：白底圆角块 + 2×2 小图标；尺寸跟着占位走。 */
 @Composable
-private fun FolderIcon(children: List<String>, size: Dp, modifier: Modifier = Modifier) {
-    val pad = size * 0.10f
-    val gap = size * 0.06f
-    val mini = (size - pad * 2 - gap) / 2
+private fun FolderTile(
+    children: List<String>,
+    title: String,
+    width: Dp,
+    height: Dp,
+    lifted: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val labelH = if (title.isBlank()) 0.dp else 18.dp
+    val tileH = height - labelH
+    val side = minOf(width, tileH)
+    val pad = side * 0.08f
+    val gap = side * 0.06f
+    val mini = (side - pad * 2 - gap) / 2
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(size)
-                .shadow(
-                    elevation = 9.dp,
-                    shape = RoundedCornerShape(17.dp),
-                    ambientColor = Color(0x33B08A5A),
-                    spotColor = Color(0x33B08A5A),
-                )
-                .clip(RoundedCornerShape(17.dp))
-                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF7F7F7))))
-                .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(17.dp)),
+                .size(width = width, height = tileH)
+                .then(if (lifted) Modifier.shadow(20.dp, RoundedCornerShape(18.dp)) else Modifier)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF5F5F5))))
+                .border(1.dp, Color(0xFFE6E6E6), RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center,
         ) {
             Column(
-                modifier = Modifier.padding(pad),
                 verticalArrangement = Arrangement.spacedBy(gap),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 for (row in 0 until 2) {
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -745,16 +870,8 @@ private fun FolderIcon(children: List<String>, size: Dp, modifier: Modifier = Mo
                             Box(
                                 modifier = Modifier
                                     .size(mini)
-                                    .clip(RoundedCornerShape(mini * 0.30f))
-                                    .background(
-                                        if (info != null) {
-                                            Brush.linearGradient(
-                                                listOf(Color(0xFFF2F2F2), Color.White),
-                                            )
-                                        } else {
-                                            SolidColor(Color(0xFFF2F2F2))
-                                        },
-                                    ),
+                                    .clip(RoundedCornerShape(mini * 0.28f))
+                                    .background(SolidColor(Color(0xFFF1F1F1))),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (info != null) {
@@ -771,21 +888,24 @@ private fun FolderIcon(children: List<String>, size: Dp, modifier: Modifier = Mo
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "文件夹",
-            color = Ink.copy(alpha = 0.82f),
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Medium,
-        )
+        if (title.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                title,
+                color = Ink.copy(alpha = 0.8f),
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
     }
 }
 
 @Composable
-private fun ClockWidget(clockText: String) {
-    Column {
-        Text(clockText, color = Ink, fontSize = 52.sp, fontWeight = FontWeight.Light)
-        Text("12月1日 周一", color = Muted, fontSize = 12.sp)
+private fun ClockCard(clockText: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.Center) {
+        Text(clockText, color = Ink, fontSize = 46.sp, fontWeight = FontWeight.Light)
+        Text("12月1日 周一", color = Muted, fontSize = 11.sp)
     }
 }
 
@@ -795,7 +915,7 @@ private fun QuoteCard(modifier: Modifier = Modifier, lifted: Boolean = false) {
         modifier = modifier
             .then(
                 if (lifted) Modifier.shadow(24.dp, RoundedCornerShape(24.dp))
-                else Modifier.shadow(10.dp, RoundedCornerShape(24.dp), spotColor = Color(0x22A8443E)),
+                else Modifier.shadow(8.dp, RoundedCornerShape(24.dp), spotColor = Color(0x14000000)),
             )
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(Color.White, Color(0xFFFAFAFA))))
@@ -830,10 +950,10 @@ private fun AppIcon(
             modifier = Modifier
                 .size(size)
                 .shadow(
-                    elevation = if (lifted) 22.dp else 10.dp,
+                    elevation = if (lifted) 20.dp else 8.dp,
                     shape = RoundedCornerShape(17.dp),
-                    ambientColor = info.tint.copy(alpha = 0.45f),
-                    spotColor = info.tint.copy(alpha = 0.5f),
+                    ambientColor = Color(0x22000000),
+                    spotColor = Color(0x22000000),
                 )
                 .clip(RoundedCornerShape(17.dp))
                 .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF7F7F7))))
@@ -850,7 +970,7 @@ private fun AppIcon(
         Spacer(Modifier.height(6.dp))
         Text(
             info.name,
-            color = Ink.copy(alpha = 0.82f),
+            color = Ink.copy(alpha = 0.8f),
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
@@ -879,8 +999,8 @@ private fun DockPlaceholder() {
         modifier = Modifier
             .size(52.dp)
             .clip(RoundedCornerShape(15.dp))
-            .background(Color.White.copy(alpha = 0.45f))
-            .border(1.5.dp, Ink.copy(alpha = 0.18f), RoundedCornerShape(15.dp)),
+            .background(Color.White.copy(alpha = 0.6f))
+            .border(1.5.dp, Color(0xFFBFBFBF), RoundedCornerShape(15.dp)),
     )
 }
 

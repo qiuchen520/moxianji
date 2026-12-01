@@ -48,10 +48,36 @@ class DeskState(private val store: LayoutStore) {
     }
 
     private fun seed() {
+        items.add(DeskItem("w0", "widget.clock", page = 0, col = 0, row = 0, spanX = 2, spanY = 1))
+        items.add(DeskItem("w1", "widget.quote", page = 0, col = 2, row = 0, spanX = 2, spanY = 1))
         listOf("chat", "characters", "gallery", "diary", "settings").forEachIndexed { i, appId ->
-            items.add(DeskItem("i$i", appId, page = 0, col = i, row = 0))
+            items.add(DeskItem("i$i", appId, page = 0, col = i, row = 1))
         }
-        items.add(DeskItem("w0", "widget.quote", page = 0, col = 0, row = 1, spanX = 2, spanY = 1))
+    }
+
+    /** 从组件库加一个组件到第一个空位。 */
+    fun addWidget(appId: String): Boolean {
+        val spanX = 2
+        val spanY = 1
+        for (page in 0 until PAGES) {
+            val cell = findFreeCell(items, page, spanX, spanY, cols, rows) ?: continue
+            items.add(DeskItem("i${seq++}", appId, page, cell.col, cell.row, spanX, spanY))
+            persist()
+            return true
+        }
+        return false
+    }
+
+    /** 编辑模式里点叉：应用回 dock，组件/文件夹直接撤掉。 */
+    fun removeItem(id: String) {
+        val item = items.firstOrNull { it.id == id } ?: return
+        items.removeAll { it.id == id }
+        if (item.appId == FOLDER) {
+            item.children.forEach { if (!dock.contains(it)) dock.add(it) }
+        } else if (appInfo(item.appId)?.isWidget != true && !dock.contains(item.appId)) {
+            dock.add(item.appId)
+        }
+        persist()
     }
 
     private fun persist() {

@@ -70,7 +70,7 @@ fun reflowItems(items: List<DeskItem>, cols: Int, rows: Int, pages: Int = PAGES)
 
 /** 头行 v4|列数|行数，之后一行一个占位：id|appId|page|col|row|spanX|spanY|children，最后一行 dock|a,b */
 fun encodeLayout(items: List<DeskItem>, dock: List<String>, cols: Int, rows: Int): String = buildString {
-    append("v5|$cols|$rows\n")
+    append("v6|$cols|$rows\n")
     for (item in items) {
         append(
             "${item.id}|${item.appId}|${item.page}|${item.col}|${item.row}|" +
@@ -92,7 +92,7 @@ fun decodeLayout(raw: String?): SavedLayout? {
     val lines = raw.lineSequence().toList()
     val head = lines.firstOrNull()?.split("|") ?: return null
     // v3/v4/v5 都能读（老存档不丢）
-    if (head.size != 3 || head[0] !in listOf("v3", "v4", "v5")) return null
+    if (head.size != 3 || head[0] !in listOf("v3", "v4", "v5", "v6")) return null
     val cols = head[1].toIntOrNull() ?: return null
     val rows = head[2].toIntOrNull() ?: return null
     val items = mutableListOf<DeskItem>()
