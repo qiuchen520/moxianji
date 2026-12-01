@@ -132,41 +132,69 @@ class _PhotoWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final photos = plugin.photos.take(3).toList();
-    return Row(
-      children: [
-        for (var i = 0; i < 3; i++)
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(right: i == 2 ? 0 : 11),
-              child: AspectRatio(
-                aspectRatio: 0.92,
-                child: i < photos.length
-                    ? GestureDetector(
-                        onTap: () => host.open('album'),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(rCard),
-                          child: Image.file(
-                            File(photos[i].path),
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            height: double.infinity,
-                            errorBuilder: (context, error, stack) => Container(
-                              color: inkSoft,
-                              alignment: Alignment.center,
-                              child: const Icon(
-                                Icons.broken_image_outlined,
-                                color: inkMuted,
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    : _EmptySlot(onTap: () => plugin.addFromPicker()),
-              ),
-            ),
+    final photos = plugin.photos;
+    if (photos.isEmpty) {
+      return GestureDetector(
+        onTap: () => plugin.addFromPicker(),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(20),
           ),
-      ],
+          alignment: Alignment.center,
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_photo_alternate_outlined,
+                  size: 26, color: inkMuted),
+              SizedBox(height: 6),
+              Text('添一张',
+                  style: TextStyle(fontSize: 11, color: inkMuted)),
+            ],
+          ),
+        ),
+      );
+    }
+    if (photos.length == 1) {
+      return GestureDetector(
+        onTap: () => host.open('album'),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Image.file(
+            File(photos.first.path),
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            errorBuilder: (context, error, stack) =>
+                const Center(child: Icon(Icons.broken_image_outlined)),
+          ),
+        ),
+      );
+    }
+    final shown = photos.take(4).toList();
+    return GestureDetector(
+      onTap: () => host.open('album'),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: GridView.count(
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2,
+          mainAxisSpacing: 3,
+          crossAxisSpacing: 3,
+          children: [
+            for (final photo in shown)
+              Image.file(
+                File(photo.path),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stack) => Container(
+                  color: inkSoft,
+                  child: const Icon(Icons.broken_image_outlined,
+                      size: 18, color: inkMuted),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'app_visuals.dart';
 import 'desktop_screen.dart';
 import 'kernel.dart';
 import 'plugin.dart';
@@ -58,27 +59,19 @@ class _ShellState extends State<Shell> {
         page = built ?? DesktopScreen(host: _host);
         return Scaffold(
           backgroundColor: inkBg,
-          body: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFFF8FAFD),
-                  Color(0xFFEDF1F7),
-                  Color(0xFFF5F2F8),
-                ],
-              ),
-            ),
-            child: SafeArea(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: KeyedSubtree(
-                  key: ValueKey<String?>(_currentId ?? 'desktop'),
-                  child: page,
+          body: Stack(
+            children: [
+              const Positioned.fill(child: InkWallpaper()),
+              SafeArea(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: KeyedSubtree(
+                    key: ValueKey<String?>(_currentId ?? 'desktop'),
+                    child: page,
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         );
       },

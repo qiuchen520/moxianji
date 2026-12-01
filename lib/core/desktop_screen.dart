@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'app_visuals.dart';
 import 'desktop_layout.dart';
 import 'kernel.dart';
 import 'plugin.dart';
 import 'registry.dart';
 import 'widgets/common.dart';
 
-/// 桌面：仿 Android Launcher 的自由摆放小手机桌面。
-/// 4 列 × 6 行网格、长按编辑、拖动换位、小组件拉大、多页。
+/// iOS 18 风的桌面：壁纸固定、图标是实心方糖、页面左右翻、长按编辑可自由摆放。
 class DesktopScreen extends StatefulWidget {
   const DesktopScreen({super.key, required this.host});
 
@@ -27,41 +27,34 @@ class _DesktopScreenState extends State<DesktopScreen> {
 
   Kernel get _kernel => widget.host.kernel;
 
-  void _openModule(String moduleId) {
+  void _open(String moduleId) {
     if (_kernel.registry.byId(moduleId) == null) return;
     widget.host.open(moduleId);
   }
 
   Future<void> _addItem() async {
-    final registry = _kernel.registry;
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: inkBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (context) => _AddSheet(registry: registry),
+      backgroundColor: Colors.transparent,
+      builder: (context) => _AddSheet(registry: _kernel.registry),
     );
     if (choice == null) return;
     final isWidget = choice.startsWith('widget:');
     final moduleId = choice.substring(choice.indexOf(':') + 1);
     await _kernel.updateLayout((layout) {
       final page = layout.pages[_page.clamp(0, layout.pages.length - 1)];
-      final module =
-          isWidget && moduleId != 'clock' && moduleId != 'profile'
-              ? registry.byId(moduleId)
-              : null;
+      final module = isWidget && moduleId != 'clock' && moduleId != 'profile'
+          ? _kernel.registry.byId(moduleId)
+          : null;
       final spanX = module?.widgetSpanX ?? (isWidget ? 2 : 1);
       final spanY = module?.widgetSpanY ?? (isWidget ? 2 : 1);
       final spot = layout.firstFree(page, spanX, spanY);
-      final col = spot?[0] ?? 0;
-      final row = spot?[1] ?? 4;
       page.items.add(HomeItem(
         id: 'item_${moduleId}_${DateTime.now().millisecondsSinceEpoch}',
         kind: isWidget ? 'widget' : 'app',
         moduleId: moduleId,
-        col: col,
-        row: row,
+        col: spot?[0] ?? 0,
+        row: spot?[1] ?? 4,
         spanX: spanX,
         spanY: spanY,
       ));
@@ -83,10 +76,14 @@ class _DesktopScreenState extends State<DesktopScreen> {
         if (_page >= pages.length) _page = pages.length - 1;
         return Column(
           children: [
-            SimStatusBar(onRightTap: () => _openModule('settings')),
+            const SimStatusBar(),
+            const SizedBox(height: 4),
             Expanded(
               child: PageView.builder(
                 controller: _controller,
+                physics: _editing
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
                 onPageChanged: (index) => setState(() => _page = index),
                 itemCount: pages.length,
                 itemBuilder: (context, index) => _DesktopPage(
@@ -94,14 +91,14 @@ class _DesktopScreenState extends State<DesktopScreen> {
                   pageIndex: index,
                   editing: _editing,
                   onEnterEdit: () => setState(() => _editing = true),
-                  onOpenModule: _openModule,
+                  onOpen: _open,
                 ),
               ),
             ),
             _Dots(count: pages.length, current: _page),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: _editing
                   ? _EditBar(
                       onAdd: _addItem,
@@ -110,10 +107,7 @@ class _DesktopScreenState extends State<DesktopScreen> {
                       }),
                       onDone: () => setState(() => _editing = false),
                     )
-                  : _Dock(
-                      registry: _kernel.registry,
-                      host: widget.host,
-                    ),
+                  : _Dock(registry: _kernel.registry, host: widget.host),
             ),
           ],
         );
@@ -128,31 +122,59 @@ class _DesktopPage extends StatefulWidget {
     required this.pageIndex,
     required this.editing,
     required this.onEnterEdit,
-    required this.onOpenModule,
+    required this.onOpen,
   });
 
   final PluginHost host;
   final int pageIndex;
   final bool editing;
   final VoidCallback onEnterEdit;
-  final ValueChanged<String> onOpenModule;
+  final ValueChanged<String> onOpen;
 
   @override
   State<_DesktopPage> createState() => _DesktopPageState();
 }
 
-class _DesktopPageState extends State<_DesktopPage> {
-  static const double _gap = 10;
-  static const double _padding = 16;
+class _DesktopPageState extends State<_DesktopPage>
+    with SingleTickerProviderStateMixin {
+  static const double _margin = 22;
+  static const double _gap = 16;
 
   final GlobalKey _gridKey = GlobalKey();
+  late final AnimationController _jiggle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
+
   String? _resizingId;
   int _resizeSpanX = 1;
   int _resizeSpanY = 1;
 
   Kernel get _kernel => widget.host.kernel;
-
   HomePage get _page => _kernel.layout.pages[widget.pageIndex];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.editing) _jiggle.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DesktopPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.editing && !_jiggle.isAnimating) {
+      _jiggle.repeat();
+    } else if (!widget.editing && _jiggle.isAnimating) {
+      _jiggle.stop();
+      _jiggle.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _jiggle.dispose();
+    super.dispose();
+  }
 
   void _move(String id, int col, int row) {
     _kernel.updateLayout((layout) {
@@ -180,13 +202,8 @@ class _DesktopPageState extends State<_DesktopPage> {
       final item = layout.find(id);
       if (item == null) return;
       final spot = layout.nearestFree(
-        page,
-        item.col,
-        item.row,
-        _resizeSpanX,
-        _resizeSpanY,
-        ignoreId: id,
-      );
+          page, item.col, item.row, _resizeSpanX, _resizeSpanY,
+          ignoreId: id);
       if (spot != null) {
         item.col = spot[0];
         item.row = spot[1];
@@ -197,22 +214,29 @@ class _DesktopPageState extends State<_DesktopPage> {
     setState(() => _resizingId = null);
   }
 
+  int _spanX(HomeItem item) =>
+      _resizingId == item.id ? _resizeSpanX : item.spanX;
+
+  int _spanY(HomeItem item) =>
+      _resizingId == item.id ? _resizeSpanY : item.spanY;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final cell =
-            (constraints.maxWidth - _padding * 2 - _gap * 3) / DesktopLayout.columns;
-        final gridHeight = cell * DesktopLayout.rows + _gap * (DesktopLayout.rows - 1);
+            (constraints.maxWidth - _margin * 2 - _gap * 3) / DesktopLayout.columns;
+        final gridHeight =
+            cell * DesktopLayout.rows + _gap * (DesktopLayout.rows - 1);
         final items = List<HomeItem>.from(_page.items);
 
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onLongPress: widget.onEnterEdit,
-          child: SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: _padding),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _margin),
+            child: Align(
+              alignment: Alignment.topCenter,
               child: DragTarget<String>(
                 onWillAcceptWithDetails: (_) => widget.editing,
                 onAcceptWithDetails: (details) {
@@ -234,13 +258,15 @@ class _DesktopPageState extends State<_DesktopPage> {
                     height: gridHeight,
                     child: Stack(
                       children: [
-                        for (final item in items)
+                        for (var i = 0; i < items.length; i++)
                           Positioned(
-                            left: item.col * (cell + _gap),
-                            top: item.row * (cell + _gap),
-                            width: _spanX(item) * cell + (_spanX(item) - 1) * _gap,
-                            height: _spanY(item) * cell + (_spanY(item) - 1) * _gap,
-                            child: _buildItem(item, cell),
+                            left: items[i].col * (cell + _gap),
+                            top: items[i].row * (cell + _gap),
+                            width: _spanX(items[i]) * cell +
+                                (_spanX(items[i]) - 1) * _gap,
+                            height: _spanY(items[i]) * cell +
+                                (_spanY(items[i]) - 1) * _gap,
+                            child: _buildItem(items[i], cell, i),
                           ),
                       ],
                     ),
@@ -254,68 +280,67 @@ class _DesktopPageState extends State<_DesktopPage> {
     );
   }
 
-  int _spanX(HomeItem item) =>
-      _resizingId == item.id ? _resizeSpanX : item.spanX;
-
-  int _spanY(HomeItem item) =>
-      _resizingId == item.id ? _resizeSpanY : item.spanY;
-
-  Widget _buildItem(HomeItem item, double cell) {
+  Widget _buildItem(HomeItem item, double cell, int index) {
     final isWidget = item.kind == 'widget';
 
     Widget content = isWidget
-        ? _WidgetContent(host: widget.host, item: item, onOpenModule: widget.onOpenModule)
-        : _AppIcon(
+        ? _WidgetContent(host: widget.host, item: item, onOpen: widget.onOpen)
+        : _AppIconItem(
             host: widget.host,
             item: item,
-            cell: cell,
-            onTap: () => widget.onOpenModule(item.moduleId),
+            onTap: () => widget.onOpen(item.moduleId),
           );
 
-    // 拖动换位（编辑态才可拖）
     if (widget.editing) {
+      content = Jiggle(
+        animation: _jiggle,
+        seed: index,
+        child: content,
+      );
       content = LongPressDraggable<String>(
         data: item.id,
         dragAnchorStrategy: pointerDragAnchorStrategy,
         feedback: Material(
           color: Colors.transparent,
-          child: Opacity(
-            opacity: 0.9,
-            child: SizedBox(
-              width: _spanX(item) * cell + (_spanX(item) - 1) * _gap,
-              height: _spanY(item) * cell + (_spanY(item) - 1) * _gap,
-              child: content,
-            ),
+          child: SizedBox(
+            width: _spanX(item) * cell + (_spanX(item) - 1) * _gap,
+            height: _spanY(item) * cell + (_spanY(item) - 1) * _gap,
+            child: Opacity(opacity: 0.92, child: content),
           ),
         ),
         child: content,
       );
     }
 
-    Widget overlay = Stack(
+    return Stack(
       children: [
         Positioned.fill(child: content),
         if (widget.editing)
           Positioned(
-            left: 2,
-            top: 2,
+            left: 0,
+            top: 0,
             child: GestureDetector(
               onTap: () => _remove(item.id),
               child: Container(
-                width: 20,
-                height: 20,
+                width: 22,
+                height: 22,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFB4544E),
+                  color: Color(0xE6FFFFFF),
                   shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                        color: Color(0x22000000), blurRadius: 6, offset: Offset(0, 2)),
+                  ],
                 ),
-                child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
+                child: const Icon(Icons.close_rounded,
+                    size: 15, color: Color(0xFF3A3F47)),
               ),
             ),
           ),
         if (widget.editing && isWidget)
           Positioned(
-            right: 2,
-            bottom: 2,
+            right: 0,
+            bottom: 0,
             child: GestureDetector(
               onPanStart: (_) {
                 setState(() {
@@ -325,54 +350,46 @@ class _DesktopPageState extends State<_DesktopPage> {
                 });
               },
               onPanUpdate: (details) {
-                final spanX = (item.spanX +
-                        (details.delta.dx / (cell + _gap)).round())
-                    .clamp(1, DesktopLayout.columns - item.col);
-                final spanY = (item.spanY +
-                        (details.delta.dy / (cell + _gap)).round())
-                    .clamp(1, DesktopLayout.rows - item.row);
                 setState(() {
-                  _resizeSpanX = spanX;
-                  _resizeSpanY = spanY;
+                  _resizeSpanX = (item.spanX +
+                          (details.delta.dx / (cell + _gap)).round())
+                      .clamp(1, DesktopLayout.columns - item.col);
+                  _resizeSpanY = (item.spanY +
+                          (details.delta.dy / (cell + _gap)).round())
+                      .clamp(1, DesktopLayout.rows - item.row);
                 });
               },
               onPanEnd: (_) => _commitResize(item.id),
               child: Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: Colors.white,
+                width: 26,
+                height: 26,
+                decoration: const BoxDecoration(
+                  color: Color(0xE6FFFFFF),
                   shape: BoxShape.circle,
-                  border: Border.all(color: inkLine),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Color(0x22000000), blurRadius: 6, offset: Offset(0, 2)),
+                  ],
                 ),
                 child: const Icon(Icons.open_in_full_rounded,
-                    size: 13, color: inkMuted),
+                    size: 14, color: Color(0xFF3A3F47)),
               ),
             ),
           ),
       ],
     );
-
-    // 编辑态外框微动，提示可拖动
-    return AnimatedRotation(
-      turns: widget.editing && isWidget ? 0 : 0,
-      duration: const Duration(milliseconds: 200),
-      child: overlay,
-    );
   }
 }
 
-class _AppIcon extends StatelessWidget {
-  const _AppIcon({
+class _AppIconItem extends StatelessWidget {
+  const _AppIconItem({
     required this.host,
     required this.item,
-    required this.cell,
     required this.onTap,
   });
 
   final PluginHost host;
   final HomeItem item;
-  final double cell;
   final VoidCallback onTap;
 
   @override
@@ -383,29 +400,19 @@ class _AppIcon extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: SizedBox.expand(
-                child: GlassCard(
-                  radius: 19,
-                  opacity: 0.62,
-                  blur: 14,
-                  child: Center(
-                    child: Icon(icon, size: cell * 0.42, color: inkInk),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 10.5, color: inkInk),
+          const SizedBox(height: 4),
+          AppIconTile(icon: icon, visual: visualOf(item.moduleId)),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: inkInk,
             ),
           ),
         ],
@@ -418,49 +425,34 @@ class _WidgetContent extends StatelessWidget {
   const _WidgetContent({
     required this.host,
     required this.item,
-    required this.onOpenModule,
+    required this.onOpen,
   });
 
   final PluginHost host;
   final HomeItem item;
-  final ValueChanged<String> onOpenModule;
+  final ValueChanged<String> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    Widget? child;
-    if (item.moduleId == 'clock') {
-      child = const _ClockWidget();
-    } else if (item.moduleId == 'profile') {
-      child = _ProfileWidget(host: host, onTap: () => onOpenModule('settings'));
-    } else {
-      final plugin = host.registry.byId(item.moduleId);
-      final built = plugin?.buildWidget(host);
-      if (built != null) {
-        child = GestureDetector(
-          onTap: () => onOpenModule(item.moduleId),
-          child: GlassCard(
-            radius: 24,
-            padding: const EdgeInsets.all(12),
-            child: built,
-          ),
-        );
-      }
+    if (item.moduleId == 'clock') return const _ClockWidget();
+    if (item.moduleId == 'profile') {
+      return _ProfileWidget(host: host, onTap: () => onOpen('settings'));
     }
-    if (child == null) {
-      return Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: inkLine),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          item.moduleId,
-          style: const TextStyle(fontSize: 11, color: inkMuted),
+    final plugin = host.registry.byId(item.moduleId);
+    final built = plugin?.buildWidget(host);
+    if (built == null) {
+      return GlassCard(
+        radius: 26,
+        child: Center(
+          child: Text(item.moduleId,
+              style: const TextStyle(fontSize: 11, color: inkMuted)),
         ),
       );
     }
-    return child;
+    return GestureDetector(
+      onTap: () => onOpen(item.moduleId),
+      child: GlassCard(radius: 26, padding: const EdgeInsets.all(8), child: built),
+    );
   }
 }
 
@@ -492,8 +484,8 @@ class _ClockWidgetState extends State<_ClockWidget> {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      radius: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      radius: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -501,16 +493,17 @@ class _ClockWidgetState extends State<_ClockWidget> {
           Text(
             '${two(_now.hour)}:${two(_now.minute)}',
             style: const TextStyle(
-              fontSize: 34,
+              fontSize: 38,
               fontWeight: FontWeight.w300,
-              letterSpacing: 2,
+              letterSpacing: 1.5,
               color: inkInk,
-              height: 1.1,
+              height: 1.05,
             ),
           ),
+          const SizedBox(height: 2),
           Text(
             '${_now.month}月${_now.day}日 ${weekdayName(_now)}',
-            style: const TextStyle(fontSize: 11, color: inkMuted),
+            style: const TextStyle(fontSize: 11.5, color: inkMuted),
           ),
         ],
       ),
@@ -528,14 +521,14 @@ class _ProfileWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = host.kernel.userName;
     return GlassCard(
-      radius: 24,
-      padding: const EdgeInsets.all(14),
+      radius: 26,
+      padding: const EdgeInsets.all(16),
       onTap: onTap,
       child: Row(
         children: [
           Container(
-            width: 52,
-            height: 52,
+            width: 48,
+            height: 48,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
@@ -548,7 +541,7 @@ class _ProfileWidget extends StatelessWidget {
             child: Text(
               name.isEmpty ? '墨' : name.characters.first,
               style: const TextStyle(
-                fontSize: 20,
+                fontSize: 19,
                 fontWeight: FontWeight.w600,
                 color: inkInk,
               ),
@@ -568,7 +561,7 @@ class _ProfileWidget extends StatelessWidget {
                     color: inkInk,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 const Text(
                   '今天也在写自己的故事',
                   style: TextStyle(fontSize: 11.5, color: inkMuted),
@@ -576,7 +569,37 @@ class _ProfileWidget extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: inkMuted),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: inkMuted),
+        ],
+      ),
+    );
+  }
+}
+
+class _Dots extends StatelessWidget {
+  const _Dots({required this.count, required this.current});
+
+  final int count;
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < count; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              margin: const EdgeInsets.symmetric(horizontal: 3.5),
+              width: i == current ? 7 : 6,
+              height: i == current ? 7 : 6,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i == current ? inkInk : inkInk.withValues(alpha: 0.25),
+              ),
+            ),
         ],
       ),
     );
@@ -593,63 +616,24 @@ class _Dock extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = registry.dock;
     return SizedBox(
-      height: 74,
+      height: 84,
       child: GlassCard(
-        radius: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 13),
+        radius: 34,
+        opacity: 0.55,
+        blur: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: inkAccent,
-                borderRadius: BorderRadius.circular(12),
+            for (final plugin in items)
+              GestureDetector(
+                onTap: () => host.open(plugin.id),
+                child: AppIconTile(
+                  icon: plugin.icon(host.mode),
+                  visual: visualOf(plugin.id),
+                  size: 54,
+                ),
               ),
-              child:
-                  const Icon(Icons.brush_rounded, size: 18, color: Colors.white),
-            ),
-            const SizedBox(width: 9),
-            const Text(
-              '墨线机',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: inkInk,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(width: 1, height: 24, color: inkLine),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  for (final plugin in items)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => host.open(plugin.id),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 5),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(plugin.icon(host.mode),
-                                size: 20, color: inkInk),
-                            const SizedBox(height: 4),
-                            Text(
-                              plugin.name(host.mode),
-                              style: const TextStyle(
-                                  fontSize: 9.5, color: inkMuted),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
@@ -671,10 +655,11 @@ class _EditBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 64,
+      height: 62,
       child: GlassCard(
-        radius: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        radius: 30,
+        opacity: 0.62,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Row(
           children: [
             TextButton.icon(
@@ -693,7 +678,7 @@ class _EditBar extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: inkAccent,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                 ),
               ),
               child: const Text('完成'),
@@ -710,98 +695,77 @@ class _AddSheet extends StatelessWidget {
 
   final PluginRegistry registry;
 
-  @override
-  Widget build(BuildContext context) {
-    final widgets = <String>['clock', 'profile'];
-    for (final plugin in registry.all) {
-      if (plugin.buildWidget(
-            PluginHost(
-              registry: registry,
-              kernel: Kernel.instance,
-              open: (_, {String? arg}) {},
-              back: () {},
-            ),
-          ) !=
-          null) {
-        widgets.add(plugin.id);
-      }
-    }
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '放到桌面',
-              style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w600, color: inkInk),
-            ),
-            const SizedBox(height: 12),
-            const Text('应用', style: TextStyle(fontSize: 11.5, color: inkMuted)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final plugin in registry.apps)
-                  ActionChip(
-                    label: Text(plugin.name(Kernel.instance.mode)),
-                    onPressed: () => Navigator.of(context).pop('app:${plugin.id}'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text('小组件', style: TextStyle(fontSize: 11.5, color: inkMuted)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final id in widgets)
-                  ActionChip(
-                    label: Text(_labelFor(id)),
-                    onPressed: () => Navigator.of(context).pop('widget:$id'),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   String _labelFor(String id) {
     if (id == 'clock') return '时钟';
     if (id == 'profile') return '个人卡';
     final plugin = registry.byId(id);
     return plugin == null ? id : '${plugin.name(Kernel.instance.mode)} · 组件';
   }
-}
-
-class _Dots extends StatelessWidget {
-  const _Dots({required this.count, required this.current});
-
-  final int count;
-  final int current;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < count; i++)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            width: i == current ? 6 : 5,
-            height: i == current ? 6 : 5,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: i == current ? inkInk : inkInk.withValues(alpha: 0.18),
-            ),
+    final widgets = <String>['clock', 'profile'];
+    for (final plugin in registry.all) {
+      final built = plugin.buildWidget(
+        PluginHost(
+          registry: registry,
+          kernel: Kernel.instance,
+          open: (_, {String? arg}) {},
+          back: () {},
+        ),
+      );
+      if (built != null) widgets.add(plugin.id);
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+      child: GlassCard(
+        radius: 30,
+        opacity: 0.9,
+        blur: 30,
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('放到桌面',
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600, color: inkInk)),
+              const SizedBox(height: 14),
+              const Text('应用', style: TextStyle(fontSize: 11.5, color: inkMuted)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final plugin in registry.apps)
+                    ActionChip(
+                      label: Text(plugin.name(Kernel.instance.mode)),
+                      onPressed: () =>
+                          Navigator.of(context).pop('app:${plugin.id}'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text('小组件',
+                  style: TextStyle(fontSize: 11.5, color: inkMuted)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final id in widgets)
+                    ActionChip(
+                      label: Text(_labelFor(id)),
+                      onPressed: () => Navigator.of(context).pop('widget:$id'),
+                    ),
+                ],
+              ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 }
