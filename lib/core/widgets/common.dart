@@ -183,7 +183,10 @@ class RoundTapButton extends StatelessWidget {
   }
 }
 
-/// 玻璃卡片：iOS 26 Liquid Glass / Material 3 Expressive 的那层半透明浮层。
+/// 玻璃卡片：半透明白 + 高光渐变 + 柔和阴影。
+///
+/// shortcut: 真背景模糊(BackdropFilter)在低端机翻页会掉帧，这里用渐变假装玻璃；
+/// 等确认目标机性能再考虑开着模糊的版本。
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -204,27 +207,31 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget content = ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: opacity),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0D000000),
-                blurRadius: 24,
-                offset: Offset(0, 10),
-              ),
-            ],
-          ),
-          child: child,
+    final content = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: (opacity + 0.16).clamp(0.0, 1.0)),
+            Colors.white.withValues(alpha: (opacity - 0.06).clamp(0.0, 1.0)),
+          ],
         ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.55),
+          width: 0.8,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D000000),
+            blurRadius: 16,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
+      child: child,
     );
     if (onTap == null) return content;
     return GestureDetector(onTap: onTap, child: content);

@@ -61,7 +61,7 @@ class _ShellState extends State<Shell> {
           backgroundColor: inkBg,
           body: Stack(
             children: [
-              const Positioned.fill(child: InkWallpaper()),
+              const Positioned.fill(child: RepaintBoundary(child: InkWallpaper())),
               SafeArea(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),

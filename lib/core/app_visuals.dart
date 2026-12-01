@@ -51,9 +51,9 @@ class AppIconTile extends StatelessWidget {
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x24000000),
-            blurRadius: 14,
-            offset: Offset(0, 6),
+            color: Color(0x1F000000),
+            blurRadius: 8,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -119,7 +119,8 @@ class _InkWallPainter extends CustomPainter {
     _blob(canvas, Offset(size.width * 0.5, size.height * 0.95),
         size.width * 0.75, const Color(0x1A8FA8C8));
 
-    // 底部淡墨山影
+    // 底部淡墨山影（渐变模拟柔边，不用 MaskFilter，省性能）
+    final mountainRect = Rect.fromLTRB(0, size.height * 0.6, size.width, size.height);
     final mountain = Path()
       ..moveTo(0, size.height * 0.72)
       ..quadraticBezierTo(size.width * 0.22, size.height * 0.64,
@@ -132,18 +133,24 @@ class _InkWallPainter extends CustomPainter {
     canvas.drawPath(
       mountain,
       Paint()
-        ..color = const Color(0x12000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x0A000000), Color(0x1A000000)],
+        ).createShader(mountainRect),
     );
   }
 
   void _blob(Canvas canvas, Offset center, double radius, Color color) {
-    canvas.drawCircle(
-      center,
-      radius,
+    // 径向渐变当模糊圆，比 MaskFilter.blur 便宜很多
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    canvas.drawRect(
+      rect,
       Paint()
-        ..color = color
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 90),
+        ..shader = RadialGradient(
+          colors: [color, color.withValues(alpha: 0.0)],
+          stops: const [0.0, 1.0],
+        ).createShader(rect),
     );
   }
 

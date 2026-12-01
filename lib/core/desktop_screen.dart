@@ -86,12 +86,14 @@ class _DesktopScreenState extends State<DesktopScreen> {
                     : const PageScrollPhysics(),
                 onPageChanged: (index) => setState(() => _page = index),
                 itemCount: pages.length,
-                itemBuilder: (context, index) => _DesktopPage(
-                  host: widget.host,
-                  pageIndex: index,
-                  editing: _editing,
-                  onEnterEdit: () => setState(() => _editing = true),
-                  onOpen: _open,
+                itemBuilder: (context, index) => RepaintBoundary(
+                  child: _DesktopPage(
+                    host: widget.host,
+                    pageIndex: index,
+                    editing: _editing,
+                    onEnterEdit: () => setState(() => _editing = true),
+                    onOpen: _open,
+                  ),
                 ),
               ),
             ),
