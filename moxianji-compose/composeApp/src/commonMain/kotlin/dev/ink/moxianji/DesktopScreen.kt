@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -98,9 +99,16 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
         val wide = maxWidth > 720.dp
         val contentMax = if (wide) 1000.dp else 560.dp
         val cols = if (wide) 7 else 5
-        val rows = if (wide) 5 else 4
         val cellHdp = if (wide) 112.dp else 92.dp
         val iconSize = if (wide) 64.dp else 56.dp
+        // 行数按剩下的高度算，保证最后一排不会压到 dock 上
+        val topPad = if (wide) 34.dp else 22.dp
+        val afterClock = if (wide) 20.dp else 8.dp
+        // 留一点余量，宁可少一排也不让最后一排被裁
+        val reserved = topPad + 96.dp + afterClock + 20.dp + 80.dp + 16.dp
+        val gridAvail = maxHeight - reserved
+        val rows = (((gridAvail + GapY) / (cellHdp + GapY)).toInt())
+            .coerceIn(2, if (wide) 7 else 5)
 
         LaunchedEffect(cols, rows) { desk.configure(cols, rows) }
 
@@ -205,7 +213,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
 
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),
             ) { page ->
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val cellW = (maxWidth - GapX * (cols - 1)) / cols
