@@ -39,6 +39,16 @@ class DeskState(private val store: LayoutStore) {
         this.rows = rows
     }
 
+    /** 拖拽/编辑开始时调用：把临时视图落成正式布局并保存。 */
+    fun commitView() {
+        val view = viewFor()
+        if (view.size == items.size && view != items) {
+            items.clear()
+            items.addAll(view)
+            persist()
+        }
+    }
+
     /**
      * 真正动手改布局之前，先把「临时重排视图」变成正式布局。
      * 否则拖动时算的是临时视图、写的是原布局，两边不一致，图标会自己跳回去。

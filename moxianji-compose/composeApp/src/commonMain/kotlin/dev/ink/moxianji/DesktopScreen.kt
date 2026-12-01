@@ -180,6 +180,7 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
         }
 
         fun startDrag(info: DragInfo) {
+            desk.commitView()
             drag.value = info
         }
 
@@ -260,9 +261,6 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                 val under = itemAtWindow(info.pos, info.targetPage)
                 if (under != null && under.id != info.itemId) {
                     desk.combine(under.id, info.appId, info.itemId)
-                } else if (info.itemId != null && appInfo(info.appId)?.isWidget == true) {
-                    // 组件放不下就挪到这一页最近的空位，别原地弹回去
-                    desk.placeAnywhere(info.itemId, info.targetPage)
                 }
                 return
             }
@@ -298,28 +296,6 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                             .onGloballyPositioned {
                                 if (page == pager.currentPage) gridFrame.value = it.boundsInWindow()
                             }
-                            // 长按空白：进编辑模式；编辑模式里再长按：打开组件库
-                            .pointerInput(page) {
-                                detectTapGestures(
-                                    onLongPress = { local ->
-                                        if (itemAt(local, page) == null) {
-                                            if (!editing.value) editing.value = true
-                                            else pickerOpen.value = true
-                                        }
-                                    },
-                                    onTap = { local ->
-                                        if (!editing.value) {
-                                            val item = itemAt(local, page)
-                                            if (item != null) {
-                                                if (item.appId == FOLDER) openFolderId.value = item.id
-                                                else if (appInfo(item.appId)?.isWidget != true) {
-                                                    onOpenApp(item.appId)
-                                                }
-                                            }
-                                        }
-                                    },
-                                )
-                            }
                             // 编辑模式下两根手指往外滑：调出组件库
                             .pointerInput(page, editing.value) {
                                 if (!editing.value) return@pointerInput
@@ -348,7 +324,11 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { local ->
                                         val item = itemAt(local, page)
-                                        if (item != null) {
+                                        if (item == null) {
+                                            // 长按空白：先进入编辑模式，编辑模式里再长按打开组件库
+                                            if (!editing.value) editing.value = true
+                                            else pickerOpen.value = true
+                                        } else {
                                             val start = gridRect().topLeft + local
                                             val stepX = cellWidthPx() + gapX
                                             val stepY = cellH + gapY
@@ -786,6 +766,7 @@ private fun DeskItemView(
                 width = cellW * item.spanX + GapX * (item.spanX - 1),
                 height = cellH * item.spanY + GapY * (item.spanY - 1),
                 lifted = false,
+                iconSize = iconSize,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
 
@@ -844,19 +825,23 @@ private fun FolderTile(
     width: Dp,
     height: Dp,
     lifted: Boolean,
+    iconSize: Dp = 56.dp,
     modifier: Modifier = Modifier,
 ) {
     val labelH = if (title.isBlank()) 0.dp else 18.dp
     val tileH = height - labelH
-    // 方块：不管占几格都保持正方形，只是大小跟着格子走
-    val side = minOf(width, tileH)
+    // 1×1 时和应用图标一样大；放大之后才铺满占位
+    val fill = width > iconSize + 1.dp || tileH > iconSize + 1.dp
+    val boxW = if (fill) width else iconSize
+    val boxH = if (fill) tileH else iconSize
+    val side = minOf(boxW, boxH)
     val pad = side * 0.08f
     val gap = side * 0.06f
     val mini = (side - pad * 2 - gap) / 2
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(width = side, height = side)
+                .size(width = boxW, height = boxH)
                 .then(if (lifted) Modifier.shadow(20.dp, RoundedCornerShape(18.dp)) else Modifier)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF5F5F5))))
