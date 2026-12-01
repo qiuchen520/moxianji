@@ -51,7 +51,7 @@ fun App(clockText: String) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 22.dp),
+                    .padding(horizontal = 18.dp),
             ) {
                 Spacer(Modifier.height(14.dp))
                 StatusBar(clockText)
@@ -60,7 +60,7 @@ fun App(clockText: String) {
                 Spacer(Modifier.height(24.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     AppIcon(
                         glyph = "聊",
@@ -81,10 +81,10 @@ fun App(clockText: String) {
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     AppIcon(
                         glyph = "日",
@@ -181,20 +181,23 @@ private fun PageDots() {
 
 @Composable
 private fun Dock() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(82.dp)
-            .clip(RoundedCornerShape(32.dp))
-            .background(Color.White.copy(alpha = 0.55f))
-            .padding(horizontal = 18.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
     ) {
-        DockIcon("聊", listOf(Color(0xFF58A6FF), Color(0xFF2F7BFF)))
-        DockIcon("角", listOf(Color(0xFFFFBB7A), Color(0xFFFF8A3D)))
-        DockIcon("画", listOf(Color(0xFFBFA6FF), Color(0xFF8E6BFF)))
-        DockIcon("设", listOf(Color(0xFFB4BECB), Color(0xFF7C8796)))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(30.dp))
+                .background(Color.White.copy(alpha = 0.55f))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DockIcon("聊", listOf(Color(0xFF58A6FF), Color(0xFF2F7BFF)))
+            DockIcon("角", listOf(Color(0xFFFFBB7A), Color(0xFFFF8A3D)))
+            DockIcon("画", listOf(Color(0xFFBFA6FF), Color(0xFF8E6BFF)))
+            DockIcon("设", listOf(Color(0xFFB4BECB), Color(0xFF7C8796)))
+        }
     }
 }
 
