@@ -56,7 +56,8 @@ class _DesktopScreenState extends State<DesktopScreen> {
       ..onDropGrid = _dropGrid
       ..onDropDock = _dropDock
       ..onDropTrash = _dropTrash
-      ..onResizeCommit = _commitResize;
+      ..onResizeCommit = _commitResize
+      ..onItemMenu = _showItemMenu;
   }
 
   @override
@@ -170,6 +171,86 @@ class _DesktopScreenState extends State<DesktopScreen> {
       await _kernel.removeFromDock(session.moduleId);
     } else if (session.itemId != null) {
       await _kernel.deleteItem(session.itemId!);
+    }
+  }
+
+  Future<void> _showItemMenu(
+      String moduleId, String? itemId, bool fromDock) async {
+    final plugin = _kernel.registry.byId(moduleId);
+    if (plugin == null) return;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        child: GlassCard(
+          radius: 28,
+          opacity: 0.94,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: Icon(plugin.icon(_kernel.mode), size: 22),
+                  title: Text(plugin.name(_kernel.mode)),
+                  subtitle: fromDock ? const Text('在 dock 里') : null,
+                ),
+                const Divider(height: 1, color: inkLine),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.open_in_new_rounded, size: 20),
+                  title: const Text('打开'),
+                  onTap: () => Navigator.of(context).pop('open'),
+                ),
+                if (fromDock)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.vertical_align_bottom_rounded,
+                        size: 20),
+                    title: const Text('从 dock 移除'),
+                    onTap: () => Navigator.of(context).pop('undock'),
+                  )
+                else if (itemId != null) ...[
+                  if (!_kernel.layout.dockHas(moduleId) &&
+                      !_kernel.layout.dockFull)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.vertical_align_top_rounded,
+                          size: 20),
+                      title: const Text('放进 dock'),
+                      onTap: () => Navigator.of(context).pop('dock'),
+                    ),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.delete_outline_rounded,
+                        size: 20, color: Color(0xFFB4544E)),
+                    title: const Text('删除',
+                        style: TextStyle(color: Color(0xFFB4544E))),
+                    onTap: () => Navigator.of(context).pop('delete'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'open':
+        _open(moduleId);
+        break;
+      case 'undock':
+        await _kernel.removeFromDock(moduleId);
+        break;
+      case 'dock':
+        await _kernel.insertDock(moduleId, _kernel.layout.dock.length);
+        break;
+      case 'delete':
+        if (itemId != null) await _kernel.deleteItem(itemId);
+        break;
     }
   }
 
@@ -330,31 +411,36 @@ class _DesktopScreenState extends State<DesktopScreen> {
                   ),
                   _Dots(count: pages.length, current: _page),
                   const SizedBox(height: 4),
-                  if (_editing)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                      child: _EditBar(
-                        onAdd: _addItem,
-                        onAddPage: () => _kernel.updateLayout((layout) {
-                          layout.pages.add(HomePage());
-                        }),
-                        onTidy: _tidyPage,
-                        onDone: () {
-                          _drag.clear();
-                          _drag.editing = false;
-                          setState(() => _editing = false);
-                        },
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: KeyedSubtree(
+                        key: _dockKey,
+                        child: _Dock(host: widget.host, drag: _drag),
                       ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: KeyedSubtree(
-                      key: _dockKey,
-                      child: _Dock(host: widget.host, drag: _drag),
                     ),
                   ),
                 ],
               ),
+              if (_editing)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 118,
+                  child: _EditBar(
+                    onAdd: _addItem,
+                    onAddPage: () => _kernel.updateLayout((layout) {
+                      layout.pages.add(HomePage());
+                    }),
+                    onTidy: _tidyPage,
+                    onDone: () {
+                      _drag.clear();
+                      _drag.editing = false;
+                      setState(() => _editing = false);
+                    },
+                  ),
+                ),
               if (_editing) _buildTrashZone(),
               if (_editing) _buildDropPreview(),
             ],

@@ -24,6 +24,7 @@ class DragHit {
 
 class DragSession {
   DragSession({
+    required this.item,
     required this.itemId,
     required this.kind,
     required this.moduleId,
@@ -34,6 +35,7 @@ class DragSession {
     required this.grabOffset,
   });
 
+  final HomeItem? item; // dock 拖出来的为 null
   final String? itemId; // null 表示从 dock 拖出来的
   final String kind; // app / widget
   final String moduleId;
@@ -95,6 +97,7 @@ class DesktopDragController extends ChangeNotifier {
   void Function(DragSession session)? onDropDock;
   void Function(DragSession session)? onDropTrash;
   void Function(String itemId, int spanX, int spanY)? onResizeCommit;
+  void Function(String moduleId, String? itemId, bool fromDock)? onItemMenu;
 
   Offset? _downAt;
   Timer? _pressTimer;
@@ -102,6 +105,7 @@ class DesktopDragController extends ChangeNotifier {
   int _edgeDir = 0;
   bool _pointerDown = false;
   bool _suppressExitOnUp = false;
+  bool _dragMoved = false;
 
   bool get dragging => session != null;
   bool get resizing => resizeItemId != null;
@@ -150,6 +154,8 @@ class DesktopDragController extends ChangeNotifier {
       _pressTimer = null;
     }
     if (session == null) return;
+    final down = _downAt;
+    if (down != null && (local - down).distance > touchSlop) _dragMoved = true;
     pointer.value = local;
     _updateHover(local);
     _updateEdge(local);
@@ -271,7 +277,9 @@ class DesktopDragController extends ChangeNotifier {
       onEnterEdit?.call();
     }
     HapticFeedback.mediumImpact();
+    _dragMoved = false;
     session = DragSession(
+      item: hit.item,
       itemId: hit.item.id,
       kind: hit.item.kind,
       moduleId: hit.item.moduleId,
@@ -296,7 +304,9 @@ class DesktopDragController extends ChangeNotifier {
       onEnterEdit?.call();
     }
     HapticFeedback.mediumImpact();
+    _dragMoved = false;
     session = DragSession(
+      item: null,
       itemId: null,
       kind: 'app',
       moduleId: moduleId,
@@ -312,6 +322,8 @@ class DesktopDragController extends ChangeNotifier {
 
   void externalMove(Offset local) {
     if (session == null) return;
+    final down = _downAt;
+    if (down != null && (local - down).distance > touchSlop) _dragMoved = true;
     pointer.value = local;
     _updateHover(local);
     _updateEdge(local);
@@ -363,6 +375,13 @@ class DesktopDragController extends ChangeNotifier {
   }
 
   void _resolveDrop(Offset local, DragSession s) {
+    // 长按后没拖动：当成长按菜单，而不是放下去
+    if (!_dragMoved) {
+      final menu = onItemMenu;
+      clear();
+      menu?.call(s.moduleId, s.itemId, s.fromDock);
+      return;
+    }
     final trash = trashRect;
     final dock = dockRect;
     if (trash != null && trash.contains(local)) {
