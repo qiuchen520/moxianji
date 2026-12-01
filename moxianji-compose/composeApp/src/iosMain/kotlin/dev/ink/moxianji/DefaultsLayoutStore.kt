@@ -2,13 +2,13 @@ package dev.ink.moxianji
 
 import platform.Foundation.NSUserDefaults
 
-/** iOS 上没接后端存储时，用 NSUserDefaults 存首页布局。 */
+/** iOS 上存首页布局和设置。 */
 class DefaultsLayoutStore : LayoutStore {
     private val defaults = NSUserDefaults.standardUserDefaults
 
-    override fun load(): String? = defaults.stringForKey("desktop")
+    override fun get(key: String): String? = defaults.stringForKey(key)
 
-    override fun save(value: String) {
-        defaults.setObject(value, forKey = "desktop")
+    override fun put(key: String, value: String) {
+        defaults.setObject(value, forKey = key)
     }
 }

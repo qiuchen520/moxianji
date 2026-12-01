@@ -17,7 +17,7 @@ class DeskState(private val store: LayoutStore) {
     private var seq = 0
 
     init {
-        val saved = decodeLayout(store.load())
+        val saved = decodeLayout(store.get("desktop"))
         if (saved != null) {
             cols = saved.cols
             rows = saved.rows
@@ -55,7 +55,7 @@ class DeskState(private val store: LayoutStore) {
     }
 
     private fun persist() {
-        store.save(encodeLayout(items, dock, cols, rows))
+        store.put("desktop", encodeLayout(items, dock, cols, rows))
     }
 
     fun canPlace(page: Int, col: Int, row: Int, spanX: Int, spanY: Int, exceptId: String?): Boolean {

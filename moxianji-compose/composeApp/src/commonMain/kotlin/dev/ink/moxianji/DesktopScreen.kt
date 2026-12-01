@@ -81,7 +81,7 @@ private data class DragInfo(
 )
 
 @Composable
-fun DesktopContent(clockText: String, store: LayoutStore) {
+fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) -> Unit) {
     val desk = remember { DeskState(store) }
     val pager = rememberPagerState(initialPage = 0) { PAGES }
     val scope = rememberCoroutineScope()
@@ -355,6 +355,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
                             if (drag.value?.itemId == item.id) continue
                             DeskItemView(item, cellW, cellHdp, iconSize, editing.value) {
                                 if (item.appId == FOLDER) openFolderId.value = item.id
+                                else if (appInfo(item.appId) != null) onOpenApp(item.appId)
                             }
                         }
 

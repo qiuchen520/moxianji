@@ -1,16 +1,16 @@
 package dev.ink.moxianji
 
-/** 首页布局存哪儿由平台决定：Android 用 SharedPreferences，iOS 用 NSUserDefaults。 */
+/** 平台键值存储：Android 用 SharedPreferences，iOS 用 NSUserDefaults。 */
 interface LayoutStore {
-    fun load(): String?
-    fun save(value: String)
+    fun get(key: String): String?
+    fun put(key: String, value: String)
 }
 
-/** 空实现：iOS 播放器等还没接存储时用。 */
+/** 内存版：给测试和没接存储的平台用。 */
 object MemoryLayoutStore : LayoutStore {
-    private var raw: String? = null
-    override fun load(): String? = raw
-    override fun save(value: String) {
-        raw = value
+    private val values = mutableMapOf<String, String>()
+    override fun get(key: String): String? = values[key]
+    override fun put(key: String, value: String) {
+        values[key] = value
     }
 }
