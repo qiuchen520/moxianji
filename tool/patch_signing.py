@@ -19,7 +19,7 @@ if not path.exists():
 
 s = path.read_text()
 
-if 'signingConfigs' not in s:
+if 'signingConfigs {' not in s:
     marker = 'android {'
     i = s.index(marker) + len(marker)
     block = f"""
