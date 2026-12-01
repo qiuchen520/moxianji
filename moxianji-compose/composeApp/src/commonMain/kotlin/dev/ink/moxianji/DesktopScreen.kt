@@ -279,7 +279,10 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
 
             // Dock：常驻应用栏。网格里的应用拖下来就住这儿，拖出去就回到桌面。
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val hovering = drag.value?.overDock == true
+                val drop = drag.value
+                val hovering = drop?.overDock == true && drop.spanX == 1
+                val insertAt = if (drop != null && hovering) dockIndexAt(drop.pos.x) else -1
+                val fromDock = drop != null && drop.itemId == null
                 Row(
                     modifier = Modifier
                         .onGloballyPositioned { dockFrame.value = it.boundsInWindow() }
@@ -335,7 +338,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (desk.dock.isEmpty()) {
+                    if (desk.dock.isEmpty() && !hovering) {
                         Text(
                             "长按应用，拖到这儿常驻",
                             color = Muted.copy(alpha = 0.85f),
@@ -343,10 +346,12 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     } else {
-                        for (appId in desk.dock) {
+                        for (slot in 0..desk.dock.size) {
+                            if (hovering && slot == insertAt) DockPlaceholder()
+                            if (slot == desk.dock.size) break
+                            val appId = desk.dock[slot]
                             val info = appInfo(appId) ?: continue
-                            val lifted = drag.value?.itemId == null && drag.value?.appId == appId
-                            DockIcon(info, dimmed = lifted)
+                            DockIcon(info, dimmed = fromDock && drop?.appId == appId)
                         }
                     }
                 }
@@ -378,6 +383,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
             val info = appInfo(floating.appId)
             Box(
                 modifier = Modifier
+                    .align(Alignment.TopStart)
                     .offset {
                         IntOffset(
                             (floating.pos.x - origin.value.x - wPx / 2).roundToInt(),
@@ -525,6 +531,17 @@ private fun DockIcon(info: AppInfo, dimmed: Boolean = false) {
     ) {
         Icon(info.icon, contentDescription = null, tint = info.tint, modifier = Modifier.size(26.dp))
     }
+}
+
+@Composable
+private fun DockPlaceholder() {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(Color.White.copy(alpha = 0.45f))
+            .border(1.5.dp, Ink.copy(alpha = 0.18f), RoundedCornerShape(15.dp)),
+    )
 }
 
 @Composable
