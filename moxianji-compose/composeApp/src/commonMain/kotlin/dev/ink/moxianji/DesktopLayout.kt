@@ -1,8 +1,6 @@
 package dev.ink.moxianji
 
-/** 桌面网格尺寸：5 列 × 4 行，2 页。 */
-const val COLS = 5
-const val ROWS = 4
+/** 桌面网格：手机 5 列 × 4 行，平板 7 列 × 5 行，都是 2 页。 */
 const val PAGES = 2
 
 /** 桌面上的一个占位。dock 里的应用不在这里，避免同一个应用同时出现在两处。 */
@@ -29,8 +27,8 @@ fun findFreeCell(
     page: Int,
     spanX: Int,
     spanY: Int,
-    cols: Int = COLS,
-    rows: Int = ROWS,
+    cols: Int,
+    rows: Int,
 ): Cell? {
     if (spanX > cols || spanY > rows) return null
     for (row in 0..(rows - spanY)) {
@@ -41,22 +39,54 @@ fun findFreeCell(
     return null
 }
 
-/** 一行一个占位：id|appId|page|col|row|spanX|spanY，最后一行 dock|appId,appId */
-fun encodeLayout(items: List<DeskItem>, dock: List<String>): String = buildString {
-    append("v2\n")
+data class Reflowed(val items: List<DeskItem>, val spilled: List<String>)
+
+/** 换尺寸（手机 ↔ 平板）后把占位按顺序重新铺进新网格，放不下的挪到后一页。 */
+fun reflowItems(items: List<DeskItem>, cols: Int, rows: Int, pages: Int = PAGES): Reflowed {
+    val placed = mutableListOf<DeskItem>()
+    val spilled = mutableListOf<String>()
+    var page = 0
+    for (item in items.sortedWith(compareBy({ it.page }, { it.row }, { it.col }))) {
+        var cell = findFreeCell(placed, page, item.spanX, item.spanY, cols, rows)
+        while (cell == null && page < pages - 1) {
+            page += 1
+            cell = findFreeCell(placed, page, item.spanX, item.spanY, cols, rows)
+        }
+        if (cell == null) {
+            spilled.add(item.appId)
+            continue
+        }
+        placed.add(item.copy(page = page, col = cell.col, row = cell.row))
+    }
+    return Reflowed(placed, spilled)
+}
+
+/** 头行 v3|列数|行数，之后一行一个占位：id|appId|page|col|row|spanX|spanY，最后一行 dock|appId,appId */
+fun encodeLayout(items: List<DeskItem>, dock: List<String>, cols: Int, rows: Int): String = buildString {
+    append("v3|$cols|$rows\n")
     for (item in items) {
         append("${item.id}|${item.appId}|${item.page}|${item.col}|${item.row}|${item.spanX}|${item.spanY}\n")
     }
     append("dock|${dock.joinToString(",")}\n")
 }
 
-data class SavedLayout(val items: List<DeskItem>, val dock: List<String>)
+data class SavedLayout(
+    val items: List<DeskItem>,
+    val dock: List<String>,
+    val cols: Int,
+    val rows: Int,
+)
 
 fun decodeLayout(raw: String?): SavedLayout? {
-    if (raw.isNullOrBlank() || !raw.startsWith("v2\n")) return null
+    if (raw.isNullOrBlank()) return null
+    val lines = raw.lineSequence().toList()
+    val head = lines.firstOrNull()?.split("|") ?: return null
+    if (head.size != 3 || head[0] != "v3") return null
+    val cols = head[1].toIntOrNull() ?: return null
+    val rows = head[2].toIntOrNull() ?: return null
     val items = mutableListOf<DeskItem>()
     var dock = emptyList<String>()
-    for (line in raw.lineSequence().drop(1)) {
+    for (line in lines.drop(1)) {
         if (line.isBlank()) continue
         if (line.startsWith("dock|")) {
             dock = line.removePrefix("dock|").split(",").filter { it.isNotBlank() }
@@ -71,5 +101,5 @@ fun decodeLayout(raw: String?): SavedLayout? {
         val spanY = f[6].toIntOrNull() ?: continue
         items.add(DeskItem(f[0], f[1], page, col, row, spanX, spanY))
     }
-    return SavedLayout(items, dock)
+    return SavedLayout(items, dock, cols, rows)
 }

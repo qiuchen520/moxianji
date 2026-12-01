@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,10 +54,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** 网格间距与行高。列宽按屏幕宽度算出来。 */
 private val GapX = 10.dp
 private val GapY = 14.dp
-private val CellH = 92.dp
 
 /** 一次拖拽的状态。坐标全部是窗口坐标。 */
 private data class DragInfo(
@@ -85,91 +84,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
     val origin = remember { mutableStateOf(Offset.Zero) }
     val rootFrame = remember { mutableStateOf(Rect.Zero) }
 
-    val gapX = with(density) { GapX.toPx() }
-    val gapY = with(density) { GapY.toPx() }
-    val cellH = with(density) { CellH.toPx() }
-    val edge = with(density) { 34.dp.toPx() }
-    val dockPad = with(density) { 14.dp.toPx() }
-    val dockIconPx = with(density) { 52.dp.toPx() }
-    val dockSpace = with(density) { 16.dp.toPx() }
-
-    fun cellWidthPx(): Float =
-        ((gridFrame.value.width - gapX * (COLS - 1)) / COLS).coerceAtLeast(1f)
-
-    fun itemAt(local: Offset, page: Int): DeskItem? {
-        val stepX = cellWidthPx() + gapX
-        val stepY = cellH + gapY
-        val col = floor(local.x / stepX).toInt()
-        val row = floor(local.y / stepY).toInt()
-        return desk.items.firstOrNull {
-            it.page == page && col >= it.col && col < it.col + it.spanX &&
-                row >= it.row && row < it.row + it.spanY
-        }
-    }
-
-    fun cellAt(pos: Offset, page: Int, spanX: Int, spanY: Int, exceptId: String?): Cell? {
-        val frame = gridFrame.value
-        if (frame.width <= 0f || !frame.contains(pos)) return null
-        val rel = pos - frame.topLeft
-        val col = floor(rel.x / (cellWidthPx() + gapX)).toInt().coerceIn(0, COLS - spanX)
-        val row = floor(rel.y / (cellH + gapY)).toInt().coerceIn(0, ROWS - spanY)
-        return if (desk.canPlace(page, col, row, spanX, spanY, exceptId)) Cell(col, row) else null
-    }
-
-    fun dockIndexAt(x: Float): Int {
-        val frame = dockFrame.value
-        if (frame.width <= 0f) return desk.dock.size
-        val step = dockIconPx + dockSpace
-        return floor((x - frame.left - dockPad + dockSpace / 2) / step).toInt()
-            .coerceIn(0, desk.dock.size)
-    }
-
-    fun startDrag(info: DragInfo) {
-        editing.value = true
-        drag.value = info
-    }
-
-    fun updateDrag(pos: Offset) {
-        val cur = drag.value ?: return
-        var page = if (cur.flip != 0) cur.targetPage else pager.currentPage
-        var flip = cur.flip
-        val root = rootFrame.value
-        when {
-            pos.x < root.left + edge && page > 0 -> if (flip >= 0) {
-                flip = -1
-                page -= 1
-                scope.launch { pager.animateScrollToPage(page) }
-            }
-
-            pos.x > root.right - edge && page < PAGES - 1 -> if (flip <= 0) {
-                flip = 1
-                page += 1
-                scope.launch { pager.animateScrollToPage(page) }
-            }
-
-            else -> flip = 0
-        }
-        val overDock = dockFrame.value.contains(pos)
-        val target = if (overDock) null else cellAt(pos, page, cur.spanX, cur.spanY, cur.itemId)
-        drag.value =
-            cur.copy(pos = pos, target = target, targetPage = page, overDock = overDock, flip = flip)
-    }
-
-    fun finishDrag() {
-        val info = drag.value ?: return
-        drag.value = null
-        if (info.overDock && info.spanX == 1 && info.spanY == 1) {
-            val index = dockIndexAt(info.pos.x)
-            if (info.itemId == null) desk.reorderDock(info.appId, index)
-            else desk.moveToDock(info.appId, index, info.itemId)
-            return
-        }
-        val target = info.target ?: return
-        if (info.itemId == null) desk.moveFromDock(info.appId, info.targetPage, target.col, target.row)
-        else desk.moveItem(info.itemId, info.targetPage, target.col, target.row)
-    }
-
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned {
@@ -179,23 +94,122 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
             .pointerInput(Unit) { detectTapGestures { editing.value = false } },
         contentAlignment = Alignment.TopCenter,
     ) {
+        // 手机 5 列，平板 7 列：平板上就是平板该有的密度，不是被拉宽的手机
+        val wide = maxWidth > 720.dp
+        val contentMax = if (wide) 1000.dp else 560.dp
+        val cols = if (wide) 7 else 5
+        val rows = if (wide) 5 else 4
+        val cellHdp = if (wide) 112.dp else 92.dp
+        val iconSize = if (wide) 64.dp else 56.dp
+
+        LaunchedEffect(cols, rows) { desk.configure(cols, rows) }
+
+        val gapX = with(density) { GapX.toPx() }
+        val gapY = with(density) { GapY.toPx() }
+        val cellH = with(density) { cellHdp.toPx() }
+        val edge = with(density) { 34.dp.toPx() }
+        val dockPad = with(density) { 14.dp.toPx() }
+        val dockIconPx = with(density) { 52.dp.toPx() }
+        val dockSpace = with(density) { 16.dp.toPx() }
+
+        fun cellWidthPx(): Float =
+            ((gridFrame.value.width - gapX * (cols - 1)) / cols).coerceAtLeast(1f)
+
+        fun itemAt(local: Offset, page: Int): DeskItem? {
+            val stepX = cellWidthPx() + gapX
+            val stepY = cellH + gapY
+            val col = floor(local.x / stepX).toInt()
+            val row = floor(local.y / stepY).toInt()
+            return desk.items.firstOrNull {
+                it.page == page && col >= it.col && col < it.col + it.spanX &&
+                    row >= it.row && row < it.row + it.spanY
+            }
+        }
+
+        fun cellAt(pos: Offset, page: Int, spanX: Int, spanY: Int, exceptId: String?): Cell? {
+            val frame = gridFrame.value
+            if (frame.width <= 0f || !frame.contains(pos)) return null
+            val rel = pos - frame.topLeft
+            val col = floor(rel.x / (cellWidthPx() + gapX)).toInt().coerceIn(0, cols - spanX)
+            val row = floor(rel.y / (cellH + gapY)).toInt().coerceIn(0, rows - spanY)
+            return if (desk.canPlace(page, col, row, spanX, spanY, exceptId)) Cell(col, row) else null
+        }
+
+        fun dockIndexAt(x: Float): Int {
+            val frame = dockFrame.value
+            if (frame.width <= 0f) return desk.dock.size
+            val step = dockIconPx + dockSpace
+            return floor((x - frame.left - dockPad + dockSpace / 2) / step).toInt()
+                .coerceIn(0, desk.dock.size)
+        }
+
+        fun startDrag(info: DragInfo) {
+            editing.value = true
+            drag.value = info
+        }
+
+        fun updateDrag(pos: Offset) {
+            val cur = drag.value ?: return
+            var page = if (cur.flip != 0) cur.targetPage else pager.currentPage
+            var flip = cur.flip
+            val root = rootFrame.value
+            when {
+                pos.x < root.left + edge && page > 0 -> if (flip >= 0) {
+                    flip = -1
+                    page -= 1
+                    scope.launch { pager.animateScrollToPage(page) }
+                }
+
+                pos.x > root.right - edge && page < PAGES - 1 -> if (flip <= 0) {
+                    flip = 1
+                    page += 1
+                    scope.launch { pager.animateScrollToPage(page) }
+                }
+
+                else -> flip = 0
+            }
+            val overDock = dockFrame.value.contains(pos)
+            val target = if (overDock) null else cellAt(pos, page, cur.spanX, cur.spanY, cur.itemId)
+            drag.value = cur.copy(
+                pos = pos,
+                target = target,
+                targetPage = page,
+                overDock = overDock,
+                flip = flip,
+            )
+        }
+
+        fun finishDrag() {
+            val info = drag.value ?: return
+            drag.value = null
+            if (info.overDock && info.spanX == 1 && info.spanY == 1) {
+                val index = dockIndexAt(info.pos.x)
+                if (info.itemId == null) desk.reorderDock(info.appId, index)
+                else desk.moveToDock(info.appId, index, info.itemId)
+                return
+            }
+            val target = info.target ?: return
+            if (info.itemId == null) desk.moveFromDock(info.appId, info.targetPage, target.col, target.row)
+            else desk.moveItem(info.itemId, info.targetPage, target.col, target.row)
+        }
+
         Column(
             modifier = Modifier
-                .widthIn(max = 560.dp)
+                .widthIn(max = contentMax)
                 .fillMaxSize()
                 .padding(horizontal = 18.dp),
         ) {
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(if (wide) 34.dp else 22.dp))
             ClockWidget(clockText)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (wide) 20.dp else 8.dp))
 
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) { page ->
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val cellW = (maxWidth - GapX * (COLS - 1)) / COLS
-                    val gridH = CellH * ROWS + GapY * (ROWS - 1)
+                    val cellW = (maxWidth - GapX * (cols - 1)) / cols
+                    val gridH = cellHdp * rows + GapY * (rows - 1)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -239,7 +253,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
                         for (item in desk.items) {
                             if (item.page != page) continue
                             if (drag.value?.itemId == item.id) continue
-                            DeskItemView(item, cellW)
+                            DeskItemView(item, cellW, cellHdp, iconSize)
                         }
 
                         // 落点预告：能放下的位置画一块淡色影子
@@ -251,11 +265,11 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
                                     Modifier
                                         .offset(
                                             x = cellW * cell.col + GapX * cell.col,
-                                            y = CellH * cell.row + GapY * cell.row,
+                                            y = cellHdp * cell.row + GapY * cell.row,
                                         )
                                         .size(
                                             width = cellW * preview.spanX + GapX * (preview.spanX - 1),
-                                            height = CellH * preview.spanY + GapY * (preview.spanY - 1),
+                                            height = cellHdp * preview.spanY + GapY * (preview.spanY - 1),
                                         )
                                         .clip(RoundedCornerShape(18.dp))
                                         .background(Color.White.copy(alpha = 0.5f))
@@ -277,10 +291,10 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
             )
             Spacer(Modifier.height(10.dp))
 
-            // Dock：常驻应用栏。网格里的应用拖下来就住这儿，拖出去就回到桌面。
+            // Dock：常驻应用栏。桌面应用拖下来就住这儿，拖出去就回到桌面。
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val drop = drag.value
-                val hovering = drop?.overDock == true && drop.spanX == 1
+                val hovering = drop != null && drop.overDock && drop.spanX == 1
                 val insertAt = if (drop != null && hovering) dockIndexAt(drop.pos.x) else -1
                 val fromDock = drop != null && drop.itemId == null
                 Row(
@@ -375,7 +389,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
             }
         }
 
-        // 跟着手指走的那一份
+        // 跟着手指走的那一份（从窗口左上角算坐标，别被居中摆放带偏）
         val floating = drag.value
         if (floating != null) {
             val wPx = cellWidthPx() * floating.spanX + gapX * (floating.spanX - 1)
@@ -397,7 +411,12 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
             ) {
                 if (info != null) {
                     if (info.isWidget) QuoteCard(Modifier.fillMaxSize(), lifted = true)
-                    else AppIcon(info, lifted = true, modifier = Modifier.align(Alignment.TopCenter))
+                    else AppIcon(
+                        info,
+                        lifted = true,
+                        size = iconSize,
+                        modifier = Modifier.align(Alignment.TopStart),
+                    )
                 }
             }
         }
@@ -405,23 +424,23 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
 }
 
 @Composable
-private fun DeskItemView(item: DeskItem, cellW: Dp) {
+private fun DeskItemView(item: DeskItem, cellW: Dp, cellH: Dp, iconSize: Dp) {
     val info = appInfo(item.appId) ?: return
     Box(
         modifier = Modifier
             .offset(
                 x = cellW * item.col + GapX * item.col,
-                y = CellH * item.row + GapY * item.row,
+                y = cellH * item.row + GapY * item.row,
             )
             .size(
                 width = cellW * item.spanX + GapX * (item.spanX - 1),
-                height = CellH * item.spanY + GapY * (item.spanY - 1),
+                height = cellH * item.spanY + GapY * (item.spanY - 1),
             ),
     ) {
         if (info.isWidget) {
             QuoteCard(Modifier.fillMaxSize())
         } else {
-            AppIcon(info, modifier = Modifier.align(Alignment.TopCenter))
+            AppIcon(info, size = iconSize, modifier = Modifier.align(Alignment.TopCenter))
         }
     }
 }
@@ -467,6 +486,7 @@ private fun AppIcon(
     info: AppInfo,
     modifier: Modifier = Modifier,
     lifted: Boolean = false,
+    size: Dp = 56.dp,
 ) {
     Column(
         modifier = modifier.then(
@@ -476,7 +496,7 @@ private fun AppIcon(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(size)
                 .shadow(
                     elevation = if (lifted) 22.dp else 9.dp,
                     shape = RoundedCornerShape(17.dp),
@@ -499,7 +519,7 @@ private fun AppIcon(
                 info.icon,
                 contentDescription = info.name,
                 tint = info.tint,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(size * 0.46f),
             )
         }
         Spacer(Modifier.height(6.dp))
