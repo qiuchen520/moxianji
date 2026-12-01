@@ -29,18 +29,22 @@ class DeskState(private val store: LayoutStore) {
         seq = items.size + dock.size + 1
     }
 
-    /** 屏幕尺寸变了：换成新网格，放不下的按顺序往后铺。 */
+    /**
+     * 屏幕尺寸变了只换网格大小，不动已保存的摆位：
+     * 在手机上摆好的桌面，横竖屏来回转也不会被重排丢掉。
+     */
     fun configure(cols: Int, rows: Int) {
         if (cols == this.cols && rows == this.rows) return
         this.cols = cols
         this.rows = rows
-        val reflowed = reflowItems(items.toList(), cols, rows)
-        items.clear()
-        items.addAll(reflowed.items)
-        for (appId in reflowed.spilled.distinct()) {
-            if (appInfo(appId)?.isWidget != true && !dock.contains(appId)) dock.add(appId)
+    }
+
+    /** 当前屏幕实际显示的样子：都在界内就按原样；有越界的才临时重排（不落盘）。 */
+    fun viewFor(): List<DeskItem> {
+        val allInside = items.all {
+            it.col + it.spanX <= cols && it.row + it.spanY <= rows
         }
-        persist()
+        return if (allInside) items.toList() else reflowItems(items.toList(), cols, rows).items
     }
 
     private fun seed() {
@@ -57,7 +61,7 @@ class DeskState(private val store: LayoutStore) {
     fun canPlace(page: Int, col: Int, row: Int, spanX: Int, spanY: Int, exceptId: String?): Boolean {
         if (page < 0 || page >= PAGES) return false
         if (col < 0 || row < 0 || col + spanX > cols || row + spanY > rows) return false
-        return items.none { it.id != exceptId && overlaps(it, page, col, row, spanX, spanY) }
+        return viewFor().none { it.id != exceptId && overlaps(it, page, col, row, spanX, spanY) }
     }
 
     fun moveItem(id: String, page: Int, col: Int, row: Int): Boolean {

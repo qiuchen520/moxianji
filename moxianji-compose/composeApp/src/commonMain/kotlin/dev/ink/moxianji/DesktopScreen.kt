@@ -84,6 +84,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
     val dockFrame = remember { mutableStateOf(Rect.Zero) }
     val origin = remember { mutableStateOf(Offset.Zero) }
     val rootFrame = remember { mutableStateOf(Rect.Zero) }
+    val pagerFrame = remember { mutableStateOf(Rect.Zero) }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -128,7 +129,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
             val stepY = cellH + gapY
             val col = floor(local.x / stepX).toInt()
             val row = floor(local.y / stepY).toInt()
-            return desk.items.firstOrNull {
+            return desk.viewFor().firstOrNull {
                 it.page == page && col >= it.col && col < it.col + it.spanX &&
                     row >= it.row && row < it.row + it.spanY
             }
@@ -160,7 +161,9 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
             val cur = drag.value ?: return
             var page = if (cur.flip != 0) cur.targetPage else pager.currentPage
             var flip = cur.flip
-            val root = rootFrame.value
+            // 以页面区域的左右边缘为准：平板上桌面是居中的，屏幕边缘够不着
+            val bounds = pagerFrame.value
+            val root = if (bounds.width > 0f) bounds else rootFrame.value
             when {
                 pos.x < root.left + edge && page > 0 -> if (flip >= 0) {
                     flip = -1
@@ -213,7 +216,11 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
 
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clipToBounds()
+                    .onGloballyPositioned { pagerFrame.value = it.boundsInWindow() },
             ) { page ->
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val cellW = (maxWidth - GapX * (cols - 1)) / cols
@@ -258,7 +265,7 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
                                 )
                             },
                     ) {
-                        for (item in desk.items) {
+                        for (item in desk.viewFor()) {
                             if (item.page != page) continue
                             if (drag.value?.itemId == item.id) continue
                             DeskItemView(item, cellW, cellHdp, iconSize)
@@ -348,12 +355,11 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
                                 onDragCancel = { drag.value = null },
                             )
                         }
-                        .shadow(if (hovering) 26.dp else 18.dp, RoundedCornerShape(26.dp))
                         .clip(RoundedCornerShape(26.dp))
-                        .background(Color.White.copy(alpha = if (hovering) 0.62f else 0.42f))
+                        .background(Color.White.copy(alpha = if (hovering) 0.72f else 0.55f))
                         .border(
-                            1.dp,
-                            Color.White.copy(alpha = if (hovering) 0.98f else 0.62f),
+                            if (hovering) 1.5.dp else 1.dp,
+                            Color.White.copy(alpha = if (hovering) 0.95f else 0.8f),
                             RoundedCornerShape(26.dp),
                         )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -466,16 +472,16 @@ private fun QuoteCard(modifier: Modifier = Modifier, lifted: Boolean = false) {
     Column(
         modifier = modifier
             .then(
-                if (lifted) Modifier.shadow(22.dp, RoundedCornerShape(24.dp))
-                else Modifier.shadow(8.dp, RoundedCornerShape(24.dp), spotColor = Color(0x22B4544E)),
+                if (lifted) Modifier.shadow(24.dp, RoundedCornerShape(24.dp))
+                else Modifier.shadow(10.dp, RoundedCornerShape(24.dp), spotColor = Color(0x22A8443E)),
             )
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.92f), Color(0xFFF3EFF3).copy(alpha = 0.72f)),
+                    listOf(Color(0xFFFFFDF8), Color(0xFFF3EADC)),
                 ),
             )
-            .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(24.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(24.dp))
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.Center,
     ) {
@@ -514,19 +520,16 @@ private fun AppIcon(
                 .clip(RoundedCornerShape(17.dp))
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.98f),
-                            info.tint.copy(alpha = 0.30f),
-                        ),
+                        colors = listOf(info.tint.lightened(0.20f), info.tint.deepened(0.86f)),
                     ),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(17.dp)),
+                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(17.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 info.icon,
                 contentDescription = info.name,
-                tint = info.tint,
+                tint = Color.White.copy(alpha = 0.96f),
                 modifier = Modifier.size(size * 0.46f),
             )
         }
@@ -547,17 +550,21 @@ private fun DockIcon(info: AppInfo, dimmed: Boolean = false) {
         modifier = Modifier
             .size(52.dp)
             .alpha(if (dimmed) 0.3f else 1f)
-            .shadow(6.dp, RoundedCornerShape(15.dp), spotColor = info.tint.copy(alpha = 0.45f))
             .clip(RoundedCornerShape(15.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.95f), info.tint.copy(alpha = 0.22f)),
+                    listOf(info.tint.lightened(0.18f), info.tint.deepened(0.86f)),
                 ),
             )
-            .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(15.dp)),
+            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(15.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(info.icon, contentDescription = null, tint = info.tint, modifier = Modifier.size(26.dp))
+        Icon(
+            info.icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.96f),
+            modifier = Modifier.size(26.dp),
+        )
     }
 }
 

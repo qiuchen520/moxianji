@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.3.6-compose
-          name: 墨线机 v0.3.6（Compose 版）
+          tag_name: v0.3.7-compose
+          name: 墨线机 v0.3.7（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -60,6 +60,9 @@ jobs:
             - 修拖动时图标不跟手（坐标偏到一边）、dock 拖入时显示插入位置
             - 平板尺寸自动切成平板布局（7 列、大图标），不再是拉宽的手机
             - 行数按屏幕高度自动算、网格裁剪在页面内：组件不会压到 dock，图标名字不会被裁
+            - 横竖屏来回转不再重排，编辑好的桌面原样保留
+            - 修：拖到页面左右边缘可以翻到另一页（按页面区域算，不是整个屏幕）
+            - 视觉：米白纸色背景 + 深色渐变图标 + 白色线条
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。
             Flutter 旧版的用户需要先卸载旧版（同包名、同签名，但数据格式不同）。

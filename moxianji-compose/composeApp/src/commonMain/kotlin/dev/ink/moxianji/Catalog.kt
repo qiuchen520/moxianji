@@ -19,12 +19,12 @@ data class AppInfo(
 )
 
 val AppCatalog: List<AppInfo> = listOf(
-    AppInfo("chat", "聊天", Icons.Outlined.ChatBubbleOutline, Color(0xFF4A93FF)),
-    AppInfo("characters", "角色", Icons.Outlined.PersonOutline, Color(0xFFFF9A4A)),
-    AppInfo("gallery", "相册", Icons.Outlined.PhotoLibrary, Color(0xFF8E6BFF)),
-    AppInfo("diary", "日记", Icons.Outlined.MenuBook, Color(0xFF3FB979)),
-    AppInfo("settings", "设置", Icons.Outlined.Settings, Color(0xFF7C8796)),
-    AppInfo("widget.quote", "诗句", Icons.Outlined.MenuBook, Color(0xFFB4544E), isWidget = true),
+    AppInfo("chat", "聊天", Icons.Outlined.ChatBubbleOutline, Color(0xFF2F63C8)),
+    AppInfo("characters", "角色", Icons.Outlined.PersonOutline, Color(0xFFD07A28)),
+    AppInfo("gallery", "相册", Icons.Outlined.PhotoLibrary, Color(0xFF6A4CC0)),
+    AppInfo("diary", "日记", Icons.Outlined.MenuBook, Color(0xFF2C8555)),
+    AppInfo("settings", "设置", Icons.Outlined.Settings, Color(0xFF5A6472)),
+    AppInfo("widget.quote", "诗句", Icons.Outlined.MenuBook, Color(0xFFA8443E), isWidget = true),
 )
 
 fun appInfo(appId: String): AppInfo? = AppCatalog.firstOrNull { it.appId == appId }
