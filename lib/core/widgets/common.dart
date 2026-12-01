@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
@@ -179,6 +180,54 @@ class RoundTapButton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// 玻璃卡片：iOS 26 Liquid Glass / Material 3 Expressive 的那层半透明浮层。
+class GlassCard extends StatelessWidget {
+  const GlassCard({
+    super.key,
+    required this.child,
+    this.padding = EdgeInsets.zero,
+    this.radius = 24,
+    this.onTap,
+    this.opacity = 0.7,
+    this.blur = 18,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+  final VoidCallback? onTap;
+  final double opacity;
+  final double blur;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget content = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: opacity),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0D000000),
+                blurRadius: 24,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: child,
+        ),
+      ),
+    );
+    if (onTap == null) return content;
+    return GestureDetector(onTap: onTap, child: content);
   }
 }
 

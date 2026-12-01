@@ -385,21 +385,18 @@ class _AppIcon extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: Container(
-              margin: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(19),
-                border: Border.all(color: inkLine),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0A000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: SizedBox.expand(
+                child: GlassCard(
+                  radius: 19,
+                  opacity: 0.62,
+                  blur: 14,
+                  child: Center(
+                    child: Icon(icon, size: cell * 0.42, color: inkInk),
                   ),
-                ],
+                ),
               ),
-              child: Icon(icon, size: cell * 0.42, color: inkInk),
             ),
           ),
           Padding(
@@ -441,13 +438,10 @@ class _WidgetContent extends StatelessWidget {
       if (built != null) {
         child = GestureDetector(
           onTap: () => onOpenModule(item.moduleId),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Container(
-              color: Colors.white,
-              padding: const EdgeInsets.all(12),
-              child: built,
-            ),
+          child: GlassCard(
+            radius: 24,
+            padding: const EdgeInsets.all(12),
+            child: built,
           ),
         );
       }
@@ -497,14 +491,9 @@ class _ClockWidgetState extends State<_ClockWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassCard(
+      radius: 24,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: inkLine),
-        boxShadow: const [inkShadow],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -538,64 +527,57 @@ class _ProfileWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = host.kernel.userName;
-    return GestureDetector(
+    return GlassCard(
+      radius: 24,
+      padding: const EdgeInsets.all(14),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: inkLine),
-          boxShadow: const [inkShadow],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [Color(0xFFEDF0F4), Color(0xFFD9DEE6)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Text(
-                name.isEmpty ? '墨' : name.characters.first,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: inkInk,
-                ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [Color(0xFFEDF0F4), Color(0xFFD9DEE6)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: inkInk,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    '今天也在写自己的故事',
-                    style: TextStyle(fontSize: 11.5, color: inkMuted),
-                  ),
-                ],
+            child: Text(
+              name.isEmpty ? '墨' : name.characters.first,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: inkInk,
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: inkMuted),
-          ],
-        ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: inkInk,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '今天也在写自己的故事',
+                  style: TextStyle(fontSize: 11.5, color: inkMuted),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: inkMuted),
+        ],
       ),
     );
   }
@@ -610,68 +592,66 @@ class _Dock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = registry.dock;
-    return Container(
+    return SizedBox(
       height: 74,
-      padding: const EdgeInsets.symmetric(horizontal: 13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: inkLine),
-        boxShadow: const [inkDockShadow],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: inkAccent,
-              borderRadius: BorderRadius.circular(12),
+      child: GlassCard(
+        radius: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: inkAccent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child:
+                  const Icon(Icons.brush_rounded, size: 18, color: Colors.white),
             ),
-            child: const Icon(Icons.brush_rounded, size: 18, color: Colors.white),
-          ),
-          const SizedBox(width: 9),
-          const Text(
-            '墨线机',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: inkInk,
+            const SizedBox(width: 9),
+            const Text(
+              '墨线机',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: inkInk,
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Container(width: 1, height: 24, color: inkLine),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                for (final plugin in items)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => host.open(plugin.id),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 5, vertical: 5),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(plugin.icon(host.mode),
-                              size: 20, color: inkInk),
-                          const SizedBox(height: 4),
-                          Text(
-                            plugin.name(host.mode),
-                            style: const TextStyle(
-                                fontSize: 9.5, color: inkMuted),
-                          ),
-                        ],
+            const SizedBox(width: 8),
+            Container(width: 1, height: 24, color: inkLine),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  for (final plugin in items)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => host.open(plugin.id),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 5),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(plugin.icon(host.mode),
+                                size: 20, color: inkInk),
+                            const SizedBox(height: 4),
+                            Text(
+                              plugin.name(host.mode),
+                              style: const TextStyle(
+                                  fontSize: 9.5, color: inkMuted),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -690,39 +670,36 @@ class _EditBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: inkLine),
-        boxShadow: const [inkDockShadow],
-      ),
-      child: Row(
-        children: [
-          TextButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('添加'),
-          ),
-          TextButton.icon(
-            onPressed: onAddPage,
-            icon: const Icon(Icons.auto_awesome_motion_rounded, size: 18),
-            label: const Text('加一页'),
-          ),
-          const Spacer(),
-          FilledButton(
-            onPressed: onDone,
-            style: FilledButton.styleFrom(
-              backgroundColor: inkAccent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
+      child: GlassCard(
+        radius: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            TextButton.icon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('添加'),
             ),
-            child: const Text('完成'),
-          ),
-        ],
+            TextButton.icon(
+              onPressed: onAddPage,
+              icon: const Icon(Icons.auto_awesome_motion_rounded, size: 18),
+              label: const Text('加一页'),
+            ),
+            const Spacer(),
+            FilledButton(
+              onPressed: onDone,
+              style: FilledButton.styleFrom(
+                backgroundColor: inkAccent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              child: const Text('完成'),
+            ),
+          ],
+        ),
       ),
     );
   }

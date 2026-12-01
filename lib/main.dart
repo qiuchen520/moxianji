@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'core/kernel.dart';
 import 'core/shell.dart';
@@ -12,6 +13,8 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 全屏：隐藏系统状态栏（WiFi/电量），用户下滑临时出现，不操作会自动隐藏。
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   // 注册表：新插件一行。静态注册，以后要做服务器下发只换这一处数据源。
   await Kernel.instance.boot([
     ChatPlugin(),
