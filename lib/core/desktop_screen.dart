@@ -370,64 +370,76 @@ class _DesktopScreenState extends State<DesktopScreen> {
                   const SimStatusBar(),
                   const SizedBox(height: 4),
                   Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        _metrics = DesktopMetrics.of(
-                          Size(
-                            constraints.maxWidth,
-                            MediaQuery.sizeOf(context).height,
-                          ),
-                          availableHeight: constraints.maxHeight,
-                        );
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          _measure();
-                          _kernel.setGrid(
-                              _metrics.columns, _metrics.rows);
-                        });
-                        return PageView.builder(
-                          key: _pagesKey,
-                          controller: _controller,
-                          physics: (_editing || _drag.dragging)
-                              ? const NeverScrollableScrollPhysics()
-                              : const PageScrollPhysics(),
-                          onPageChanged: (index) {
-                            setState(() => _page = index);
-                            _drag.currentPage = index;
-                          },
-                          itemCount: pages.length,
-                          itemBuilder: (context, index) => RepaintBoundary(
-                            child: _DesktopPage(
-                              host: widget.host,
-                              pageIndex: index,
-                              editing: _editing,
-                              drag: _drag,
-                              metrics: _metrics,
-                              onOpen: _open,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  _Dots(count: pages.length, current: _page),
-                  const SizedBox(height: 4),
-                  SafeArea(
-                    top: false,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: KeyedSubtree(
-                        key: _dockKey,
-                        child: _Dock(host: widget.host, drag: _drag),
+                      padding: EdgeInsets.only(
+                        bottom: 88 + 26 + MediaQuery.viewPaddingOf(context).bottom,
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          _metrics = DesktopMetrics.of(
+                            Size(
+                              constraints.maxWidth,
+                              MediaQuery.sizeOf(context).height,
+                            ),
+                            availableHeight: constraints.maxHeight,
+                          );
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            _measure();
+                            _kernel.setGrid(_metrics.columns, _metrics.rows);
+                          });
+                          return PageView.builder(
+                            key: _pagesKey,
+                            controller: _controller,
+                            physics: (_editing || _drag.dragging)
+                                ? const NeverScrollableScrollPhysics()
+                                : const PageScrollPhysics(),
+                            onPageChanged: (index) {
+                              setState(() => _page = index);
+                              _drag.currentPage = index;
+                            },
+                            itemCount: pages.length,
+                            itemBuilder: (context, index) => RepaintBoundary(
+                              child: _DesktopPage(
+                                host: widget.host,
+                                pageIndex: index,
+                                editing: _editing,
+                                drag: _drag,
+                                metrics: _metrics,
+                                onOpen: _open,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),
                 ],
               ),
+              // dock 永远浮在底部：不参与 Column 高度计算，编辑条也不挤它
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 8 + MediaQuery.viewPaddingOf(context).bottom,
+                child: KeyedSubtree(
+                  key: _dockKey,
+                  child: _Dock(host: widget.host, drag: _drag),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 8 +
+                    MediaQuery.viewPaddingOf(context).bottom +
+                    88 +
+                    2,
+                child: _Dots(count: pages.length, current: _page),
+              ),
               if (_editing)
                 Positioned(
                   left: 16,
                   right: 16,
-                  bottom: 118,
+                  bottom:
+                      8 + MediaQuery.viewPaddingOf(context).bottom + 88 + 34,
                   child: _EditBar(
                     onAdd: _addItem,
                     onAddPage: () => _kernel.updateLayout((layout) {
