@@ -62,7 +62,7 @@ class DesktopDragController extends ChangeNotifier {
   int pageCount = 1;
 
   // 桌面注入的回调
-  DragHit Function(Offset local)? hitTest;
+  DragHit? Function(Offset local)? hitTest;
   void Function()? onEnterEdit;
   void Function()? onExitEdit;
   void Function(int page)? requestPage;

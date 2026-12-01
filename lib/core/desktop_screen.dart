@@ -587,7 +587,7 @@ class _DesktopPageState extends State<_DesktopPage>
                 });
               },
               onPanUpdate: (details) {
-                final cellStep = cell + gap;
+                final cellStep = _m.cell + _m.gap;
                 var spanX = ((details.delta.dx / cellStep).round() + _resizeSpanX)
                     .clamp(1, DesktopMetrics.columns - item.col)
                     .toInt();
