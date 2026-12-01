@@ -123,7 +123,7 @@ fun SettingsPage(settings: AppSettings, onBack: () -> Unit) {
 @Composable
 fun ChatPage(settings: AppSettings, onBack: () -> Unit) {
     val turns = remember {
-        mutableStateOf(listOf(ChatTurn("assistant", "我在。想说什么就说。")), neverEqualPolicy())
+        mutableStateOf(listOf(ChatTurn("assistant", "我在。想说什么就说。")))
     }
     var input = remember { mutableStateOf("") }
     var busy = remember { mutableStateOf(false) }
