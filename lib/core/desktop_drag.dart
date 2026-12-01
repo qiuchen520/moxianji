@@ -154,8 +154,10 @@ class DesktopDragController extends ChangeNotifier {
       _pressTimer = null;
     }
     if (session == null) return;
-    final down = _downAt;
-    if (down != null && (local - down).distance > touchSlop) _dragMoved = true;
+    final start = _downAt;
+    if (start != null && (local - start).distance > touchSlop) {
+      _dragMoved = true;
+    }
     pointer.value = local;
     _updateHover(local);
     _updateEdge(local);
@@ -322,8 +324,10 @@ class DesktopDragController extends ChangeNotifier {
 
   void externalMove(Offset local) {
     if (session == null) return;
-    final down = _downAt;
-    if (down != null && (local - down).distance > touchSlop) _dragMoved = true;
+    final start = _downAt;
+    if (start != null && (local - start).distance > touchSlop) {
+      _dragMoved = true;
+    }
     pointer.value = local;
     _updateHover(local);
     _updateEdge(local);
