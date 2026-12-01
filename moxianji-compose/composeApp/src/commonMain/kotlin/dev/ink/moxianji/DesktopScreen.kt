@@ -500,3 +500,237 @@ fun DesktopContent(clockText: String, store: LayoutStore) {
         }
     }
 }
+@Composable
+private fun DeskItemView(item: DeskItem, cellW: Dp, cellH: Dp, iconSize: Dp, onTap: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .offset(
+                x = cellW * item.col + GapX * item.col,
+                y = cellH * item.row + GapY * item.row,
+            )
+            .size(
+                width = cellW * item.spanX + GapX * (item.spanX - 1),
+                height = cellH * item.spanY + GapY * (item.spanY - 1),
+            )
+            .pointerInput(item.id) { detectTapGestures { onTap() } },
+    ) {
+        val info = appInfo(item.appId)
+        when {
+            item.appId == FOLDER -> FolderIcon(
+                item.children,
+                iconSize,
+                Modifier.align(Alignment.TopCenter),
+            )
+
+            info != null && info.isWidget -> QuoteCard(Modifier.fillMaxSize())
+            info != null -> AppIcon(info, size = iconSize, modifier = Modifier.align(Alignment.TopCenter))
+        }
+    }
+}
+
+/** 文件夹：2×2 的小图标积木。 */
+@Composable
+private fun FolderIcon(children: List<String>, size: Dp, modifier: Modifier = Modifier) {
+    val pad = size * 0.10f
+    val gap = size * 0.06f
+    val mini = (size - pad * 2 - gap) / 2
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .shadow(
+                    elevation = 9.dp,
+                    shape = RoundedCornerShape(17.dp),
+                    ambientColor = Color(0x33B08A5A),
+                    spotColor = Color(0x33B08A5A),
+                )
+                .clip(RoundedCornerShape(17.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFDFAF3), Color(0xFFEDE2CF))))
+                .border(1.dp, Color(0xFFE6D9C2), RoundedCornerShape(17.dp)),
+        ) {
+            Column(
+                modifier = Modifier.padding(pad),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                for (row in 0 until 2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        for (col in 0 until 2) {
+                            val info = children.getOrNull(row * 2 + col)?.let { appInfo(it) }
+                            Box(
+                                modifier = Modifier
+                                    .size(mini)
+                                    .clip(RoundedCornerShape(mini * 0.30f))
+                                    .background(
+                                        if (info != null) {
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    info.tint.lightened(0.2f),
+                                                    info.tint.deepened(0.86f),
+                                                ),
+                                            )
+                                        } else {
+                                            SolidColor(Color.White.copy(alpha = 0.45f))
+                                        },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (info != null) {
+                                    Icon(
+                                        info.icon,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.95f),
+                                        modifier = Modifier.size(mini * 0.58f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "文件夹",
+            color = Ink.copy(alpha = 0.82f),
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun ClockWidget(clockText: String) {
+    Column {
+        Text(clockText, color = Ink, fontSize = 52.sp, fontWeight = FontWeight.Light)
+        Text("12月1日 周一", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun QuoteCard(modifier: Modifier = Modifier, lifted: Boolean = false) {
+    Column(
+        modifier = modifier
+            .then(
+                if (lifted) Modifier.shadow(24.dp, RoundedCornerShape(24.dp))
+                else Modifier.shadow(10.dp, RoundedCornerShape(24.dp), spotColor = Color(0x22A8443E)),
+            )
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFFFFFDF8), Color(0xFFF3EADC))))
+            .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            "诗 意", color = Color(0xFFA8443E), fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text("山静似太古", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text("日长如小年", color = Muted, fontSize = 11.5.sp)
+    }
+}
+
+@Composable
+private fun AppIcon(
+    info: AppInfo,
+    modifier: Modifier = Modifier,
+    lifted: Boolean = false,
+    size: Dp = 56.dp,
+) {
+    Column(
+        modifier = modifier.then(
+            if (lifted) Modifier.graphicsLayer { scaleX = 1.12f; scaleY = 1.12f } else Modifier,
+        ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .shadow(
+                    elevation = if (lifted) 22.dp else 10.dp,
+                    shape = RoundedCornerShape(17.dp),
+                    ambientColor = info.tint.copy(alpha = 0.45f),
+                    spotColor = info.tint.copy(alpha = 0.5f),
+                )
+                .clip(RoundedCornerShape(17.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(info.tint.lightened(0.20f), info.tint.deepened(0.86f)),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(17.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                info.icon,
+                contentDescription = info.name,
+                tint = Color.White.copy(alpha = 0.96f),
+                modifier = Modifier.size(size * 0.46f),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            info.name,
+            color = Ink.copy(alpha = 0.82f),
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun DockIcon(info: AppInfo, dimmed: Boolean = false) {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .alpha(if (dimmed) 0.3f else 1f)
+            .clip(RoundedCornerShape(15.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(info.tint.lightened(0.18f), info.tint.deepened(0.86f)),
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(15.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            info.icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.96f),
+            modifier = Modifier.size(26.dp),
+        )
+    }
+}
+
+@Composable
+private fun DockPlaceholder() {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(Color.White.copy(alpha = 0.45f))
+            .border(1.5.dp, Ink.copy(alpha = 0.18f), RoundedCornerShape(15.dp)),
+    )
+}
+
+@Composable
+private fun PageDots(current: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (index in 0 until PAGES) {
+            val active = index == current
+            Box(
+                Modifier
+                    .size(if (active) 7.dp else 6.dp)
+                    .clip(CircleShape)
+                    .background(Ink.copy(alpha = if (active) 1f else 0.22f))
+                    .clickable { onSelect(index) },
+            )
+            if (index < PAGES - 1) Spacer(Modifier.size(7.dp))
+        }
+    }
+}
