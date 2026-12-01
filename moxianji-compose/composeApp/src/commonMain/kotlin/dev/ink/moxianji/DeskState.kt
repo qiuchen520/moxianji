@@ -101,6 +101,42 @@ class DeskState(private val store: LayoutStore) {
         return true
     }
 
+    /** 把一个应用拖到另一个应用上 = 建文件夹；拖到文件夹上 = 放进去。 */
+    fun makeFolder(targetId: String, draggedId: String): Boolean {
+        val targetIndex = items.indexOfFirst { it.id == targetId }
+        val draggedIndex = items.indexOfFirst { it.id == draggedId }
+        if (targetIndex < 0 || draggedIndex < 0) return false
+        val target = items[targetIndex]
+        val dragged = items[draggedIndex]
+        if (target.spanX != 1 || target.spanY != 1 || dragged.spanX != 1 || dragged.spanY != 1) return false
+        if (appInfo(dragged.appId)?.isWidget == true) return false
+        if (target.appId != FOLDER && appInfo(target.appId)?.isWidget == true) return false
+        val children = if (target.appId == FOLDER) {
+            (target.children + dragged.appId).distinct()
+        } else {
+            listOf(target.appId, dragged.appId).distinct()
+        }
+        items[targetIndex] = target.copy(appId = FOLDER, children = children)
+        items.removeAll { it.id == dragged.id }
+        persist()
+        return true
+    }
+
+    /** 把文件夹里的应用拿出来放回桌面；空了就把文件夹删掉。 */
+    fun removeFromFolder(folderId: String, appId: String) {
+        val index = items.indexOfFirst { it.id == folderId }
+        if (index < 0) return
+        val folder = items[index]
+        val rest = folder.children - appId
+        val cell = findFreeCell(items.filter { it.id != folderId }, folder.page, 1, 1, cols, rows)
+        if (rest.isEmpty()) items.removeAt(index) else items[index] = folder.copy(children = rest)
+        when {
+            cell != null -> items.add(DeskItem("i${seq++}", appId, folder.page, cell.col, cell.row))
+            !dock.contains(appId) -> dock.add(appId)
+        }
+        persist()
+    }
+
     /** 有东西被移走后把这一页压实，桌面上不会留下空档。 */
     private fun compact(page: Int) {
         val pageItems = items.filter { it.page == page }.sortedWith(compareBy({ it.row }, { it.col }))

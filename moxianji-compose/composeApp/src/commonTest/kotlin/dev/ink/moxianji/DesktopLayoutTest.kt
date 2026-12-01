@@ -30,6 +30,7 @@ class DesktopLayoutTest {
         val items = listOf(
             DeskItem("i0", "chat", 0, 0, 0),
             DeskItem("w0", "widget.quote", 0, 0, 1, spanX = 2, spanY = 1),
+            DeskItem("f0", FOLDER, 0, 3, 0, children = listOf("diary", "settings")),
         )
         val dock = listOf("chat", "settings")
         val saved = decodeLayout(encodeLayout(items, dock, 7, 5))!!
