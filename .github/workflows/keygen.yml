@@ -1,0 +1,23 @@
+name: keygen
+
+on:
+  workflow_dispatch:
+
+jobs:
+  keygen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: 生成固定签名 keystore
+        run: |
+          PASS="MoXianJi-${{ github.run_id }}"
+          keytool -genkeypair -v -keystore release.jks -alias moxianji \
+            -keyalg RSA -keysize 2048 -validity 36500 \
+            -storepass "$PASS" -keypass "$PASS" \
+            -dname "CN=MoXianJi, OU=Ink, O=MoXianJi, L=CN, ST=CN, C=CN"
+          echo "STORE_PASSWORD=$PASS"
+          echo "KEY_ALIAS=moxianji"
+          echo "KEYSTORE_B64=$(base64 -w0 release.jks)"

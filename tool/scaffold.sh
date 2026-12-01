@@ -4,6 +4,7 @@ set -euo pipefail
 
 ORG="dev.ink"
 NAME="moxianji"
+CN_NAME="墨线机"
 TMP=".scaffold"
 
 rm -rf "$TMP"
@@ -29,8 +30,20 @@ for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
     print("patched", name)
 PY
 
-# iOS 相册权限说明：image_picker 选图需要
+# 应用名用中文
+python3 - "$CN_NAME" <<'PY'
+import pathlib, sys
+name = sys.argv[1]
+manifest = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+s = manifest.read_text()
+s = s.replace('android:label="moxianji"', f'android:label="{name}"')
+manifest.write_text(s)
+PY
+
 if [[ "$(uname)" == "Darwin" && -f ios/Runner/Info.plist ]]; then
+  # iOS 相册权限说明：image_picker 选图需要
   /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 选择相册里的图片用作墨线机图片位" ios/Runner/Info.plist \
     || /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription 选择相册里的图片用作墨线机图片位" ios/Runner/Info.plist
+  /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 墨线机" ios/Runner/Info.plist \
+    || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 墨线机" ios/Runner/Info.plist
 fi

@@ -24,7 +24,19 @@ jobs:
       - name: 生成平台壳
         run: bash tool/scaffold.sh
       - run: flutter pub get
+      - name: 生成图标（墨 / 中文名）
+        run: dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: 固定签名
+        env:
+          KEYSTORE_B64: ${{ secrets.MOXIANJI_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MOXIANJI_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.MOXIANJI_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOXIANJI_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "没有签名密钥，先出未签名包"; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > android/app/release.jks
+          KEYSTORE_PATH="$PWD/android/app/release.jks" python3 tool/patch_signing.py
       - name: 打 arm64 包
         run: |
           flutter build apk --release --split-per-abi
@@ -34,17 +46,20 @@ jobs:
         run: |
           flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk dist/moxianji-universal.apk
-      - name: 发布 APK 到 Releases
+      - name: 发布到公开仓库（只放安装包）
         uses: softprops/action-gh-release@v2
         with:
+          repository: qiuchen520/moxianji-releases
+          token: ${{ secrets.RELEASE_TOKEN }}
           tag_name: v0.2.0
-          name: 墨线机 v0.2.0（微内核）
+          name: 墨线机 v0.2.0
           body: |
-            微内核 + 插件化：桌面图标/dock/小组件由注册表遍历，每插件独立 Hive Box。
+            小手机版墨线机，固定签名，可直接覆盖升级。
 
-            - `moxianji-arm64.apk`：64 位手机用这个，体积小
-            - `moxianji-universal.apk`：通用包（含 32 位 + x86），给老机器/模拟器
-            iOS 目前只跑编译检查（本 workflow 不产 iOS 包，真机包需要 Apple 签名，见 docs/开发日记.md）。
+            - `moxianji-arm64.apk`：64 位手机用这个（体积小）
+            - `moxianji-universal.apk`：通用包，给 32 位老机器 / 模拟器
+
+            安装：下载 apk → 允许安装未知来源 → 安装即可。
           files: |
             dist/moxianji-arm64.apk
             dist/moxianji-universal.apk
