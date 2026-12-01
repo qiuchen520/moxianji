@@ -158,10 +158,11 @@ void main() {
           items.add(app('i${c}_$r', c, r));
         }
       }
-      layout.pages[0] = HomePage(items: items);
+      final expected = items.length;
+      layout.pages[0] = HomePage(items: List<HomeItem>.of(items));
       layout.setGrid(4, 3);
       final total = layout.pages.fold<int>(0, (n, p) => n + p.items.length);
-      expect(total, items.length);
+      expect(total, expected);
     });
   });
 
