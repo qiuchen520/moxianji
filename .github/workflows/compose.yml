@@ -35,6 +35,8 @@ jobs:
             echo "KEY_PASSWORD=${{ secrets.MOXIANJI_STORE_PASSWORD }}"
             echo "KEY_ALIAS=${{ secrets.MOXIANJI_KEY_ALIAS }}"
           } >> "$GITHUB_ENV"
+      - name: 单元测试（桌面网格/落点/存档）
+        run: gradle :composeApp:testDebugUnitTest --no-daemon
       - name: 打 arm64 release APK
         run: |
           gradle :composeApp:assembleRelease --no-daemon
@@ -44,12 +46,15 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.3.0-compose
-          name: 墨线机 v0.3.0（Compose 版）
+          tag_name: v0.3.1-compose
+          name: 墨线机 v0.3.1（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
-            目前只有桌面第一屏（视觉基准），后续逐个补应用。
+            - 长按应用拿起，图标跟着手指走，松手放到淡色预告的位置
+            - 支持换位、跨页拖拽（拖到屏幕左右边缘自动翻页）
+            - 把应用拖进底部 dock 常驻，再从 dock 拖出来放回桌面
+            - 布局自动保存，重启还在原处
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。
             Flutter 旧版的用户需要先卸载旧版（同包名、同签名，但数据格式不同）。

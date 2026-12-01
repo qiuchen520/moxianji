@@ -1,0 +1,524 @@
+package dev.ink.moxianji
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/** 网格间距与行高。列宽按屏幕宽度算出来。 */
+private val GapX = 10.dp
+private val GapY = 14.dp
+private val CellH = 92.dp
+
+/** 一次拖拽的状态。坐标全部是窗口坐标。 */
+private data class DragInfo(
+    val appId: String,
+    val itemId: String?, // null = 从 dock 拖出来
+    val spanX: Int,
+    val spanY: Int,
+    val pos: Offset,
+    val target: Cell?,
+    val targetPage: Int,
+    val overDock: Boolean,
+    val flip: Int, // 0 没翻页，-1 翻到上一页，1 翻到下一页
+)
+
+@Composable
+fun DesktopContent(clockText: String, store: LayoutStore) {
+    val desk = remember { DeskState(store) }
+    val pager = rememberPagerState(initialPage = 0) { PAGES }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
+    val drag = remember { mutableStateOf<DragInfo?>(null) }
+    val editing = remember { mutableStateOf(false) }
+    val gridFrame = remember { mutableStateOf(Rect.Zero) }
+    val dockFrame = remember { mutableStateOf(Rect.Zero) }
+    val origin = remember { mutableStateOf(Offset.Zero) }
+    val rootFrame = remember { mutableStateOf(Rect.Zero) }
+
+    val gapX = with(density) { GapX.toPx() }
+    val gapY = with(density) { GapY.toPx() }
+    val cellH = with(density) { CellH.toPx() }
+    val edge = with(density) { 34.dp.toPx() }
+    val dockPad = with(density) { 14.dp.toPx() }
+    val dockIconPx = with(density) { 52.dp.toPx() }
+    val dockSpace = with(density) { 16.dp.toPx() }
+
+    fun cellWidthPx(): Float =
+        ((gridFrame.value.width - gapX * (COLS - 1)) / COLS).coerceAtLeast(1f)
+
+    fun itemAt(local: Offset, page: Int): DeskItem? {
+        val stepX = cellWidthPx() + gapX
+        val stepY = cellH + gapY
+        val col = floor(local.x / stepX).toInt()
+        val row = floor(local.y / stepY).toInt()
+        return desk.items.firstOrNull {
+            it.page == page && col >= it.col && col < it.col + it.spanX &&
+                row >= it.row && row < it.row + it.spanY
+        }
+    }
+
+    fun cellAt(pos: Offset, page: Int, spanX: Int, spanY: Int, exceptId: String?): Cell? {
+        val frame = gridFrame.value
+        if (frame.width <= 0f || !frame.contains(pos)) return null
+        val rel = pos - frame.topLeft
+        val col = floor(rel.x / (cellWidthPx() + gapX)).toInt().coerceIn(0, COLS - spanX)
+        val row = floor(rel.y / (cellH + gapY)).toInt().coerceIn(0, ROWS - spanY)
+        return if (desk.canPlace(page, col, row, spanX, spanY, exceptId)) Cell(col, row) else null
+    }
+
+    fun dockIndexAt(x: Float): Int {
+        val frame = dockFrame.value
+        if (frame.width <= 0f) return desk.dock.size
+        val step = dockIconPx + dockSpace
+        return floor((x - frame.left - dockPad + dockSpace / 2) / step).toInt()
+            .coerceIn(0, desk.dock.size)
+    }
+
+    fun startDrag(info: DragInfo) {
+        editing.value = true
+        drag.value = info
+    }
+
+    fun updateDrag(pos: Offset) {
+        val cur = drag.value ?: return
+        var page = if (cur.flip != 0) cur.targetPage else pager.currentPage
+        var flip = cur.flip
+        val root = rootFrame.value
+        when {
+            pos.x < root.left + edge && page > 0 -> if (flip >= 0) {
+                flip = -1
+                page -= 1
+                scope.launch { pager.animateScrollToPage(page) }
+            }
+
+            pos.x > root.right - edge && page < PAGES - 1 -> if (flip <= 0) {
+                flip = 1
+                page += 1
+                scope.launch { pager.animateScrollToPage(page) }
+            }
+
+            else -> flip = 0
+        }
+        val overDock = dockFrame.value.contains(pos)
+        val target = if (overDock) null else cellAt(pos, page, cur.spanX, cur.spanY, cur.itemId)
+        drag.value =
+            cur.copy(pos = pos, target = target, targetPage = page, overDock = overDock, flip = flip)
+    }
+
+    fun finishDrag() {
+        val info = drag.value ?: return
+        drag.value = null
+        if (info.overDock && info.spanX == 1 && info.spanY == 1) {
+            val index = dockIndexAt(info.pos.x)
+            if (info.itemId == null) desk.reorderDock(info.appId, index)
+            else desk.moveToDock(info.appId, index, info.itemId)
+            return
+        }
+        val target = info.target ?: return
+        if (info.itemId == null) desk.moveFromDock(info.appId, info.targetPage, target.col, target.row)
+        else desk.moveItem(info.itemId, info.targetPage, target.col, target.row)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned {
+                origin.value = it.positionInWindow()
+                rootFrame.value = it.boundsInWindow()
+            }
+            .pointerInput(Unit) { detectTapGestures { editing.value = false } },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 620.dp)
+                .fillMaxSize()
+                .padding(horizontal = 18.dp),
+        ) {
+            Spacer(Modifier.height(22.dp))
+            ClockWidget(clockText)
+            Spacer(Modifier.height(8.dp))
+
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            ) { page ->
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val cellW = (maxWidth - GapX * (COLS - 1)) / COLS
+                    val gridH = CellH * ROWS + GapY * (ROWS - 1)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(gridH)
+                            .align(Alignment.TopCenter)
+                            .onGloballyPositioned {
+                                if (page == pager.currentPage) gridFrame.value = it.boundsInWindow()
+                            }
+                            .pointerInput(page) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { local ->
+                                        val item = itemAt(local, page)
+                                        if (item != null) {
+                                            startDrag(
+                                                DragInfo(
+                                                    appId = item.appId,
+                                                    itemId = item.id,
+                                                    spanX = item.spanX,
+                                                    spanY = item.spanY,
+                                                    pos = gridFrame.value.topLeft + local,
+                                                    target = Cell(item.col, item.row),
+                                                    targetPage = page,
+                                                    overDock = false,
+                                                    flip = 0,
+                                                ),
+                                            )
+                                        }
+                                    },
+                                    onDrag = { change, amount ->
+                                        val current = drag.value
+                                        if (current != null) {
+                                            change.consume()
+                                            updateDrag(current.pos + amount)
+                                        }
+                                    },
+                                    onDragEnd = { finishDrag() },
+                                    onDragCancel = { drag.value = null },
+                                )
+                            },
+                    ) {
+                        for (item in desk.items) {
+                            if (item.page != page) continue
+                            if (drag.value?.itemId == item.id) continue
+                            DeskItemView(item, cellW)
+                        }
+
+                        // 落点预告：能放下的位置画一块淡色影子
+                        val preview = drag.value
+                        if (preview != null && !preview.overDock && preview.targetPage == page) {
+                            val cell = preview.target
+                            if (cell != null) {
+                                Box(
+                                    Modifier
+                                        .offset(
+                                            x = cellW * cell.col + GapX * cell.col,
+                                            y = CellH * cell.row + GapY * cell.row,
+                                        )
+                                        .size(
+                                            width = cellW * preview.spanX + GapX * (preview.spanX - 1),
+                                            height = CellH * preview.spanY + GapY * (preview.spanY - 1),
+                                        )
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color.White.copy(alpha = 0.5f))
+                                        .border(
+                                            1.dp,
+                                            Color.White.copy(alpha = 0.9f),
+                                            RoundedCornerShape(18.dp),
+                                        ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            PageDots(
+                current = pager.currentPage,
+                onSelect = { index -> scope.launch { pager.animateScrollToPage(index) } },
+            )
+            Spacer(Modifier.height(10.dp))
+
+            // Dock：常驻应用栏。网格里的应用拖下来就住这儿，拖出去就回到桌面。
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val hovering = drag.value?.overDock == true
+                Row(
+                    modifier = Modifier
+                        .onGloballyPositioned { dockFrame.value = it.boundsInWindow() }
+                        .pointerInput(desk.dock.size) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { local ->
+                                    if (desk.dock.isNotEmpty()) {
+                                        val step = dockIconPx + dockSpace
+                                        val index = ((local.x - dockPad + dockSpace / 2) / step)
+                                            .toInt()
+                                            .coerceIn(0, desk.dock.lastIndex)
+                                        val appId = desk.dock.getOrNull(index)
+                                        if (appId != null) {
+                                            startDrag(
+                                                DragInfo(
+                                                    appId = appId,
+                                                    itemId = null,
+                                                    spanX = 1,
+                                                    spanY = 1,
+                                                    pos = dockFrame.value.topLeft + Offset(
+                                                        dockPad + index * step + dockIconPx / 2,
+                                                        local.y,
+                                                    ),
+                                                    target = null,
+                                                    targetPage = pager.currentPage,
+                                                    overDock = true,
+                                                    flip = 0,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
+                                onDrag = { change, amount ->
+                                    val current = drag.value
+                                    if (current != null) {
+                                        change.consume()
+                                        updateDrag(current.pos + amount)
+                                    }
+                                },
+                                onDragEnd = { finishDrag() },
+                                onDragCancel = { drag.value = null },
+                            )
+                        }
+                        .shadow(if (hovering) 26.dp else 18.dp, RoundedCornerShape(26.dp))
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Color.White.copy(alpha = if (hovering) 0.62f else 0.42f))
+                        .border(
+                            1.dp,
+                            Color.White.copy(alpha = if (hovering) 0.98f else 0.62f),
+                            RoundedCornerShape(26.dp),
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (desk.dock.isEmpty()) {
+                        Text(
+                            "长按应用，拖到这儿常驻",
+                            color = Muted.copy(alpha = 0.85f),
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    } else {
+                        for (appId in desk.dock) {
+                            val info = appInfo(appId) ?: continue
+                            val lifted = drag.value?.itemId == null && drag.value?.appId == appId
+                            DockIcon(info, dimmed = lifted)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+
+        // 编辑中给一个「完成」，点空白也能退出
+        if (editing.value) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 18.dp, end = 18.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.7f))
+                    .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                    .clickable { editing.value = false }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            ) {
+                Text("完成", color = Ink, fontSize = 12.sp)
+            }
+        }
+
+        // 跟着手指走的那一份
+        val floating = drag.value
+        if (floating != null) {
+            val wPx = cellWidthPx() * floating.spanX + gapX * (floating.spanX - 1)
+            val hPx = cellH * floating.spanY + gapY * (floating.spanY - 1)
+            val info = appInfo(floating.appId)
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (floating.pos.x - origin.value.x - wPx / 2).roundToInt(),
+                            (floating.pos.y - origin.value.y - hPx / 2).roundToInt(),
+                        )
+                    }
+                    .size(
+                        width = with(density) { wPx.toDp() },
+                        height = with(density) { hPx.toDp() },
+                    ),
+            ) {
+                if (info != null) {
+                    if (info.isWidget) QuoteCard(Modifier.fillMaxSize(), lifted = true)
+                    else AppIcon(info, lifted = true, modifier = Modifier.align(Alignment.TopCenter))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeskItemView(item: DeskItem, cellW: Dp) {
+    val info = appInfo(item.appId) ?: return
+    Box(
+        modifier = Modifier
+            .offset(
+                x = cellW * item.col + GapX * item.col,
+                y = CellH * item.row + GapY * item.row,
+            )
+            .size(
+                width = cellW * item.spanX + GapX * (item.spanX - 1),
+                height = CellH * item.spanY + GapY * (item.spanY - 1),
+            ),
+    ) {
+        if (info.isWidget) {
+            QuoteCard(Modifier.fillMaxSize())
+        } else {
+            AppIcon(info, modifier = Modifier.align(Alignment.TopCenter))
+        }
+    }
+}
+
+@Composable
+private fun ClockWidget(clockText: String) {
+    Column {
+        Text(clockText, color = Ink, fontSize = 52.sp, fontWeight = FontWeight.Light)
+        Text("12月1日 周一", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun QuoteCard(modifier: Modifier = Modifier, lifted: Boolean = false) {
+    Column(
+        modifier = modifier
+            .then(if (lifted) Modifier.shadow(20.dp, RoundedCornerShape(22.dp)) else Modifier)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color.White.copy(alpha = 0.55f))
+            .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            "诗意", color = Color(0xFFB4544E), fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text("山静似太古", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text("日长如小年", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun AppIcon(
+    info: AppInfo,
+    modifier: Modifier = Modifier,
+    lifted: Boolean = false,
+) {
+    Column(
+        modifier = modifier.then(
+            if (lifted) Modifier.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f } else Modifier,
+        ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .shadow(if (lifted) 18.dp else 0.dp, RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.92f),
+                            info.tint.copy(alpha = 0.14f),
+                        ),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                info.icon,
+                contentDescription = info.name,
+                tint = info.tint,
+                modifier = Modifier.size(25.dp),
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(info.name, color = Ink, fontSize = 10.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun DockIcon(info: AppInfo, dimmed: Boolean = false) {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .alpha(if (dimmed) 0.3f else 1f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.62f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(info.icon, contentDescription = null, tint = info.tint, modifier = Modifier.size(26.dp))
+    }
+}
+
+@Composable
+private fun PageDots(current: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (index in 0 until PAGES) {
+            val active = index == current
+            Box(
+                Modifier
+                    .size(if (active) 7.dp else 6.dp)
+                    .clip(CircleShape)
+                    .background(Ink.copy(alpha = if (active) 1f else 0.22f))
+                    .clickable { onSelect(index) },
+            )
+            if (index < PAGES - 1) Spacer(Modifier.size(7.dp))
+        }
+    }
+}

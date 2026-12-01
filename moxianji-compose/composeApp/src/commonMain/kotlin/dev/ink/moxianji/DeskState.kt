@@ -1,0 +1,88 @@
+package dev.ink.moxianji
+
+import androidx.compose.runtime.mutableStateListOf
+
+/**
+ * 桌面状态：网格占位 + dock。改动立刻落盘，重启后还在原处。
+ * 同一个应用同一时间只会在一个地方（网格或 dock），所以不存在复制。
+ */
+class DeskState(private val store: LayoutStore) {
+    val items = mutableStateListOf<DeskItem>()
+    val dock = mutableStateListOf<String>()
+    private var seq = 0
+
+    init {
+        val saved = decodeLayout(store.load())
+        if (saved != null) {
+            items.addAll(saved.items)
+            dock.addAll(saved.dock)
+        } else {
+            seed()
+        }
+        seq = items.size + dock.size + 1
+    }
+
+    private fun seed() {
+        listOf("chat", "characters", "gallery", "diary", "settings").forEachIndexed { i, appId ->
+            items.add(DeskItem("i$i", appId, page = 0, col = i, row = 0))
+        }
+        items.add(DeskItem("w0", "widget.quote", page = 0, col = 0, row = 1, spanX = 2, spanY = 1))
+    }
+
+    private fun persist() {
+        store.save(encodeLayout(items, dock))
+    }
+
+    fun canPlace(page: Int, col: Int, row: Int, spanX: Int, spanY: Int, exceptId: String?): Boolean {
+        if (page < 0 || page >= PAGES) return false
+        if (col < 0 || row < 0 || col + spanX > COLS || row + spanY > ROWS) return false
+        return items.none { it.id != exceptId && overlaps(it, page, col, row, spanX, spanY) }
+    }
+
+    fun moveItem(id: String, page: Int, col: Int, row: Int): Boolean {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val item = items[index]
+        if (!canPlace(page, col, row, item.spanX, item.spanY, exceptId = id)) return false
+        items[index] = item.copy(page = page, col = col, row = row)
+        persist()
+        return true
+    }
+
+    /** 网格 → dock：原位置直接删掉，不是复制。 */
+    fun moveToDock(appId: String, index: Int, itemId: String) {
+        if (!dock.contains(appId)) dock.add(index.coerceIn(0, dock.size), appId)
+        items.removeAll { it.id == itemId }
+        persist()
+    }
+
+    fun reorderDock(appId: String, index: Int) {
+        val from = dock.indexOf(appId)
+        if (from < 0) return
+        var to = index.coerceIn(0, dock.size)
+        if (to > from) to -= 1
+        dock.removeAt(from)
+        dock.add(to.coerceIn(0, dock.size), appId)
+        persist()
+    }
+
+    fun moveFromDock(appId: String, page: Int, col: Int, row: Int): Boolean {
+        if (!canPlace(page, col, row, 1, 1, exceptId = null)) return false
+        dock.remove(appId)
+        items.add(DeskItem("i${seq++}", appId, page, col, row))
+        persist()
+        return true
+    }
+
+    /** 组件目前只能摆 1×1 / 2×1；拖到某格后自动找第一个放得下的位置。 */
+    fun placeAnywhere(appId: String, page: Int, spanX: Int, spanY: Int, fromDock: Boolean): Boolean {
+        val cell = findFreeCell(items, page, spanX, spanY) ?: return false
+        if (fromDock) {
+            dock.remove(appId)
+            items.add(DeskItem("i${seq++}", appId, page, cell.col, cell.row, spanX, spanY))
+            persist()
+            return true
+        }
+        return false
+    }
+}

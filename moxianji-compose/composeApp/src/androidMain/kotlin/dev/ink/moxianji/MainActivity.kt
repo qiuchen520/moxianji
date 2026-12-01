@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val clock = SimpleDateFormat("HH:mm", Locale.CHINA).format(Date())
-        setContent { App(clockText = clock) }
+        val store = PrefsLayoutStore(this)
+        setContent { App(clockText = clock, store = store) }
     }
 }
