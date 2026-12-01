@@ -260,6 +260,9 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                 val under = itemAtWindow(info.pos, info.targetPage)
                 if (under != null && under.id != info.itemId) {
                     desk.combine(under.id, info.appId, info.itemId)
+                } else if (info.itemId != null && appInfo(info.appId)?.isWidget == true) {
+                    // 组件放不下就挪到这一页最近的空位，别原地弹回去
+                    desk.placeAnywhere(info.itemId, info.targetPage)
                 }
                 return
             }
@@ -845,6 +848,7 @@ private fun FolderTile(
 ) {
     val labelH = if (title.isBlank()) 0.dp else 18.dp
     val tileH = height - labelH
+    // 方块：不管占几格都保持正方形，只是大小跟着格子走
     val side = minOf(width, tileH)
     val pad = side * 0.08f
     val gap = side * 0.06f
@@ -852,7 +856,7 @@ private fun FolderTile(
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(width = width, height = tileH)
+                .size(width = side, height = side)
                 .then(if (lifted) Modifier.shadow(20.dp, RoundedCornerShape(18.dp)) else Modifier)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF5F5F5))))

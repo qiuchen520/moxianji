@@ -39,6 +39,18 @@ class DeskState(private val store: LayoutStore) {
         this.rows = rows
     }
 
+    /**
+     * 真正动手改布局之前，先把「临时重排视图」变成正式布局。
+     * 否则拖动时算的是临时视图、写的是原布局，两边不一致，图标会自己跳回去。
+     */
+    private fun syncView() {
+        val view = viewFor()
+        if (view.size == items.size && view != items) {
+            items.clear()
+            items.addAll(view)
+        }
+    }
+
     /** 当前屏幕实际显示的样子：都在界内就按原样；有越界的才临时重排（不落盘）。 */
     fun viewFor(): List<DeskItem> {
         val allInside = items.all {
@@ -57,6 +69,7 @@ class DeskState(private val store: LayoutStore) {
 
     /** 从组件库加一个组件到第一个空位。 */
     fun addWidget(appId: String): Boolean {
+        syncView()
         val spanX = 2
         val spanY = 1
         for (page in 0 until PAGES) {
@@ -70,6 +83,7 @@ class DeskState(private val store: LayoutStore) {
 
     /** 编辑模式里点叉：应用回 dock，组件/文件夹直接撤掉。 */
     fun removeItem(id: String) {
+        syncView()
         val item = items.firstOrNull { it.id == id } ?: return
         items.removeAll { it.id == id }
         if (item.appId == FOLDER) {
@@ -91,6 +105,7 @@ class DeskState(private val store: LayoutStore) {
     }
 
     fun moveItem(id: String, page: Int, col: Int, row: Int): Boolean {
+        syncView()
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return false
         val item = items[index]
@@ -102,7 +117,8 @@ class DeskState(private val store: LayoutStore) {
 
     /** 网格 → dock：原位置直接删掉，不是复制。 */
     fun moveToDock(appId: String, index: Int, itemId: String) {
-        if (appId == FOLDER) return // 文件夹不进 dock，避免拖下去就没了
+        if (appId == FOLDER) return
+        syncView() // 文件夹不进 dock，避免拖下去就没了
         if (!dock.contains(appId)) dock.add(index.coerceIn(0, dock.size), appId)
         val page = items.firstOrNull { it.id == itemId }?.page ?: 0
         items.removeAll { it.id == itemId }
@@ -121,6 +137,7 @@ class DeskState(private val store: LayoutStore) {
     }
 
     fun moveFromDock(appId: String, page: Int, col: Int, row: Int): Boolean {
+        syncView()
         if (!canPlace(page, col, row, 1, 1, exceptId = null)) return false
         dock.remove(appId)
         items.add(DeskItem("i${seq++}", appId, page, col, row))
@@ -133,6 +150,7 @@ class DeskState(private val store: LayoutStore) {
      * draggedItemId 为空表示这个应用是从 dock 里拖出来的。
      */
     fun combine(targetId: String, appId: String, draggedItemId: String?): Boolean {
+        syncView()
         val targetIndex = items.indexOfFirst { it.id == targetId }
         if (targetIndex < 0) return false
         val target = items[targetIndex]
@@ -151,6 +169,7 @@ class DeskState(private val store: LayoutStore) {
 
     /** 把文件夹里的应用拿出来放回桌面；空了就把文件夹删掉。 */
     fun removeFromFolder(folderId: String, appId: String) {
+        syncView()
         val index = items.indexOfFirst { it.id == folderId }
         if (index < 0) return
         val folder = items[index]
@@ -174,6 +193,7 @@ class DeskState(private val store: LayoutStore) {
 
     /** 文件夹/组件拉角改大小。 */
     fun resizeItem(id: String, spanX: Int, spanY: Int): Boolean {
+        syncView()
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return false
         val item = items[index]
@@ -181,6 +201,25 @@ class DeskState(private val store: LayoutStore) {
         val sy = spanY.coerceIn(1, rows - item.row)
         if (!canPlace(item.page, item.col, item.row, sx, sy, exceptId = id)) return false
         items[index] = item.copy(spanX = sx, spanY = sy)
+        persist()
+        return true
+    }
+
+    /** 组件/文件夹落到放不下的位置时，退而求其次放到这一页的第一个空位。 */
+    fun placeAnywhere(id: String, page: Int): Boolean {
+        syncView()
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val item = items[index]
+        val cell = findFreeCell(
+            items.filter { it.id != id },
+            page,
+            item.spanX,
+            item.spanY,
+            cols,
+            rows,
+        ) ?: return false
+        items[index] = item.copy(page = page, col = cell.col, row = cell.row)
         persist()
         return true
     }
