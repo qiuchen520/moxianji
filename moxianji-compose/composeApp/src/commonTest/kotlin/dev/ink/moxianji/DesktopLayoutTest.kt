@@ -33,7 +33,7 @@ class DesktopLayoutTest {
             DeskItem("f0", FOLDER, 0, 3, 0, children = listOf("diary", "settings")),
         )
         val dock = listOf("chat", "settings")
-        val saved = decodeLayout(encodeLayout(items, dock, 7, 5))!!
+        val saved = decodeLayout(encodeLayout(items, dock, 7, 5, 2))!!
         assertEquals(items, saved.items)
         assertEquals(dock, saved.dock)
         assertEquals(7, saved.cols)
