@@ -29,6 +29,15 @@ data class CharacterCard(
     val builtin: Boolean = false,
 )
 
+/** 群聊：多个角色同一个房间。 */
+data class GroupChat(
+    val id: String,
+    val name: String,
+    val memberIds: List<String>,
+    val greeting: String = "",
+    val presetId: String = "",
+)
+
 /** 世界书：关键词触发（酒馆的 lorebook / World Info）。 */
 data class LoreEntry(
     val id: String,
@@ -91,6 +100,7 @@ class TavernStore(private val store: LayoutStore) {
     val lorebooks = mutableStateListOf<Lorebook>()
     val presets = mutableStateListOf<Preset>()
     val regexes = mutableStateListOf<RegexRule>()
+    val groups = mutableStateListOf<GroupChat>()
     private var seq = 1
 
     init {
@@ -206,6 +216,14 @@ class TavernStore(private val store: LayoutStore) {
             },
         )
         store.put(
+            "tavern.groups",
+            groups.joinToString("\n") { g ->
+                listOf(
+                    g.id, esc(g.name), g.memberIds.joinToString(";"), esc(g.greeting), g.presetId,
+                ).joinToString("|")
+            },
+        )
+        store.put(
             "tavern.regex",
             regexes.joinToString("\n") { r ->
                 listOf(r.id, esc(r.name), esc(r.find), esc(r.replace), if (r.enabled) "1" else "0")
@@ -294,6 +312,22 @@ class TavernStore(private val store: LayoutStore) {
                 )
             }
         }
+        store.get("tavern.groups")?.let { raw ->
+            groups.clear()
+            raw.lineSequence().filter { it.isNotBlank() }.forEach { line ->
+                val f = line.split("|")
+                if (f.size < 5) return@forEach
+                groups.add(
+                    GroupChat(
+                        id = f[0],
+                        name = unesc(f[1]),
+                        memberIds = f[2].split(";").filter { it.isNotBlank() },
+                        greeting = unesc(f[3]),
+                        presetId = f[4],
+                    ),
+                )
+            }
+        }
         store.get("tavern.regex")?.let { raw ->
             regexes.clear()
             raw.lineSequence().filter { it.isNotBlank() }.forEach { line ->
@@ -372,6 +406,18 @@ class TavernStore(private val store: LayoutStore) {
         val index = regexes.indexOfFirst { it.id == rule.id }
         if (index < 0) return
         regexes[index] = rule
+        persist()
+    }
+
+    fun addGroup(name: String, memberIds: List<String>): GroupChat {
+        val group = GroupChat(nid("g"), name.ifBlank { "新群聊" }, memberIds)
+        groups.add(group)
+        persist()
+        return group
+    }
+
+    fun removeGroup(id: String) {
+        groups.removeAll { it.id == id }
         persist()
     }
 

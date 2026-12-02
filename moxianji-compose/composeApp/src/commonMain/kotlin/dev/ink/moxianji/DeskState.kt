@@ -336,9 +336,7 @@ class DeskState(private val store: LayoutStore) {
             DeskItem(nextId(), entry, page, col, row)
         }
 
-    /** 有东西被移走后把这一页压实，桌面上不会留下空档。 */
-    fun renameItem(id: String, name: String) {
-        val index = items.indexOfFirst { it.id == id }
+}
         if (index < 0) return
         items[index] = items[index].copy(title = name.trim())
         persist()

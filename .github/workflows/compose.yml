@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.8.5-compose
-          name: 墨线机 v0.8.5（Compose 版）
+          tag_name: v0.9.0-compose
+          name: 墨线机 v0.9.0（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -102,6 +102,7 @@ jobs:
               之后每次对话自动注入；角色编辑器里也能手改
             - v0.8.5：重新生成保留旧版本并可左右切换（sweep）；聊天头部「清空」；
               API 页加服务商模板（DeepSeek / OpenAI / 本机 Ollama）
+            - v0.9.0：群聊（多角色同场、说话人、建群）；清理死代码（旧聊天页/旧提示词装配）
             - 修：长按手势和拖拽抢事件导致的拖动异常；拖动前先把布局落地，图标不再乱跳
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。

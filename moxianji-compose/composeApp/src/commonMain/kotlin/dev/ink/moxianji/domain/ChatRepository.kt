@@ -13,6 +13,8 @@ data class StoredMessage(
     val text: String,
     val variants: List<String> = listOf(text),
     val variantIndex: Int = 0,
+    /** 群聊里是谁说的（空=私聊）。 */
+    val speaker: String = "",
 )
 
 /** 持久化接口：先走键值存储，之后换成 SQLDelight 实现即可，UI/领域层不用改。 */
@@ -52,13 +54,16 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
     override fun load(conversationId: String): List<StoredMessage> {
         val raw = store.get(key(conversationId)) ?: return emptyList()
         return raw.lineSequence().filter { it.isNotBlank() }.mapNotNull { line ->
-            val f = line.split("|", limit = 3)
+            val f = line.split("|", limit = 4)
             when {
                 f.size >= 3 -> {
                     val variants = unesc(f[2]).split('\u0004').filter { it.isNotEmpty() }
                     val index = (f[1].toIntOrNull() ?: 0).coerceIn(0, maxOf(0, variants.size - 1))
                     if (variants.isEmpty()) null
-                    else StoredMessage(f[0], variants[index], variants, index)
+                    else StoredMessage(
+                        f[0], variants[index], variants, index,
+                        speaker = if (f.size >= 4) unesc(f[3]) else "",
+                    )
                 }
 
                 f.size == 2 -> StoredMessage(f[0], unesc(f[1]))
@@ -73,7 +78,8 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
             messages.joinToString("\n") {
                 val variants = if (it.variants.isEmpty()) listOf(it.text) else it.variants
                 val idx = it.variantIndex.coerceIn(0, variants.lastIndex)
-                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}"
+                // shortcut: 版本之间用 \u0004 分隔，正文里出现这个字符的概率极低
+                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}|${esc(it.speaker)}"
             },
         )
     }
