@@ -33,3 +33,7 @@ actual suspend fun streamChat(
     onDelta(reply)
     return reply
 }
+
+actual fun copyToClipboard(text: String) {
+    platform.UIKit.UIPasteboard.generalPasteboard.string = text
+}

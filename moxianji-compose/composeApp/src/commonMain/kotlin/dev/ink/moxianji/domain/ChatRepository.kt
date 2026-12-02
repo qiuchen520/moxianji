@@ -91,6 +91,13 @@ class ChatRepository(private val persistence: ChatPersistence) {
         if (persistNow) flush(conversationId) else publish()
     }
 
+    fun removeAt(conversationId: String, index: Int) {
+        val items = list(conversationId)
+        if (index !in items.indices) return
+        items.removeAt(index)
+        flush(conversationId)
+    }
+
     fun removeLast(conversationId: String) {
         val items = list(conversationId)
         if (items.isNotEmpty()) items.removeAt(items.lastIndex)

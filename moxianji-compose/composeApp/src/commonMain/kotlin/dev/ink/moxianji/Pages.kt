@@ -303,6 +303,32 @@ fun ThemeSettingsPage(settings: AppSettings, onBack: () -> Unit) {
                     Spacer(Modifier.height(20.dp))
                 }
                 item {
+                    Text("聊天：一条回复拆成几条短消息", color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (count in listOf(1, 2, 3, 4)) {
+                            OptionChip("${count} 条", settings.bubbleCount == count) {
+                                settings.bubbleCount = count
+                                settings.saveChatFlags()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+                item {
+                    Text("聊天：每条之间的间隔", color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (delayMs in listOf(200, 420, 700, 1000)) {
+                            OptionChip("${delayMs}ms", settings.bubbleDelay == delayMs) {
+                                settings.bubbleDelay = delayMs
+                                settings.saveChatFlags()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+                item {
                     Text("图标包", color = Muted, fontSize = 11.sp)
                     Spacer(Modifier.height(8.dp))
                     Text(

@@ -37,6 +37,7 @@ data class LoreEntry(
     val enabled: Boolean = true,
     val constant: Boolean = false, // 常驻，不需要关键词命中
     val depth: Int = 0,            // 0 = 末尾；N>0 = 历史倒数第 N 条之前
+    val probability: Float = 1f,   // 命中关键词后仍按概率触发（酒馆的 probability）
 )
 
 data class Lorebook(
@@ -229,6 +230,7 @@ class TavernStore(private val store: LayoutStore) {
                             enabled = p[4] == "1",
                             constant = p[5] == "1",
                             depth = p.getOrNull(6)?.toIntOrNull() ?: 0,
+                            probability = p.getOrNull(7)?.toFloatOrNull() ?: 1f,
                         )
                     }
                 } else emptyList()

@@ -9,3 +9,6 @@ expect fun HtmlViewer(html: String, modifier: Modifier)
 
 /** 真的退出 App（用户连划两次返回时）。 */
 expect fun closeApp()
+
+/** 复制文本到系统剪贴板。 */
+expect fun copyToClipboard(text: String)

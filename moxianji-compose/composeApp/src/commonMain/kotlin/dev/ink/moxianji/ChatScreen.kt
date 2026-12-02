@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -170,13 +173,13 @@ fun ChatScreen(
                     // 收完再切成几条短气泡，一条条发出去，像真人发消息
                     val finalText = chat.messages(snapshot.id).lastOrNull()?.text.orEmpty()
                     val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
-                    val bubbles = TextSlicing.splitBubbles(cleaned)
+                    val bubbles = TextSlicing.splitBubbles(cleaned, settings.bubbleCount.coerceIn(1, 5))
                     if (bubbles.size > 1) {
                         chat.replace(snapshot.id, chat.messages(snapshot.id).dropLast(1) +
                             StoredMessage("assistant", bubbles.first()))
                         chat.flush(snapshot.id)
                         for (bubble in bubbles.drop(1)) {
-                            delay(420L + bubble.length * 6L)
+                            delay(settings.bubbleDelay.toLong() + bubble.length * 4L)
                             chat.append(snapshot.id, StoredMessage("assistant", bubble))
                             chat.flush(snapshot.id)
                         }
@@ -235,6 +238,8 @@ fun ChatScreen(
                         },
                         listState = listState,
                         modifier = Modifier.weight(1f),
+                        onCopy = { copyToClipboard(it) },
+                        onDeleteMessage = { index -> chat.removeAt(card.id, index) },
                     )
                 } else {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -275,6 +280,8 @@ fun ChatScreen(
                     listState = listState,
                     modifier = Modifier.fillMaxSize(),
                     onBack = { selectedId = null },
+                    onCopy = { copyToClipboard(it) },
+                    onDeleteMessage = { index -> chat.removeAt(card.id, index) },
                 )
             }
         }
@@ -363,7 +370,10 @@ private fun ChatPane(
     listState: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onCopy: (String) -> Unit = {},
+    onDeleteMessage: (Int) -> Unit = {},
 ) {
+    var menuIndex by remember { mutableStateOf<Int?>(null) }
     Column(modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
@@ -420,7 +430,7 @@ private fun ChatPane(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(history) { msg ->
+            itemsIndexed(history) { index, msg ->
                 val mine = msg.role == "user"
                 Row(
                     Modifier.fillMaxWidth(),
@@ -434,6 +444,9 @@ private fun ChatPane(
                         Modifier
                             .widthIn(max = 520.dp)
                             .clip(RoundedCornerShape(18.dp))
+                            .pointerInput(index) {
+                                detectTapGestures(onLongPress = { menuIndex = index })
+                            }
                             .background(if (mine) Ink else Color.White)
                             .border(
                                 1.dp,
@@ -449,6 +462,48 @@ private fun ChatPane(
         }
         error?.let {
             Text(it, color = Color(0xFFB3261E), fontSize = 11.sp, modifier = Modifier.padding(vertical = 6.dp))
+        }
+        menuIndex?.let { index ->
+            val msg = history.getOrNull(index)
+            if (msg != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "复制",
+                        color = Ink,
+                        fontSize = 12.sp,
+                        modifier = Modifier.clickable {
+                            onCopy(msg.text)
+                            menuIndex = null
+                        },
+                    )
+                    Text(
+                        "删除这条",
+                        color = Color(0xFFB3261E),
+                        fontSize = 12.sp,
+                        modifier = Modifier.clickable {
+                            onDeleteMessage(index)
+                            menuIndex = null
+                        },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "关闭",
+                        color = Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.clickable { menuIndex = null },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(

@@ -40,9 +40,10 @@ object PromptLayering {
             .asSequence()
             .filter { it.enabled }
             .filter { entry ->
-                entry.constant || entry.keys.any { key ->
+                val triggered = entry.constant || entry.keys.any { key ->
                     key.isNotBlank() && recentText.contains(key, ignoreCase = true)
                 }
+                triggered && (entry.probability >= 1f || kotlin.random.Random.nextFloat() < entry.probability)
             }
             .sortedWith(compareBy({ it.depth }, { it.order }))
             .map { entry ->

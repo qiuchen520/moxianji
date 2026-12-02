@@ -25,6 +25,8 @@ class AppSettings(private val store: LayoutStore) {
     // 聊天开关
     var deepThink by mutableStateOf(store.get("chat.think") == "1")
     var webSearch by mutableStateOf(store.get("chat.search") == "1")
+    var bubbleCount by mutableStateOf(store.get("chat.bubbles")?.toIntOrNull() ?: 3)
+    var bubbleDelay by mutableStateOf(store.get("chat.delay")?.toIntOrNull() ?: 420)
 
     val ready: Boolean get() = apiBase.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank()
 
@@ -39,6 +41,8 @@ class AppSettings(private val store: LayoutStore) {
     fun saveChatFlags() {
         store.put("chat.think", if (deepThink) "1" else "0")
         store.put("chat.search", if (webSearch) "1" else "0")
+        store.put("chat.bubbles", bubbleCount.toString())
+        store.put("chat.delay", bubbleDelay.toString())
     }
 
     fun saveTheme() {

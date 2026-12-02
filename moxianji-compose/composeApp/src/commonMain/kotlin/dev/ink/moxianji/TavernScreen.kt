@@ -469,6 +469,14 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
                                 },
                             )
                         }
+                        TavernField("触发概率 0~1", entry.probability.toString()) { text ->
+                            val probability = text.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
+                            draft = draft.copy(
+                                entries = draft.entries.map {
+                                    if (it.id == entry.id) it.copy(probability = probability) else it
+                                },
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Chip(if (entry.enabled) "启用" else "停用", entry.enabled) {
                                 draft = draft.copy(

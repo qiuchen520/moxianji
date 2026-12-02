@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.8.1-compose
-          name: 墨线机 v0.8.1（Compose 版）
+          tag_name: v0.8.2-compose
+          name: 墨线机 v0.8.2（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -95,6 +95,7 @@ jobs:
             - v0.8.0：消息全量落盘 + 流式增量保存 + 提示词分层 + 角色隔离
             - v0.8.1：拟真发送（回复拆成多条短气泡、按长度间隔发出，隐藏思考提示）；
               聊天页可开关「深度思考 / 联网」；版本继续保持 0.x
+            - v0.8.2：消息长按可复制/删除；设置里可调「一条回复拆几条 + 间隔」；世界书支持触发概率
             - 修：长按手势和拖拽抢事件导致的拖动异常；拖动前先把布局落地，图标不再乱跳
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。

@@ -93,3 +93,10 @@ actual suspend fun streamChat(
         conn.disconnect()
     }
 }
+
+actual fun copyToClipboard(text: String) {
+    val activity = currentActivity ?: return
+    val manager = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+        as android.content.ClipboardManager
+    manager.setPrimaryClip(android.content.ClipData.newPlainText("moxianji", text))
+}
