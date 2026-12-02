@@ -181,6 +181,81 @@ class DeskState(private val store: LayoutStore) {
         }
 
     /** 有东西被移走后把这一页压实，桌面上不会留下空档。 */
+    fun renameItem(id: String, name: String) {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        items[index] = items[index].copy(title = name.trim())
+        persist()
+    }
+
+    /** 文件夹/组件拉角改大小。 */
+    fun resizeItem(id: String, spanX: Int, spanY: Int): Boolean {
+        syncView()
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val item = items[index]
+        val sx = spanX.coerceIn(1, cols - item.col)
+        val sy = spanY.coerceIn(1, rows - item.row)
+        if (!canPlace(item.page, item.col, item.row, sx, sy, exceptId = id)) return false
+        items[index] = item.copy(spanX = sx, spanY = sy)
+        persist()
+        return true
+    }
+
+    /** 把应用压到另一个应用上：合成文件夹；压到文件夹上：放进去。 */
+    fun combine(targetId: String, appId: String, draggedItemId: String?): Boolean {
+        syncView()
+        val targetIndex = items.indexOfFirst { it.id == targetId }
+        if (targetIndex < 0) return false
+        val target = items[targetIndex]
+        if (target.spanX != 1 || target.spanY != 1) return false
+        if (appInfo(appId)?.isWidget == true) return false
+        val merged = if (target.appId == FOLDER) {
+            (target.children + appId).distinct()
+        } else {
+            listOf(target.appId, appId).distinct()
+        }
+        items[targetIndex] = target.copy(appId = FOLDER, children = merged)
+        if (draggedItemId != null) items.removeAll { it.id == draggedItemId } else dock.remove(appId)
+        persist()
+        return true
+    }
+
+    /** 把文件夹里的应用拿出来放回桌面；空了就把文件夹删掉。 */
+    fun removeFromFolder(folderId: String, appId: String) {
+        syncView()
+        val index = items.indexOfFirst { it.id == folderId }
+        if (index < 0) return
+        val folder = items[index]
+        val rest = folder.children - appId
+        if (rest.isEmpty()) items.removeAt(index) else items[index] = folder.copy(children = rest)
+        val cell = findFreeCell(items, folder.page, 1, 1, cols, rows)
+        when {
+            cell != null -> items.add(DeskItem("i${seq++}", appId, folder.page, cell.col, cell.row))
+            !dock.contains(appId) -> dock.add(appId)
+        }
+        persist()
+    }
+
+    /** 放到这一页第一个空位（跨页拖拽 / 组件放不下时用）。 */
+    fun placeAnywhere(id: String, page: Int): Boolean {
+        syncView()
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val item = items[index]
+        val cell = findFreeCell(
+            items.filter { it.id != id },
+            page,
+            item.spanX,
+            item.spanY,
+            cols,
+            rows,
+        ) ?: return false
+        items[index] = item.copy(page = page, col = cell.col, row = cell.row)
+        persist()
+        return true
+    }
+
     private fun compact(page: Int) {
         val pageItems = items.filter { it.page == page }.sortedWith(compareBy({ it.row }, { it.col }))
         if (pageItems.isEmpty()) return
