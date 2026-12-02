@@ -336,7 +336,9 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                                                 item.spanX * cellWidthPx() + (item.spanX - 1) * gapX
                                             val itemBottom = item.row * stepY +
                                                 item.spanY * cellH + (item.spanY - 1) * gapY
-                                            val resizing = editing.value && item.appId == FOLDER &&
+                                            val resizable = item.appId == FOLDER ||
+                                                appInfo(item.appId)?.isWidget == true
+                                            val resizing = editing.value && resizable &&
                                                 local.x > itemRight - corner &&
                                                 local.x < itemRight + corner &&
                                                 local.y > itemBottom - corner &&
@@ -798,7 +800,7 @@ private fun DeskItemView(
                     modifier = Modifier.size(12.dp),
                 )
             }
-            if (item.appId == FOLDER) {
+            if (item.appId == FOLDER || info?.isWidget == true) {
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -897,9 +899,16 @@ private fun FolderTile(
 
 @Composable
 private fun ClockCard(clockText: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.Center) {
-        Text(clockText, color = Ink, fontSize = 46.sp, fontWeight = FontWeight.Light)
-        Text("12月1日 周一", color = Muted, fontSize = 11.sp)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFFAFAFA))))
+            .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(clockText, color = Ink, fontSize = 38.sp, fontWeight = FontWeight.Light, maxLines = 1)
+        Text("12月1日 周一", color = Muted, fontSize = 11.sp, maxLines = 1)
     }
 }
 

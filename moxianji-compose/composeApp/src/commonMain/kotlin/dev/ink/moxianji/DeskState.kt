@@ -130,9 +130,8 @@ class DeskState(private val store: LayoutStore) {
         if (appId == FOLDER) return
         syncView() // 文件夹不进 dock，避免拖下去就没了
         if (!dock.contains(appId)) dock.add(index.coerceIn(0, dock.size), appId)
-        val page = items.firstOrNull { it.id == itemId }?.page ?: 0
+        // 只把这一项拿走，别自动压实：否则桌面上其它图标会当着用户的面瞬间重排
         items.removeAll { it.id == itemId }
-        compact(page)
         persist()
     }
 
