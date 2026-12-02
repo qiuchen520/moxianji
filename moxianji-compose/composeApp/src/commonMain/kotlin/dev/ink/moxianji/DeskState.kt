@@ -336,7 +336,8 @@ class DeskState(private val store: LayoutStore) {
             DeskItem(nextId(), entry, page, col, row)
         }
 
-}
+    fun renameItem(id: String, name: String) {
+        val index = items.indexOfFirst { it.id == id }
         if (index < 0) return
         items[index] = items[index].copy(title = name.trim())
         persist()
