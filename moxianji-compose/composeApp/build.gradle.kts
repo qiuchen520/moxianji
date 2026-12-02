@@ -28,6 +28,12 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)
             implementation(compose.ui)
+            // Miuix：主题 + 组件；毛玻璃走 liquid-glass（低版本自动降级，不炸）
+            implementation(libs.miuix.ui)
+            implementation(libs.miuix.preference)
+            // 注意：miuix-blur 的 AAR 把 minSdk 写死成 31，minSdk 28 的工程一加就 manifest merge 失败，
+            // 所以毛玻璃只用 liquid-glass（它自带低版本降级）。
+            implementation(libs.liquid.glass)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
@@ -40,14 +46,14 @@ kotlin {
 
 android {
     namespace = "dev.ink.moxianji"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "dev.ink.moxianji"
-        minSdk = 24
-        targetSdk = 35
-        versionCode = 43
-        versionName = "0.9.1"
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 44
+        versionName = "0.10.0"
     }
 
     signingConfigs {

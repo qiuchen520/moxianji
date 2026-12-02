@@ -18,6 +18,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import io.github.nadeemiqbal.liquidglass.liquidGlassSource
+import io.github.nadeemiqbal.liquidglass.rememberLiquidGlassState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -38,6 +40,8 @@ fun App(clockText: String, store: LayoutStore) {
     }
     var openApp by remember { mutableStateOf<String?>(null) }
     val baseDensity = LocalDensity.current
+    // 毛玻璃：由 liquid-glass 自动选档（API 31+ 真模糊，低版本降级成着色+描边）
+    val glass = rememberLiquidGlassState()
 
     CompositionLocalProvider(
         LocalAppEnv provides AppEnv(settings, desk, custom, memory, tavern, chat),
@@ -47,7 +51,14 @@ fun App(clockText: String, store: LayoutStore) {
         ),
     ) {
         MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) {
-            Box(Modifier.fillMaxSize().background(wallpaperFor(settings.background))) {
+            MoxTheme {
+            CompositionLocalProvider(LocalGlass provides glass) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(wallpaperFor(settings.background))
+                    .liquidGlassSource(glass),
+            ) {
                 if (openApp == null) {
                     DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
                 } else {
@@ -83,6 +94,8 @@ fun App(clockText: String, store: LayoutStore) {
                         }
                     }
                 }
+            }
+            }
             }
         }
     }

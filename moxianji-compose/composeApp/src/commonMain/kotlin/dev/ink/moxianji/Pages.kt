@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 
 /** 盖在桌面上的页面必须吃掉所有手指事件，否则会点到背后藏起来的桌面。 */
 @Composable
@@ -62,79 +64,20 @@ private fun PageScrim(content: @Composable () -> Unit) {
     }
 }
 
-/** 所有页面的顶栏：返回 + 标题。 */
+/** 所有页面的顶栏：Miuix SmallTopAppBar（返回 + 标题）。 */
 @Composable
 private fun PageHeader(title: String, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "返回",
-            color = Muted,
-            fontSize = 13.sp,
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .clickable { onBack() }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-    }
+    MxHeader(title, onBack)
 }
 
 @Composable
 private fun Field(label: String, value: String, onChange: (String) -> Unit, secret: Boolean = false) {
-    Column(Modifier.padding(bottom = 14.dp)) {
-        Text(label, color = Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(6.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White)
-                .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(14.dp))
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                textStyle = TextStyle(color = Ink, fontSize = 13.sp),
-                cursorBrush = SolidColor(Ink),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                visualTransformation = if (secret) {
-                    androidx.compose.ui.text.input.PasswordVisualTransformation()
-                } else {
-                    androidx.compose.ui.text.input.VisualTransformation.None
-                },
-                decorationBox = { inner ->
-                    if (value.isEmpty()) {
-                        Text("未填写", color = Muted.copy(alpha = 0.6f), fontSize = 13.sp)
-                    }
-                    inner()
-                },
-            )
-        }
-    }
+    MxField(label = label, value = value, onChange = onChange, secret = secret)
 }
 
 @Composable
 private fun OptionChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Ink else Color.White)
-            .border(1.dp, if (selected) Ink else Color(0xFFE4E4E4), RoundedCornerShape(14.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-    ) {
-        Text(
-            label,
-            color = if (selected) Color.White else Ink,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
+    MxChip(text = label, selected = selected, onClick = onClick)
 }
 
 @Composable
@@ -237,22 +180,9 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                     }
                     Field("你的名字", settings.userName, { settings.userName = it })
                     Spacer(Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Ink)
-                            .clickable {
-                                settings.saveApi()
-                                onBack()
-                            }
-                            .padding(horizontal = 22.dp, vertical = 12.dp),
-                    ) {
-                        Text(
-                            "保存",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                    MxButton("保存") {
+                        settings.saveApi()
+                        onBack()
                     }
                 }
             }
@@ -260,102 +190,113 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
     }
 }
 
-/** 设置：主题（背景 / 图标风格 / 字号）。 */
+/** 设置：主题（背景 / 图标风格 / 字号）——用 miuix-preference 的 RadioButtonPreference。 */
 @Composable
 fun ThemeSettingsPage(settings: AppSettings, onBack: () -> Unit) {
     PageScrim {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
-            PageHeader("设置", onBack)
-            Spacer(Modifier.height(18.dp))
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            MxHeader("设置", onBack)
             LazyColumn(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
                 item {
-                    Text("背景", color = Muted, fontSize = 11.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for ((key, label) in listOf(
+                    SimpleChoiceGroup(
+                        title = "背景",
+                        options = listOf(
                             "white" to "纯白",
                             "cream" to "米白",
                             "gray" to "浅灰",
                             "blush" to "暖粉",
-                        )) {
-                            OptionChip(label, settings.background == key) {
-                                settings.background = key
-                                settings.saveTheme()
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                }
-                item {
-                    Text("图标风格", color = Muted, fontSize = 11.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for ((key, label) in listOf("line" to "白底黑线", "solid" to "黑底白线")) {
-                            OptionChip(label, settings.iconStyle == key) {
-                                settings.iconStyle = key
-                                settings.saveTheme()
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                }
-                item {
-                    Text("字号", color = Muted, fontSize = 11.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for ((scale, label) in listOf(
-                            0.9f to "小",
-                            1f to "标准",
-                            1.15f to "大",
-                            1.3f to "特大",
-                        )) {
-                            OptionChip(label, settings.fontScale == scale) {
-                                settings.fontScale = scale
-                                settings.saveTheme()
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                }
-                item {
-                    Text("聊天：一条回复拆成几条短消息", color = Muted, fontSize = 11.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (count in listOf(1, 2, 3, 4)) {
-                            OptionChip("${count} 条", settings.bubbleCount == count) {
-                                settings.bubbleCount = count
-                                settings.saveChatFlags()
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                }
-                item {
-                    Text("聊天：每条之间的间隔", color = Muted, fontSize = 11.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (delayMs in listOf(200, 420, 700, 1000)) {
-                            OptionChip("${delayMs}ms", settings.bubbleDelay == delayMs) {
-                                settings.bubbleDelay = delayMs
-                                settings.saveChatFlags()
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                }
-                item {
-                    Text("图标包", color = Muted, fontSize = 11.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "第三方图标包：还没做导入（需要系统文件选择器）。现在是内置的两套风格，导入功能下一步接。",
-                        color = Muted,
-                        fontSize = 11.sp,
+                        ),
+                        selected = settings.background,
+                        onSelect = {
+                            settings.background = it
+                            settings.saveTheme()
+                        },
                     )
                 }
-                if (false) Unit
+                item {
+                    SimpleChoiceGroup(
+                        title = "图标风格",
+                        options = listOf("line" to "白底黑线", "solid" to "黑底白线"),
+                        selected = settings.iconStyle,
+                        onSelect = {
+                            settings.iconStyle = it
+                            settings.saveTheme()
+                        },
+                    )
+                }
+                item {
+                    SimpleChoiceGroup(
+                        title = "字号",
+                        options = listOf(
+                            "0.9" to "小",
+                            "1.0" to "标准",
+                            "1.15" to "大",
+                            "1.3" to "特大",
+                        ),
+                        selected = settings.fontScale.toString(),
+                        onSelect = {
+                            settings.fontScale = it.toFloatOrNull() ?: 1f
+                            settings.saveTheme()
+                        },
+                    )
+                }
+                item {
+                    SimpleChoiceGroup(
+                        title = "聊天：一条回复拆成几条短消息",
+                        options = listOf("1" to "1 条", "2" to "2 条", "3" to "3 条", "4" to "4 条"),
+                        selected = settings.bubbleCount.toString(),
+                        onSelect = {
+                            settings.bubbleCount = it.toIntOrNull() ?: 1
+                            settings.saveChatFlags()
+                        },
+                    )
+                }
+                item {
+                    SimpleChoiceGroup(
+                        title = "聊天：每条之间的间隔",
+                        options = listOf("200" to "200ms", "420" to "420ms", "700" to "700ms", "1000" to "1000ms"),
+                        selected = settings.bubbleDelay.toString(),
+                        onSelect = {
+                            settings.bubbleDelay = it.toIntOrNull() ?: 420
+                            settings.saveChatFlags()
+                        },
+                    )
+                }
+                item {
+                    SmallTitle("图标包")
+                    MxCard {
+                        Text(
+                            "第三方图标包还没做导入（需要系统文件选择器），现在是内置的两套风格。",
+                            color = Muted,
+                            fontSize = 11.5.sp,
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
             }
         }
     }
+}
+
+/** 一组单选设置：Miuix 的卡片 + RadioButtonPreference。 */
+@Composable
+private fun SimpleChoiceGroup(
+    title: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    SmallTitle(title)
+    MxCard {
+        options.forEach { (value, label) ->
+            RadioButtonPreference(
+                title = label,
+                selected = selected == value,
+                onClick = { onSelect(value) },
+            )
+        }
+    }
+    Spacer(Modifier.height(14.dp))
 }
 
 /** 应用商场：内置应用的管理（安装 = 放回桌面，删除 = 从桌面撤掉）。 */
@@ -377,20 +318,10 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Text(app.name + "（小墨造的）", color = Ink, fontSize = 13.sp)
                         Spacer(Modifier.weight(1f))
-                        Text(
-                            "删除",
-                            color = Muted,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, Color(0xFFE4E4E4), RoundedCornerShape(12.dp))
-                                .clickable {
-                                    env.custom.removeApp(app.id)
-                                    desk.uninstall("html.${app.id}")
-                                }
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                        )
+                        MxChip("删除", false) {
+                            env.custom.removeApp(app.id)
+                            desk.uninstall("html.${app.id}")
+                        }
                     }
                 }
                 items(AppCatalog.filter { app -> !app.isWidget }) { info ->
@@ -406,24 +337,17 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Text(info.name, color = Ink, fontSize = 13.sp)
                         Spacer(Modifier.weight(1f))
-                        Text(
+                        MxChip(
                             when {
                                 isXiaomo && installed -> "隐藏"
                                 isXiaomo -> "显示"
                                 installed -> "删除"
                                 else -> "安装"
                             },
-                            color = if (installed) Muted else Ink,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, Color(0xFFE4E4E4), RoundedCornerShape(12.dp))
-                                .clickable {
-                                    if (installed) desk.uninstall(info.appId) else desk.install(info.appId)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                        )
+                            false,
+                        ) {
+                            if (installed) desk.uninstall(info.appId) else desk.install(info.appId)
+                        }
                     }
                 }
                 if (false) Unit
@@ -436,22 +360,7 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
 @Composable
 fun HtmlAppPage(app: HtmlApp, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color.White)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "返回",
-                color = Muted,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onBack() }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(app.name, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        }
+        MxHeader(app.name, onBack)
         HtmlViewer(app.html, Modifier.weight(1f).fillMaxWidth())
     }
 }

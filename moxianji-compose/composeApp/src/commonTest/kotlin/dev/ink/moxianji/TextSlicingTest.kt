@@ -35,7 +35,7 @@ class TextSlicingTest {
     @Test
     fun privateChatKeepsRealisticSplitting() {
         val parts = TextSlicing.sliceReply(
-            text = "今天天气很好。我们去散步吧。顺便买点吃的。",
+            text = "今天天气特别好，阳光晒在身上暖洋洋的。我们去河边散步吧，顺便买点吃的回来。晚上再一起看电影。",
             maxBubbles = 3,
         )
         assertEquals(3, parts.size)

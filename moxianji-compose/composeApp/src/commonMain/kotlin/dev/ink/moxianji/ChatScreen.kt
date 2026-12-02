@@ -60,6 +60,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 
 /** 选中了一个聊天：私聊是某个角色，群聊是某个群。 */
 private data class OpenChat(
@@ -492,15 +495,7 @@ private fun ConversationPane(
 ) {
     Column(modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "返回",
-                color = Muted,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onBack() }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            )
+            TextButton(text = "返回", onClick = onBack)
             Spacer(Modifier.weight(1f))
             Text(
                 "＋ 群聊",
@@ -635,15 +630,7 @@ private fun ChatPane(
     Column(modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
-                Text(
-                    "返回",
-                    color = Muted,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onBack() }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                )
+                TextButton(text = "返回", onClick = onBack)
                 Spacer(Modifier.width(6.dp))
             }
             Avatar(open.avatar, open.avatarColor, 28.dp)
@@ -794,16 +781,16 @@ private fun ChatPane(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("复制", color = Ink, fontSize = 12.sp, modifier = Modifier.clickable {
+                    MxChip("复制", false) {
                         onCopy(msg.text)
                         menuIndex = null
-                    })
-                    Text("删除这条", color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.clickable {
+                    }
+                    MxChip("删除这条", false) {
                         onDeleteMessage(index)
                         menuIndex = null
-                    })
+                    }
                     Spacer(Modifier.weight(1f))
-                    Text("关闭", color = Muted, fontSize = 11.sp, modifier = Modifier.clickable { menuIndex = null })
+                    MxChip("关闭", false) { menuIndex = null }
                 }
                 Spacer(Modifier.height(6.dp))
             }
@@ -812,45 +799,17 @@ private fun ChatPane(
             Text(it, color = Color(0xFFB3261E), fontSize = 11.sp, modifier = Modifier.padding(vertical = 6.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(22.dp))
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                BasicTextField(
-                    value = input,
-                    onValueChange = onInput,
-                    textStyle = TextStyle(color = Ink, fontSize = 13.5.sp),
-                    cursorBrush = SolidColor(Ink),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    decorationBox = { inner ->
-                        if (input.isEmpty()) {
-                            Text(
-                                if (open.group != null) "在群里说点什么…" else "发消息…",
-                                color = Muted.copy(alpha = 0.6f),
-                                fontSize = 13.5.sp,
-                            )
-                        }
-                        inner()
-                    },
-                )
-            }
+            TextField(
+                value = input,
+                onValueChange = onInput,
+                modifier = Modifier.weight(1f),
+                label = if (open.group != null) "在群里说点什么…" else "发消息…",
+                useLabelAsPlaceholder = true,
+                singleLine = true,
+                cornerRadius = 22.dp,
+            )
             Spacer(Modifier.width(10.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Ink)
-                    .clickable { onSend() }
-                    .padding(horizontal = 18.dp, vertical = 13.dp),
-            ) {
-                Text("发送", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
+            MxButton("发送", onSend)
         }
     }
 }
@@ -862,16 +821,7 @@ private fun SmallChip(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
-    Text(
-        text,
-        color = if (selected) Ink else Muted,
-        fontSize = 11.sp,
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, if (selected) Ink else Color(0xFFE4E4E4), RoundedCornerShape(10.dp))
-            .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-    )
+    MxChip(text = text, selected = selected, onClick = onClick, enabled = enabled)
 }
 
 @Composable
@@ -910,16 +860,21 @@ private fun MessageRow(
             if (showSpeaker) {
                 Text(msg.speaker, color = Muted, fontSize = 10.sp, modifier = Modifier.padding(bottom = 2.dp))
             }
-            Box(
-                Modifier
+            Surface(
+                modifier = Modifier
                     .widthIn(max = 520.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
-                    .background(if (mine) Ink else Color.White)
-                    .border(1.dp, if (mine) Ink else Color(0xFFEDEDED), RoundedCornerShape(18.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) },
+                shape = RoundedCornerShape(18.dp),
+                color = if (mine) Ink else Color.White,
+                contentColor = if (mine) Color.White else Ink,
+                border = if (mine) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEDEDED)),
             ) {
-                Text(msg.text, color = if (mine) Color.White else Ink, fontSize = 13.5.sp)
+                Text(
+                    msg.text,
+                    color = if (mine) Color.White else Ink,
+                    fontSize = 13.5.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
             }
             val clock = fmtClock(msg.ts)
             if (msg.variants.size > 1 || clock.isNotEmpty()) {
