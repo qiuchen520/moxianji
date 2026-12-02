@@ -309,10 +309,6 @@ fun ChatScreen(
                         modifier = Modifier.weight(1f),
                         onCopy = { copyToClipboard(it) },
                         onDeleteMessage = { index -> chat.removeAt(card.id, index) },
-                    onSelectVariant = { index, variant ->
-                        chat.selectVariant(card.id, index, variant)
-                    },
-                    onClearChat = { chat.clear(card.id) },
                         onSelectVariant = { index, variant ->
                             chat.selectVariant(card.id, index, variant)
                         },
