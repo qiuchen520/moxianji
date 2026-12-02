@@ -1,13 +1,13 @@
 package dev.ink.moxianji
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,12 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.TextField
 
 private val Tabs = listOf("角色", "世界书", "预设", "正则")
 
@@ -48,44 +47,16 @@ private fun TavernField(
     minHeight: Int = 44,
     onChange: (String) -> Unit,
 ) {
-    Column(Modifier.padding(bottom = 10.dp)) {
-        Text(label, color = Muted, fontSize = 10.5.sp)
-        Spacer(Modifier.height(4.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(minHeight.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White)
-                .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            if (value.isEmpty()) {
-                Text("未填写", color = Muted.copy(alpha = 0.55f), fontSize = 12.sp)
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                textStyle = TextStyle(color = Ink, fontSize = 12.5.sp),
-                cursorBrush = SolidColor(Ink),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Text(
-        text,
-        color = if (selected) Color.White else Ink,
-        fontSize = 11.5.sp,
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Ink else Color.White)
-            .border(1.dp, if (selected) Ink else Color(0xFFE4E4E4), RoundedCornerShape(10.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+    TextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        label = label,
+        useLabelAsPlaceholder = true,
+        singleLine = false,
+        minLines = (minHeight / 22).coerceAtLeast(1),
+        maxLines = 12,
+        cornerRadius = 14.dp,
     )
 }
 
@@ -107,12 +78,9 @@ private fun TavernDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
             .clickable { onClose() },
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            Modifier
+        MxCard(
+            modifier = Modifier
                 .widthIn(max = 560.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color.White)
-                .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(24.dp))
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
@@ -121,8 +89,7 @@ private fun TavernDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
                             event.changes.forEach { it.consume() }
                         } while (event.changes.any { it.pressed })
                     }
-                }
-                .padding(18.dp),
+                },
         ) {
             content()
         }
@@ -140,36 +107,15 @@ fun TavernScreen(tavern: TavernStore, onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(Wallpaper)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "返回",
-                    color = Muted,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onBack() }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("角色", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.weight(1f))
+            MxHeader("角色", onBack) {
                 if (tab == 0) {
-                    Text(
-                        "＋ 新建角色",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Ink)
-                            .clickable { editing = CharacterCard(id = "", name = "新角色") }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
+                    MxButton("＋ 新建角色") { editing = CharacterCard(id = "", name = "新角色") })
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tabs.forEachIndexed { index, label ->
-                    Chip(label, tab == index) { tab = index }
+                    MxChip(label, tab == index) { tab = index }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -204,39 +150,37 @@ fun TavernScreen(tavern: TavernStore, onBack: () -> Unit) {
 private fun CharactersTab(tavern: TavernStore, onEdit: (CharacterCard) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(tavern.characters.toList()) { card ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(16.dp))
-                    .clickable { onEdit(card) }
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 16.dp,
+                insideMargin = PaddingValues(12.dp),
+                onClick = { onEdit(card) },
             ) {
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF2A2E34)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(card.avatar.ifBlank { "🌙" }, fontSize = 20.sp)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(card.name, color = Ink, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                    if (card.description.isNotBlank()) {
-                        Text(
-                            card.description.take(40),
-                            color = Muted,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF2A2E34)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(card.avatar.ifBlank { "🌙" }, fontSize = 20.sp)
                     }
-                }
-                if (card.builtin) {
-                    Text("内置", color = Muted, fontSize = 10.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(card.name, color = Ink, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                        if (card.description.isNotBlank()) {
+                            Text(
+                                card.description.take(40),
+                                color = Muted,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (card.builtin) {
+                        Text("内置", color = Muted, fontSize = 10.sp)
+                    }
                 }
             }
         }
@@ -303,9 +247,9 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
                 Text("关联世界书", color = Muted, fontSize = 10.5.sp)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("不关联", draft.lorebookId.isBlank()) { draft = draft.copy(lorebookId = "") }
+                    MxChip("不关联", draft.lorebookId.isBlank()) { draft = draft.copy(lorebookId = "") }
                     tavern.lorebooks.forEach { book ->
-                        Chip(book.name, draft.lorebookId == book.id) {
+                        MxChip(book.name, draft.lorebookId == book.id) {
                             draft = draft.copy(lorebookId = book.id)
                         }
                     }
@@ -315,51 +259,42 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tavern.presets.forEach { preset ->
-                        Chip(preset.name, draft.presetId == preset.id) {
+                        MxChip(preset.name, draft.presetId == preset.id) {
                             draft = draft.copy(presetId = preset.id)
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Chip("导出 JSON（复制）", false) {
+                    MxChip("导出 JSON（复制）", false) {
                         copyToClipboard(CharacterJson.export(draft))
                     }
-                    Chip("从剪贴板导入", false) {
+                    MxChip("从剪贴板导入", false) {
                         CharacterJson.import(clipboardText(), draft.id.ifBlank { "c${tavern.characters.size + 1}" })
                             ?.let { draft = it.copy(id = draft.id) }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
+                    MxButton(
                         "保存",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Ink)
-                            .clickable {
-                                if (card.id.isBlank()) {
-                                    tavern.addCharacter(draft.copy(firstMes = draft.firstMes))
-                                } else {
-                                    tavern.updateCharacter(draft)
-                                }
-                                onClose()
+                        {
+                            if (card.id.isBlank()) {
+                                tavern.addCharacter(draft.copy(firstMes = draft.firstMes))
+                            } else {
+                                tavern.updateCharacter(draft)
                             }
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                            onClose()
+                        },
                     )
                     if (!card.builtin && card.id.isNotBlank()) {
-                        Text(
+                        MxButton(
                             "删除",
-                            color = Color(0xFFB3261E),
-                            fontSize = 13.sp,
-                            modifier = Modifier
-                                .clickable {
-                                    tavern.removeCharacter(card.id)
-                                    onClose()
-                                }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            {
+                                tavern.removeCharacter(card.id)
+                                onClose()
+                            },
+                            primary = false,
                         )
                     }
                 }
@@ -373,31 +308,20 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
 private fun LoreTab(tavern: TavernStore, onEdit: (Lorebook) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text(
-                "＋ 新建世界书",
-                color = Color.White,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Ink)
-                    .clickable { tavern.addLorebook("新世界书") }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
+            MxButton("＋ 新建世界书") { tavern.addLorebook("新世界书") })
         }
         items(tavern.lorebooks.toList()) { book ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(16.dp))
-                    .clickable { onEdit(book) }
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 16.dp,
+                insideMargin = PaddingValues(12.dp),
+                onClick = { onEdit(book) },
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(book.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text("${book.entries.size} 条设定", color = Muted, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(book.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("${book.entries.size} 条设定", color = Muted, fontSize = 11.sp)
+                    }
                 }
             }
         }
@@ -412,38 +336,20 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
             Text(draft.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
+                MxButton(
                     "＋ 加一条设定",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Ink)
-                        .clickable {
-                            draft = draft.copy(
-                                entries = draft.entries + LoreEntry(
-                                    id = "e${draft.entries.size + 1}",
-                                    keys = emptyList(),
-                                    content = "",
-                                    order = draft.entries.size * 10,
-                                ),
-                            )
-                        }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    {
+                        draft = draft.copy(
+                            entries = draft.entries + LoreEntry(
+                                id = "e${draft.entries.size + 1}",
+                                keys = emptyList(),
+                                content = "",
+                                order = draft.entries.size * 10,
+                            ),
+                        )
+                    },
                 )
-                Text(
-                    "保存",
-                    color = Ink,
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, Color(0xFFE4E4E4), RoundedCornerShape(12.dp))
-                        .clickable {
-                            tavern.updateLorebook(draft)
-                            onClose()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                MxButton("保存") { tavern.updateLorebook(draft); onClose() }, primary = false)
             }
             Spacer(Modifier.height(10.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -491,32 +397,25 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Chip(if (entry.enabled) "启用" else "停用", entry.enabled) {
+                            MxChip(if (entry.enabled) "启用" else "停用", entry.enabled) {
                                 draft = draft.copy(
                                     entries = draft.entries.map {
                                         if (it.id == entry.id) it.copy(enabled = !it.enabled) else it
                                     },
                                 )
                             }
-                            Chip(if (entry.constant) "常驻" else "关键词触发", entry.constant) {
+                            MxChip(if (entry.constant) "常驻" else "关键词触发", entry.constant) {
                                 draft = draft.copy(
                                     entries = draft.entries.map {
                                         if (it.id == entry.id) it.copy(constant = !it.constant) else it
                                     },
                                 )
                             }
-                            Text(
-                                "删除",
-                                color = Muted,
-                                fontSize = 11.sp,
-                                modifier = Modifier
-                                    .clickable {
-                                        draft = draft.copy(
-                                            entries = draft.entries.filter { it.id != entry.id },
-                                        )
-                                    }
-                                    .padding(vertical = 6.dp),
-                            )
+                            MxChip("删除", false) {
+                                draft = draft.copy(
+                                    entries = draft.entries.filter { it.id != entry.id },
+                                )
+                            }
                         }
                     }
                 }
@@ -529,34 +428,24 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
 private fun PresetsTab(tavern: TavernStore, onEdit: (Preset) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text(
-                "＋ 新建预设",
-                color = Color.White,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Ink)
-                    .clickable { tavern.addPreset() }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
+            MxButton("＋ 新建预设") { tavern.addPreset() })
         }
         items(tavern.presets.toList()) { preset ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(16.dp))
-                    .clickable { onEdit(preset) }
-                    .padding(12.dp),
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 16.dp,
+                insideMargin = PaddingValues(12.dp),
+                onClick = { onEdit(preset) },
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(preset.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "T=${preset.temperature} · 最大 ${preset.maxTokens} tokens",
-                        color = Muted,
-                        fontSize = 11.sp,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(preset.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            "T=${preset.temperature} · 最大 ${preset.maxTokens} tokens",
+                            color = Muted,
+                            fontSize = 11.sp,
+                        )
+                    }
                 }
             }
         }
@@ -621,10 +510,10 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Chip(if (block.enabled) "启用" else "停用", block.enabled) {
+                        MxChip(if (block.enabled) "启用" else "停用", block.enabled) {
                             draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(enabled = !it.enabled) else it })
                         }
-                        Chip("删除", false) {
+                        MxChip("删除", false) {
                             draft = draft.copy(prompts = draft.prompts.filter { it.id != block.id })
                         }
                     }
@@ -632,7 +521,7 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            Chip("＋ 加提示块", false) {
+            MxChip("＋ 加提示块", false) {
                 draft = draft.copy(
                     prompts = draft.prompts + PromptBlock(
                         id = "b${draft.prompts.size + 1}",
@@ -646,30 +535,15 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
             Spacer(Modifier.height(10.dp))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "保存",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Ink)
-                        .clickable {
-                            tavern.updatePreset(draft)
-                            onClose()
-                        }
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                )
+                MxButton("保存") { tavern.updatePreset(draft); onClose() })
                 if (!preset.builtin) {
-                    Text(
+                    MxButton(
                         "删除",
-                        color = Color(0xFFB3261E),
-                        fontSize = 13.sp,
-                        modifier = Modifier
-                            .clickable {
-                                tavern.removePreset(preset.id)
-                                onClose()
-                            }
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        {
+                            tavern.removePreset(preset.id)
+                            onClose()
+                        },
+                        primary = false,
                     )
                 }
             }
@@ -683,32 +557,22 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
 private fun RegexTab(tavern: TavernStore, onEdit: (RegexRule) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text(
-                "＋ 新建规则",
-                color = Color.White,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Ink)
-                    .clickable { tavern.addRegex() }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
+            MxButton("＋ 新建规则") { tavern.addRegex() })
         }
         items(tavern.regexes.toList()) { rule ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(16.dp))
-                    .clickable { onEdit(rule) }
-                    .padding(12.dp),
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 16.dp,
+                insideMargin = PaddingValues(12.dp),
+                onClick = { onEdit(rule) },
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(rule.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text("${rule.find} → ${rule.replace}", color = Muted, fontSize = 11.sp, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(rule.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("${rule.find} → ${rule.replace}", color = Muted, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Text(if (rule.enabled) "开" else "关", color = Muted, fontSize = 11.sp)
                 }
-                Text(if (rule.enabled) "开" else "关", color = Muted, fontSize = 11.sp)
             }
         }
     }
@@ -724,34 +588,19 @@ private fun RegexEditor(rule: RegexRule, tavern: TavernStore, onClose: () -> Uni
             TavernField("名字", draft.name) { draft = draft.copy(name = it) }
             TavernField("查找（正则）", draft.find) { draft = draft.copy(find = it) }
             TavernField("替换成", draft.replace) { draft = draft.copy(replace = it) }
-            Chip(if (draft.enabled) "启用" else "停用", draft.enabled) {
+            MxChip(if (draft.enabled) "启用" else "停用", draft.enabled) {
                 draft = draft.copy(enabled = !draft.enabled)
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "保存",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Ink)
-                        .clickable {
-                            tavern.updateRegex(draft)
-                            onClose()
-                        }
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                )
-                Text(
+                MxButton("保存") { tavern.updateRegex(draft); onClose() })
+                MxButton(
                     "删除",
-                    color = Color(0xFFB3261E),
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clickable {
-                            tavern.removeRegex(rule.id)
-                            onClose()
-                        }
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    {
+                        tavern.removeRegex(rule.id)
+                        onClose()
+                    },
+                    primary = false,
                 )
             }
         }

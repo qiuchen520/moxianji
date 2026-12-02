@@ -605,12 +605,17 @@ fun DesktopContent(
                                 onDragCancel = { drag.value = null },
                             )
                         }
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(Color(0xFFF0F0F0).copy(alpha = if (hovering) 0.98f else 0.85f))
-                        .border(
-                            if (hovering) 1.5.dp else 1.dp,
-                            if (hovering) Color(0xFFD5D5D5) else Color(0xFFE4E4E4),
-                            RoundedCornerShape(26.dp),
+                        // 毛玻璃 dock：API 31+ 真模糊，低版本自动降级成着色 + 描边
+                        .glassSurface(
+                            shape = RoundedCornerShape(26.dp),
+                            tint = Color(0xFFF0F0F0).copy(alpha = if (hovering) 0.9f else 0.7f),
+                        )
+                        .then(
+                            if (hovering) {
+                                Modifier.border(1.5.dp, Color(0xFFD5D5D5), RoundedCornerShape(26.dp))
+                            } else {
+                                Modifier
+                            },
                         )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),

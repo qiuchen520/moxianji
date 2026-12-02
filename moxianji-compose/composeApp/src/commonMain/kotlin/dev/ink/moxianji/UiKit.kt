@@ -65,10 +65,10 @@ fun MxHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.()
 @Composable
 fun MxButton(
     text: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = true,
     enabled: Boolean = true,
+    onClick: () -> Unit,
 ) {
     Button(
         onClick = onClick,
@@ -87,7 +87,7 @@ fun MxButton(
 
 /** 小chip：开关式选项（背景、字号、气泡数这类）。 */
 @Composable
-fun MxChip(text: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
+fun MxChip(text: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     TextButton(
         text = text,
         onClick = onClick,

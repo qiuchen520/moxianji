@@ -809,7 +809,7 @@ private fun ChatPane(
                 cornerRadius = 22.dp,
             )
             Spacer(Modifier.width(10.dp))
-            MxButton("发送", onSend)
+            MxButton("发送", onClick = onSend)
         }
     }
 }
