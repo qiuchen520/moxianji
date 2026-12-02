@@ -417,7 +417,7 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
                     }
                 }
                 items(AppCatalog.filter { app -> !app.isWidget }) { info ->
-                    val isXiaomo = info.appId == "chat"
+                    val isXiaomo = info.appId == "chat" || info.appId == "xiaomo"
                     val installed = !desk.hidden.contains(info.appId)
                     Row(
                         modifier = Modifier

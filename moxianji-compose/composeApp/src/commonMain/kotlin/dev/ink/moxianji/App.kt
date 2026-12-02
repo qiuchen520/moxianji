@@ -41,41 +41,49 @@ fun App(clockText: String, store: LayoutStore) {
     ) {
         MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) {
             Box(Modifier.fillMaxSize().background(wallpaperFor(settings.background))) {
-                DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
-                val htmlApp = openApp?.let { id ->
-                    if (id.startsWith("html.")) custom.apps.firstOrNull { "html.${it.id}" == id } else null
-                }
-                val module = openApp?.let { ModuleRegistry.byId(it) }
-                val close = { openApp = null }
-                var lastBack by remember { mutableStateOf<TimeMark?>(null) }
-                Box(
-                    Modifier.fillMaxSize().pointerInput(openApp) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            if (down.position.x > 48.dp.toPx()) return@awaitEachGesture
-                            var dx = 0f
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                dx += change.position.x - change.previousPosition.x
-                                if (!change.pressed) break
-                            }
-                            if (dx > 90.dp.toPx()) {
-                                val previous = lastBack
-                                val now = TimeSource.Monotonic.markNow()
-                                lastBack = now
-                                if (previous != null && previous.elapsedNow() < 900.milliseconds) {
-                                    closeApp()
-                                } else {
-                                    close()
+                if (openApp == null) {
+                    DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
+                } else {
+                    val htmlApp = openApp?.let { id ->
+                        if (id.startsWith("html.")) {
+                            custom.apps.firstOrNull { "html.${it.id}" == id }
+                        } else {
+                            null
+                        }
+                    }
+                    val module = openApp?.let { ModuleRegistry.byId(it) }
+                    val close = { openApp = null }
+                    var lastBack by remember { mutableStateOf<TimeMark?>(null) }
+                    Box(
+                        Modifier.fillMaxSize().pointerInput(openApp) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (down.position.x > 48.dp.toPx()) return@awaitEachGesture
+                                var dx = 0f
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    dx += change.position.x - change.previousPosition.x
+                                    if (!change.pressed) break
+                                }
+                                if (dx > 90.dp.toPx()) {
+                                    val previous = lastBack
+                                    val now = TimeSource.Monotonic.markNow()
+                                    lastBack = now
+                                    if (previous != null && previous.elapsedNow() < 900.milliseconds) {
+                                        closeApp()
+                                    } else {
+                                        close()
+                                    }
                                 }
                             }
+                        },
+                    ) {
+                        when {
+                            htmlApp != null -> HtmlAppPage(htmlApp, close)
+                            module != null -> module.Page(close)
+                            else -> Unit
                         }
-                    },
-                ) {
-                    when {
-                        htmlApp != null -> HtmlAppPage(htmlApp, close)
-                        module != null -> module.Page(close)
                     }
                 }
             }

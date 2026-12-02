@@ -68,6 +68,7 @@ fun ChatScreen(
     custom: CustomStore,
     desk: DeskState,
     onBack: () -> Unit,
+    direct: Boolean = false,
 ) {
     val messages = remember { mutableStateListOf(Msg("assistant", "我是小墨。想要个组件、小应用，或者随便聊聊，都行。")) }
     var input by remember { mutableStateOf("") }
@@ -123,7 +124,7 @@ fun ChatScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Wallpaper)) {
         val wide = maxWidth > 720.dp
-        if (wide) {
+        if (wide && !direct) {
             Row(Modifier.fillMaxSize()) {
                 ConversationList(onBack, Modifier.width(280.dp))
                 VDivider()

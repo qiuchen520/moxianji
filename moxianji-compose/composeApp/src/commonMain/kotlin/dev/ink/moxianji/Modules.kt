@@ -1,6 +1,7 @@
 package dev.ink.moxianji
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -71,6 +72,19 @@ private object ChatModule : MoXianModule {
     }
 }
 
+private object XiaomoModule : MoXianModule {
+    override val id = "xiaomo"
+    override val name = "小墨"
+    override val icon = Icons.Outlined.AutoAwesome
+    override val tint = Color(0xFF2A2E34)
+
+    @Composable
+    override fun Page(onBack: () -> Unit) {
+        val env = LocalAppEnv.current
+        ChatScreen(env.settings, env.custom, env.desk, onBack, direct = true)
+    }
+}
+
 private object ApiModule : MoXianModule {
     override val id = "api"
     override val name = "API"
@@ -111,6 +125,7 @@ private object StoreModule : MoXianModule {
 object ModuleRegistry {
     val all: List<MoXianModule> = listOf(
         ChatModule,
+        XiaomoModule,
         placeholder("characters", "角色", Icons.Outlined.PersonOutline, Color(0xFFD07A28)),
         placeholder("gallery", "相册", Icons.Outlined.PhotoLibrary, Color(0xFF6A4CC0)),
         placeholder("diary", "日记", Icons.Outlined.MenuBook, Color(0xFF2C8555)),
