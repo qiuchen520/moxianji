@@ -97,7 +97,7 @@ fun ChatScreen(
         scope.launch {
             try {
                 val raw = postJson(
-                    settings.apiBase,
+                    normalizeApiUrl(settings.apiBase),
                     mapOf(
                         "Authorization" to "Bearer ${settings.apiKey}",
                         "Content-Type" to "application/json",
@@ -292,20 +292,26 @@ private fun ChatDetail(
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
                     .background(Color.White)
-                    .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                if (input.isEmpty()) {
-                    Text("跟小墨说点什么…", color = Muted.copy(alpha = 0.6f), fontSize = 13.sp)
-                }
                 BasicTextField(
                     value = input,
                     onValueChange = onInput,
-                    textStyle = TextStyle(color = Ink, fontSize = 13.sp),
+                    textStyle = TextStyle(color = Ink, fontSize = 13.5.sp),
                     cursorBrush = SolidColor(Ink),
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { inner ->
+                        if (input.isEmpty()) {
+                            Text("发消息…", color = Muted.copy(alpha = 0.6f), fontSize = 13.5.sp)
+                        }
+                        inner()
+                    },
                 )
             }
             Spacer(Modifier.width(10.dp))

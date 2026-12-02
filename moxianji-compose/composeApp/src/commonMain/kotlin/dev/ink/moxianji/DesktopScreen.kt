@@ -146,7 +146,7 @@ fun DesktopContent(
         val gapX = with(density) { GapX.toPx() }
         val gapY = with(density) { GapY.toPx() }
         val cellH = with(density) { cellHdp.toPx() }
-        val edge = with(density) { 34.dp.toPx() }
+        val edge = with(density) { 56.dp.toPx() }
         val dockPad = with(density) { 14.dp.toPx() }
         val dockIconPx = with(density) { 52.dp.toPx() }
         val dockSpace = with(density) { 16.dp.toPx() }
@@ -308,6 +308,20 @@ fun DesktopContent(
                 scope.launch { pager.animateScrollToPage(page) }
                 return
             }
+            if (info.itemId == null && !info.moved && info.overDock) {
+                // 点 dock 图标（没拖动）：打开应用或文件夹
+                if (isDockFolder(info.appId)) {
+                    openFolder.value = OpenFolder(
+                        itemId = null,
+                        dockEntry = info.appId,
+                        title = "文件夹",
+                        children = dockFolderChildren(info.appId),
+                    )
+                } else {
+                    onOpenApp(info.appId)
+                }
+                return
+            }
             if (info.itemId != null && !info.moved) {
                 val item = desk.items.firstOrNull { it.id == info.itemId }
                 if (item != null && item.appId == FOLDER) {
@@ -327,20 +341,6 @@ fun DesktopContent(
                 }
                 if (info.itemId == null) desk.reorderDock(info.appId, index)
                 else desk.moveToDock(info.appId, index, info.itemId)
-                return
-            }
-            if (info.itemId == null && !info.moved && info.overDock) {
-                // 点 dock 图标（没拖动）：打开应用或文件夹
-                if (isDockFolder(info.appId)) {
-                    openFolder.value = OpenFolder(
-                        itemId = null,
-                        dockEntry = info.appId,
-                        title = "文件夹",
-                        children = dockFolderChildren(info.appId),
-                    )
-                } else {
-                    onOpenApp(info.appId)
-                }
                 return
             }
             if (info.target == null) {

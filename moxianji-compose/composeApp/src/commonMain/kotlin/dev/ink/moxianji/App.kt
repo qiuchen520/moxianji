@@ -54,7 +54,6 @@ fun App(clockText: String, store: LayoutStore) {
                     }
                     val module = openApp?.let { ModuleRegistry.byId(it) }
                     val close = { openApp = null }
-                    var lastBack by remember { mutableStateOf<TimeMark?>(null) }
                     Box(
                         Modifier.fillMaxSize().pointerInput(openApp) {
                             awaitEachGesture {
@@ -67,16 +66,7 @@ fun App(clockText: String, store: LayoutStore) {
                                     dx += change.position.x - change.previousPosition.x
                                     if (!change.pressed) break
                                 }
-                                if (dx > 90.dp.toPx()) {
-                                    val previous = lastBack
-                                    val now = TimeSource.Monotonic.markNow()
-                                    lastBack = now
-                                    if (previous != null && previous.elapsedNow() < 900.milliseconds) {
-                                        closeApp()
-                                    } else {
-                                        close()
-                                    }
-                                }
+                                if (dx > 90.dp.toPx()) close()
                             }
                         },
                     ) {

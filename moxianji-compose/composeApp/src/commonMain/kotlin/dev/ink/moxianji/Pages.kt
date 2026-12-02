@@ -140,32 +140,98 @@ fun PlaceholderPage(name: String, onBack: () -> Unit) {
     }
 }
 
-/** API：独立的模型接口配置应用。 */
+/** API：独立的模型接口配置应用（地址自动补齐、可拉取模型列表）。 */
 @Composable
 fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
+    val models = remember { mutableStateOf(listOf<String>()) }
+    val fetching = remember { mutableStateOf(false) }
+    val error = remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    var pull by remember { mutableStateOf(0) }
+
+    LaunchedEffect(pull) {
+        if (pull == 0) return@LaunchedEffect
+        fetching.value = true
+        error.value = null
+        try {
+            val raw = httpGet(
+                modelsUrlFor(settings.apiBase),
+                mapOf("Authorization" to "Bearer ${settings.apiKey}"),
+            )
+            models.value = extractModels(raw)
+            if (models.value.isEmpty()) error.value = "没读到模型，检查地址和密钥"
+        } catch (e: Exception) {
+            error.value = e.message ?: "拉取失败"
+        } finally {
+            fetching.value = false
+        }
+    }
+
     PageScrim {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
             PageHeader("API", onBack)
             Spacer(Modifier.height(18.dp))
-            Column(Modifier.widthIn(max = 560.dp)) {
-                Field("接口地址", settings.apiBase, { settings.apiBase = it })
-                Field("密钥", settings.apiKey, { settings.apiKey = it }, secret = true)
-                Field("模型", settings.model, { settings.model = it })
-                Field("你的名字", settings.userName, { settings.userName = it })
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Ink)
-                        .clickable {
-                            settings.saveApi()
-                            onBack()
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 520.dp)) {
+                    Field("接口地址", settings.apiBase, { settings.apiBase = it })
+                    Field("密钥", settings.apiKey, { settings.apiKey = it }, secret = true)
+                    Field("模型", settings.model, { settings.model = it })
+                    if (models.value.isNotEmpty()) {
+                        Text("可用模型", color = Muted, fontSize = 11.sp)
+                        Spacer(Modifier.height(6.dp))
+                        for (id in models.value) {
+                            Text(
+                                id,
+                                color = if (settings.model == id) Color.White else Ink,
+                                fontSize = 12.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (settings.model == id) Ink else Color.White,
+                                    )
+                                    .border(1.dp, Color(0xFFE4E4E4), RoundedCornerShape(10.dp))
+                                    .clickable { settings.model = id }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                            Spacer(Modifier.height(5.dp))
                         }
-                        .padding(horizontal = 22.dp, vertical = 12.dp),
-                ) {
-                    Text("保存", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Text(
+                        if (fetching.value) "正在拉取模型…" else "自动拉取可用模型",
+                        color = Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                if (!fetching.value) pull += 1
+                            }
+                            .padding(vertical = 6.dp),
+                    )
+                    error.value?.let {
+                        Text(it, color = Color(0xFFB3261E), fontSize = 11.sp)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Field("你的名字", settings.userName, { settings.userName = it })
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Ink)
+                            .clickable {
+                                settings.saveApi()
+                                onBack()
+                            }
+                            .padding(horizontal = 22.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            "保存",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
-                if (false) Unit
             }
         }
     }

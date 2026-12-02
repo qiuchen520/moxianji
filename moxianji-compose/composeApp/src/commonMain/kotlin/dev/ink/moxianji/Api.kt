@@ -3,6 +3,29 @@ package dev.ink.moxianji
 /** 发一个 POST JSON，返回响应正文。各平台自己实现。 */
 expect suspend fun postJson(url: String, headers: Map<String, String>, body: String): String
 
+/** 发一个 GET，返回响应正文。 */
+expect suspend fun httpGet(url: String, headers: Map<String, String>): String
+
+/** 用户可能只填 api.deepseek.com 或 https://xxx/v1，这里补齐成完整接口地址。 */
+fun normalizeApiUrl(raw: String): String {
+    var url = raw.trim()
+    if (url.isEmpty()) return url
+    if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://$url"
+    url = url.trimEnd('/')
+    if (!url.contains("/chat/completions")) url = "$url/chat/completions"
+    return url
+}
+
+/** 从 /v1 接口地址推出 /models 地址。 */
+fun modelsUrlFor(apiBase: String): String {
+    val base = normalizeApiUrl(apiBase)
+    return base.substringBefore("/chat/completions").trimEnd('/') + "/models"
+}
+
+/** /models 返回里抠出模型 id。 */
+fun extractModels(json: String): List<String> =
+    Regex("\"id\"\\s*:\\s*\"([^\"]+)\"").findAll(json).map { it.groupValues[1] }.toList()
+
 data class ChatTurn(val role: String, val content: String)
 
 private fun escape(text: String): String = buildString {
