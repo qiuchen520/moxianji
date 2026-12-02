@@ -52,7 +52,7 @@ fun findFreeCell(
 data class Reflowed(val items: List<DeskItem>, val spilled: List<String>)
 
 /** 换尺寸（手机 ↔ 平板）后把占位按顺序重新铺进新网格，放不下的挪到后一页。 */
-fun reflowItems(items: List<DeskItem>, cols: Int, rows: Int, pages: Int = PAGES): Reflowed {
+fun reflowItems(items: List<DeskItem>, cols: Int, rows: Int, pages: Int = DEFAULT_PAGES): Reflowed {
     val placed = mutableListOf<DeskItem>()
     val spilled = mutableListOf<String>()
     var page = 0
