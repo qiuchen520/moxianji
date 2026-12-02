@@ -45,8 +45,8 @@ private val Tabs = listOf("角色", "世界书", "预设", "正则")
 private fun TavernField(
     label: String,
     value: String,
-    onChange: (String) -> Unit,
     minHeight: Int = 44,
+    onChange: (String) -> Unit,
 ) {
     Column(Modifier.padding(bottom = 10.dp)) {
         Text(label, color = Muted, fontSize = 10.5.sp)
