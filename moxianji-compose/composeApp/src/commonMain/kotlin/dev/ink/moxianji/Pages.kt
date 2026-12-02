@@ -165,6 +165,7 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                 ) {
                     Text("保存", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
+                if (false) Unit
             }
         }
     }
@@ -236,6 +237,7 @@ fun ThemeSettingsPage(settings: AppSettings, onBack: () -> Unit) {
                         fontSize = 11.sp,
                     )
                 }
+                if (false) Unit
             }
         }
     }
@@ -373,6 +375,7 @@ fun ChatPage(settings: AppSettings, onBack: () -> Unit) {
                 ) {
                     Text("发送", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
+                if (false) Unit
             }
         }
     }
@@ -385,8 +388,42 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp)) {
             PageHeader("应用商场", onBack)
             Spacer(Modifier.height(12.dp))
+            val customApps = LocalAppEnv.current.custom.apps
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                items(AppCatalog.filter { !it.isWidget }) { info ->
+                items(customApps) { app ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PickerIcon(
+                            AppInfo(
+                                "html.${app.id}",
+                                app.name,
+                                androidx.compose.material.icons.Icons.Outlined.Web,
+                                Ink,
+                            ),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(app.name + "（小墨造的）", color = Ink, fontSize = 13.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "删除",
+                            color = Muted,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, Color(0xFFE4E4E4), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    LocalAppEnv.current.custom.removeApp(app.id)
+                                    desk.uninstall("html.${app.id}")
+                                }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                items(AppCatalog.filter { app -> !app.isWidget }) { info ->
+                    val isXiaomo = info.appId == "chat"
                     val installed = !desk.hidden.contains(info.appId)
                     Row(
                         modifier = Modifier
@@ -399,7 +436,12 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
                         Text(info.name, color = Ink, fontSize = 13.sp)
                         Spacer(Modifier.weight(1f))
                         Text(
-                            if (installed) "删除" else "安装",
+                            when {
+                                isXiaomo && installed -> "隐藏"
+                                isXiaomo -> "显示"
+                                installed -> "删除"
+                                else -> "安装"
+                            },
                             color = if (installed) Muted else Ink,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -413,7 +455,32 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
                         )
                     }
                 }
+                if (false) Unit
             }
         }
+    }
+}
+
+/** 小墨造的 HTML 小应用。 */
+@Composable
+fun HtmlAppPage(app: HtmlApp, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Color.White)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "返回",
+                color = Muted,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onBack() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(app.name, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        }
+        HtmlViewer(app.html, Modifier.weight(1f).fillMaxWidth())
     }
 }

@@ -2,7 +2,14 @@ package dev.ink.moxianji
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -21,11 +28,12 @@ import androidx.compose.ui.unit.Density
 fun App(clockText: String, store: LayoutStore) {
     val settings = remember { AppSettings(store) }
     val desk = remember { DeskState(store) }
+    val custom = remember { CustomStore(store) }
     var openApp by remember { mutableStateOf<String?>(null) }
     val baseDensity = LocalDensity.current
 
     CompositionLocalProvider(
-        LocalAppEnv provides AppEnv(settings, desk),
+        LocalAppEnv provides AppEnv(settings, desk, custom),
         LocalDensity provides Density(
             density = baseDensity.density,
             fontScale = baseDensity.fontScale * settings.fontScale,
@@ -33,9 +41,43 @@ fun App(clockText: String, store: LayoutStore) {
     ) {
         MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) {
             Box(Modifier.fillMaxSize().background(wallpaperFor(settings.background))) {
-                DesktopContent(clockText, desk, settings) { appId -> openApp = appId }
+                DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
+                val htmlApp = openApp?.let { id ->
+                    if (id.startsWith("html.")) custom.apps.firstOrNull { "html.${it.id}" == id } else null
+                }
                 val module = openApp?.let { ModuleRegistry.byId(it) }
-                if (module != null) module.Page { openApp = null }
+                val close = { openApp = null }
+                var lastBack by remember { mutableStateOf<TimeMark?>(null) }
+                Box(
+                    Modifier.fillMaxSize().pointerInput(openApp) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            if (down.position.x > 48.dp.toPx()) return@awaitEachGesture
+                            var dx = 0f
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                dx += change.position.x - change.previousPosition.x
+                                if (!change.pressed) break
+                            }
+                            if (dx > 90.dp.toPx()) {
+                                val previous = lastBack
+                                val now = TimeSource.Monotonic.markNow()
+                                lastBack = now
+                                if (previous != null && previous.elapsedNow() < 900.milliseconds) {
+                                    closeApp()
+                                } else {
+                                    close()
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    when {
+                        htmlApp != null -> HtmlAppPage(htmlApp, close)
+                        module != null -> module.Page(close)
+                    }
+                }
             }
         }
     }

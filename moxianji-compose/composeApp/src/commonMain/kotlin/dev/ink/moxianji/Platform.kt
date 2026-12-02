@@ -1,0 +1,11 @@
+package dev.ink.moxianji
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+/** 小墨造的 HTML 应用：安卓用 WebView，iOS 先给占位。 */
+@Composable
+expect fun HtmlViewer(html: String, modifier: Modifier)
+
+/** 真的退出 App（用户连划两次返回时）。 */
+expect fun closeApp()

@@ -13,6 +13,7 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        currentActivity = this
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // 全屏：隐藏系统状态栏和导航栏，下滑临时出现后自动收起

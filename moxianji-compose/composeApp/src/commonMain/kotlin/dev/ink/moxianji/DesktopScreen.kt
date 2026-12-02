@@ -100,6 +100,7 @@ fun DesktopContent(
     clockText: String,
     desk: DeskState,
     settings: AppSettings,
+    custom: CustomStore,
     onOpenApp: (String) -> Unit,
 ) {
     val pager = rememberPagerState(initialPage = 0) { desk.pageCount }
@@ -482,6 +483,9 @@ fun DesktopContent(
                                 editing = editing.value,
                                 clockText = clockText,
                                 solid = solidIcons,
+                                customWidget = custom.widgets.firstOrNull {
+                                    "custom.${it.id}" == item.appId
+                                },
                                 onTap = {
                                     if (item.appId == FOLDER) {
                                         openFolder.value = OpenFolder(
@@ -916,6 +920,7 @@ private fun DeskItemView(
     editing: Boolean,
     clockText: String,
     solid: Boolean,
+    customWidget: CustomWidget? = null,
     onTap: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -947,6 +952,7 @@ private fun DeskItemView(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
 
+            customWidget != null -> CustomWidgetCard(customWidget, Modifier.fillMaxSize())
             info?.appId == "widget.clock" -> ClockCard(clockText, Modifier.fillMaxSize())
             info != null && info.isWidget -> QuoteCard(Modifier.fillMaxSize())
             info != null -> AppIcon(
@@ -1068,6 +1074,27 @@ private fun FolderTile(
                 maxLines = 1,
             )
         }
+    }
+}
+
+@Composable
+private fun CustomWidgetCard(widget: CustomWidget, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFFAFAFA))))
+            .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(24.dp))
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(widget.name, color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            widget.text,
+            color = Ink,
+            fontSize = 13.sp,
+            fontWeight = if (widget.kind == "quote") FontWeight.Medium else FontWeight.Normal,
+        )
     }
 }
 

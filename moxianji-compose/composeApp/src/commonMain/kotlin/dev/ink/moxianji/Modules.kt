@@ -31,7 +31,11 @@ interface MoXianModule {
 }
 
 /** 模块能用到的内核服务（设置、桌面）。通过 CompositionLocal 注入，模块之间不互相依赖。 */
-data class AppEnv(val settings: AppSettings, val desk: DeskState)
+data class AppEnv(
+    val settings: AppSettings,
+    val desk: DeskState,
+    val custom: CustomStore,
+)
 
 val LocalAppEnv = compositionLocalOf<AppEnv> { error("AppEnv 没注入") }
 
@@ -62,7 +66,8 @@ private object ChatModule : MoXianModule {
 
     @Composable
     override fun Page(onBack: () -> Unit) {
-        ChatPage(LocalAppEnv.current.settings, onBack)
+        val env = LocalAppEnv.current
+        ChatScreen(env.settings, env.custom, env.desk, onBack)
     }
 }
 
