@@ -228,7 +228,6 @@ fun ChatScreen(
                         error = error,
                         onSend = { send() },
                         onRegenerate = { send(regenerate = true) },
-                    onContinue = { send(continueGen = true) },
                         onContinue = { send(continueGen = true) },
                         deepThink = settings.deepThink,
                         webSearch = settings.webSearch,
