@@ -1,0 +1,349 @@
+package dev.ink.moxianji
+
+import androidx.compose.runtime.mutableStateListOf
+
+/**
+ * 酒馆（SillyTavern）级数据模型，字段对齐 Character Card V2：
+ * name / description / personality / scenario / first_mes / mes_example /
+ * system_prompt / post_history_instructions / alternate_greetings / tags。
+ * 另外补上本机的头像（emoji+配色）与每角色模型覆盖。
+ */
+data class CharacterCard(
+    val id: String,
+    val name: String,
+    val avatar: String = "🌙",          // emoji 头像
+    val avatarColor: String = "2F63C8", // 头像底色（hex）
+    val description: String = "",       // 人设
+    val personality: String = "",
+    val scenario: String = "",
+    val firstMes: String = "",
+    val mesExample: String = "",
+    val systemPrompt: String = "",
+    val postHistory: String = "",
+    val alternateGreetings: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
+    val model: String = "",             // 空 = 用全局模型
+    val lorebookId: String = "",        // 关联世界书
+    val presetId: String = "",          // 关联预设
+    val builtin: Boolean = false,
+)
+
+/** 世界书：关键词触发（酒馆的 lorebook / World Info）。 */
+data class LoreEntry(
+    val id: String,
+    val keys: List<String>,
+    val content: String,
+    val order: Int = 100,
+    val enabled: Boolean = true,
+    val constant: Boolean = false, // 常驻，不需要关键词命中
+)
+
+data class Lorebook(
+    val id: String,
+    val name: String,
+    val entries: List<LoreEntry> = emptyList(),
+)
+
+/** 预设：生成参数 + 系统提示。 */
+data class Preset(
+    val id: String,
+    val name: String,
+    val temperature: Float = 1.0f,
+    val topP: Float = 1.0f,
+    val topK: Float = 0f,
+    val minP: Float = 0f,
+    val maxTokens: Int = 1024,
+    val maxContext: Int = 8192,
+    val frequencyPenalty: Float = 0f,
+    val presencePenalty: Float = 0f,
+    val repetitionPenalty: Float = 1f,
+    val systemPrompt: String = "",
+    val builtin: Boolean = false,
+)
+
+/** 正则脚本：回复里替换（酒馆的 regex）。 */
+data class RegexRule(
+    val id: String,
+    val name: String,
+    val find: String,
+    val replace: String,
+    val enabled: Boolean = true,
+)
+
+/** 酒馆数据存储（本地）。 */
+class TavernStore(private val store: LayoutStore) {
+    val characters = mutableStateListOf<CharacterCard>()
+    val lorebooks = mutableStateListOf<Lorebook>()
+    val presets = mutableStateListOf<Preset>()
+    val regexes = mutableStateListOf<RegexRule>()
+    private var seq = 1
+
+    init {
+        seedIfEmpty()
+        load()
+    }
+
+    private fun nid(prefix: String): String = "$prefix${seq++}"
+
+    private fun seedIfEmpty() {
+        characters.add(
+            CharacterCard(
+                id = "xiaomo",
+                name = "小墨",
+                avatar = "🖋",
+                avatarColor = "2A2E34",
+                description = "墨线机里的助手。安静、靠谱，会帮用户做桌面组件和小应用。",
+                personality = "温和、简洁、少废话",
+                firstMes = "我是小墨。想要个组件、小应用，或者随便聊聊，都行。",
+                systemPrompt = "你是墨线机里的助手「小墨」，说话温和、简洁，用中文。",
+                builtin = true,
+                presetId = "default",
+            ),
+        )
+        presets.add(Preset(id = "default", name = "默认", builtin = true))
+        presets.add(
+            Preset(
+                id = "roleplay",
+                name = "角色扮演",
+                temperature = 1.1f,
+                maxTokens = 1024,
+                systemPrompt = "你正在扮演 {{char}}，用第一人称和 {{user}} 对话，不要跳出角色。",
+            ),
+        )
+        lorebooks.add(Lorebook(id = "empty", name = "空世界书"))
+        regexes.add(RegexRule(id = "strip_tags", name = "去掉控制标记", find = "<[^>]+>", replace = ""))
+    }
+
+    // ---------- 编解码 ----------
+    private fun esc(text: String): String = text
+        .replace("\\", "\\\\")
+        .replace("\n", "\\n")
+        .replace("|", "／")
+
+    private fun unesc(text: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '\\' && i + 1 < text.length) {
+                when (text[i + 1]) {
+                    'n' -> out.append('\n')
+                    '\\' -> out.append('\\')
+                    else -> out.append(text[i + 1])
+                }
+                i += 2
+            } else {
+                out.append(c)
+                i += 1
+            }
+        }
+        return out.toString()
+    }
+
+    private fun splitList(text: String): List<String> =
+        if (text.isBlank()) emptyList() else text.split("\u0001").filter { it.isNotBlank() }
+
+    private fun joinList(items: List<String>): String = items.joinToString("\u0001")
+
+    private fun persist() {
+        store.put(
+            "tavern.characters",
+            characters.joinToString("\n") { c ->
+                listOf(
+                    c.id, esc(c.name), c.avatar, c.avatarColor, esc(c.description),
+                    esc(c.personality), esc(c.scenario), esc(c.firstMes), esc(c.mesExample),
+                    esc(c.systemPrompt), esc(c.postHistory),
+                    esc(joinList(c.alternateGreetings)), esc(joinList(c.tags)),
+                    esc(c.model), c.lorebookId, c.presetId, if (c.builtin) "1" else "0",
+                ).joinToString("|")
+            },
+        )
+        store.put(
+            "tavern.lorebooks",
+            lorebooks.joinToString("\n") { book ->
+                val entries = book.entries.joinToString("\u0002") { e ->
+                    listOf(
+                        e.id, esc(joinList(e.keys)), esc(e.content),
+                        e.order.toString(), if (e.enabled) "1" else "0", if (e.constant) "1" else "0",
+                    ).joinToString("|")
+                }
+                listOf(book.id, esc(book.name), entries).joinToString("|")
+            },
+        )
+        store.put(
+            "tavern.presets",
+            presets.joinToString("\n") { p ->
+                listOf(
+                    p.id, esc(p.name), p.temperature.toString(), p.topP.toString(),
+                    p.topK.toString(), p.minP.toString(), p.maxTokens.toString(),
+                    p.maxContext.toString(), p.frequencyPenalty.toString(),
+                    p.presencePenalty.toString(), p.repetitionPenalty.toString(),
+                    esc(p.systemPrompt), if (p.builtin) "1" else "0",
+                ).joinToString("|")
+            },
+        )
+        store.put(
+            "tavern.regex",
+            regexes.joinToString("\n") { r ->
+                listOf(r.id, esc(r.name), esc(r.find), esc(r.replace), if (r.enabled) "1" else "0")
+                    .joinToString("|")
+            },
+        )
+    }
+
+    private fun load() {
+        store.get("tavern.characters")?.let { raw ->
+            characters.clear()
+            raw.lineSequence().filter { it.isNotBlank() }.forEach { line ->
+                val f = line.split("|")
+                if (f.size < 17) return@forEach
+                characters.add(
+                    CharacterCard(
+                        id = f[0], name = unesc(f[1]), avatar = f[2], avatarColor = f[3],
+                        description = unesc(f[4]), personality = unesc(f[5]), scenario = unesc(f[6]),
+                        firstMes = unesc(f[7]), mesExample = unesc(f[8]), systemPrompt = unesc(f[9]),
+                        postHistory = unesc(f[10]),
+                        alternateGreetings = splitList(unesc(f[11])).map { unesc(it) },
+                        tags = splitList(unesc(f[12])).map { unesc(it) },
+                        model = unesc(f[13]), lorebookId = f[14], presetId = f[15], builtin = f[16] == "1",
+                    ),
+                )
+            }
+            seq = characters.size + presets.size + lorebooks.size + regexes.size + 1
+        }
+        store.get("tavern.lorebooks")?.let { raw ->
+            lorebooks.clear()
+            raw.lineSequence().filter { it.isNotBlank() }.forEach { line ->
+                val f = line.split("|")
+                if (f.size < 2) return@forEach
+                val entries = if (f.size >= 3 && f[2].isNotBlank()) {
+                    f[2].split("\u0002").mapNotNull { e ->
+                        val p = e.split("|")
+                        if (p.size < 6) null else LoreEntry(
+                            id = p[0],
+                            keys = splitList(unesc(p[1])).map { unesc(it) },
+                            content = unesc(p[2]),
+                            order = p[3].toIntOrNull() ?: 100,
+                            enabled = p[4] == "1",
+                            constant = p[5] == "1",
+                        )
+                    }
+                } else emptyList()
+                lorebooks.add(Lorebook(f[0], unesc(f[1]), entries))
+            }
+        }
+        store.get("tavern.presets")?.let { raw ->
+            presets.clear()
+            raw.lineSequence().filter { it.isNotBlank() }.forEach { line ->
+                val f = line.split("|")
+                if (f.size < 13) return@forEach
+                presets.add(
+                    Preset(
+                        id = f[0], name = unesc(f[1]),
+                        temperature = f[2].toFloatOrNull() ?: 1f,
+                        topP = f[3].toFloatOrNull() ?: 1f,
+                        topK = f[4].toFloatOrNull() ?: 0f,
+                        minP = f[5].toFloatOrNull() ?: 0f,
+                        maxTokens = f[6].toIntOrNull() ?: 1024,
+                        maxContext = f[7].toIntOrNull() ?: 8192,
+                        frequencyPenalty = f[8].toFloatOrNull() ?: 0f,
+                        presencePenalty = f[9].toFloatOrNull() ?: 0f,
+                        repetitionPenalty = f[10].toFloatOrNull() ?: 1f,
+                        systemPrompt = unesc(f[11]), builtin = f[12] == "1",
+                    ),
+                )
+            }
+        }
+        store.get("tavern.regex")?.let { raw ->
+            regexes.clear()
+            raw.lineSequence().filter { it.isNotBlank() }.forEach { line ->
+                val f = line.split("|")
+                if (f.size < 5) return@forEach
+                regexes.add(RegexRule(f[0], unesc(f[1]), unesc(f[2]), unesc(f[3]), f[4] == "1"))
+            }
+        }
+        if (characters.isEmpty()) characters.add(
+            CharacterCard("xiaomo", "小墨", "🖋", "2A2E34", builtin = true, presetId = "default"),
+        )
+        if (presets.isEmpty()) presets.add(Preset("default", "默认", builtin = true))
+        if (lorebooks.isEmpty()) lorebooks.add(Lorebook("empty", "空世界书"))
+    }
+
+    fun save() = persist()
+
+    fun addCharacter(card: CharacterCard): CharacterCard {
+        val saved = card.copy(id = if (card.id.isBlank()) nid("c") else card.id)
+        characters.add(saved)
+        persist()
+        return saved
+    }
+
+    fun updateCharacter(card: CharacterCard) {
+        val index = characters.indexOfFirst { it.id == card.id }
+        if (index < 0) return
+        characters[index] = card
+        persist()
+    }
+
+    fun removeCharacter(id: String) {
+        characters.removeAll { it.id == id && !it.builtin }
+        persist()
+    }
+
+    fun addLorebook(name: String): Lorebook {
+        val book = Lorebook(nid("l"), name.ifBlank { "新世界书" })
+        lorebooks.add(book)
+        persist()
+        return book
+    }
+
+    fun updateLorebook(book: Lorebook) {
+        val index = lorebooks.indexOfFirst { it.id == book.id }
+        if (index < 0) return
+        lorebooks[index] = book
+        persist()
+    }
+
+    fun removeLorebook(id: String) {
+        lorebooks.removeAll { it.id == id }
+        persist()
+    }
+
+    fun updatePreset(preset: Preset) {
+        val index = presets.indexOfFirst { it.id == preset.id }
+        if (index < 0) return
+        presets[index] = preset
+        persist()
+    }
+
+    fun addPreset(): Preset {
+        val preset = Preset(nid("p"), "新预设")
+        presets.add(preset)
+        persist()
+        return preset
+    }
+
+    fun removePreset(id: String) {
+        presets.removeAll { it.id == id && !it.builtin }
+        persist()
+    }
+
+    fun updateRegex(rule: RegexRule) {
+        val index = regexes.indexOfFirst { it.id == rule.id }
+        if (index < 0) return
+        regexes[index] = rule
+        persist()
+    }
+
+    fun addRegex(): RegexRule {
+        val rule = RegexRule(nid("r"), "新规则", "", "")
+        regexes.add(rule)
+        persist()
+        return rule
+    }
+
+    fun removeRegex(id: String) {
+        regexes.removeAll { it.id == id }
+        persist()
+    }
+}

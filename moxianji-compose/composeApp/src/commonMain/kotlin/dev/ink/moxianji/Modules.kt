@@ -38,6 +38,7 @@ data class AppEnv(
     val desk: DeskState,
     val custom: CustomStore,
     val memory: MemoryStore,
+    val tavern: TavernStore,
 )
 
 val LocalAppEnv = compositionLocalOf<AppEnv> { error("AppEnv 没注入") }
@@ -70,7 +71,7 @@ private object ChatModule : MoXianModule {
     @Composable
     override fun Page(onBack: () -> Unit) {
         val env = LocalAppEnv.current
-        ChatScreen(env.settings, env.custom, env.desk, onBack)
+        ChatScreen(env.settings, env.tavern, onBack)
     }
 }
 
@@ -83,7 +84,19 @@ private object XiaomoModule : MoXianModule {
     @Composable
     override fun Page(onBack: () -> Unit) {
         val env = LocalAppEnv.current
-        ChatScreen(env.settings, env.custom, env.desk, onBack, direct = true)
+        ChatScreen(env.settings, env.tavern, onBack, initialCharacterId = "xiaomo")
+    }
+}
+
+private object CharactersModule : MoXianModule {
+    override val id = "characters"
+    override val name = "角色"
+    override val icon = Icons.Outlined.PersonOutline
+    override val tint = Color(0xFFD07A28)
+
+    @Composable
+    override fun Page(onBack: () -> Unit) {
+        TavernScreen(LocalAppEnv.current.tavern, onBack)
     }
 }
 
@@ -142,7 +155,7 @@ object ModuleRegistry {
         ChatModule,
         XiaomoModule,
         MemoryModule,
-        placeholder("characters", "角色", Icons.Outlined.PersonOutline, Color(0xFFD07A28)),
+        CharactersModule,
         placeholder("gallery", "相册", Icons.Outlined.PhotoLibrary, Color(0xFF6A4CC0)),
         placeholder("diary", "日记", Icons.Outlined.MenuBook, Color(0xFF2C8555)),
         placeholder("weather", "天气", Icons.Outlined.WbSunny, Color(0xFFD9A441)),

@@ -41,11 +41,30 @@ private fun escape(text: String): String = buildString {
     }
 }
 
-/** OpenAI 兼容的 /chat/completions 请求体。 */
-fun chatRequestBody(model: String, system: String, turns: List<ChatTurn>): String = buildString {
+/** OpenAI 兼容的 /chat/completions 请求体（带预设的采样参数）。 */
+fun chatRequestBody(
+    model: String,
+    system: String,
+    turns: List<ChatTurn>,
+    temperature: Float? = null,
+    maxTokens: Int? = null,
+    topP: Float? = null,
+    frequencyPenalty: Float? = null,
+    presencePenalty: Float? = null,
+): String = buildString {
     append("{\"model\":\"")
     append(escape(model))
-    append("\",\"stream\":false,\"messages\":[")
+    append("\",\"stream\":false")
+    if (temperature != null) append(",\"temperature\":$temperature")
+    if (topP != null) append(",\"top_p\":$topP")
+    if (maxTokens != null) append(",\"max_tokens\":$maxTokens")
+    if (frequencyPenalty != null && frequencyPenalty != 0f) {
+        append(",\"frequency_penalty\":$frequencyPenalty")
+    }
+    if (presencePenalty != null && presencePenalty != 0f) {
+        append(",\"presence_penalty\":$presencePenalty")
+    }
+    append(",\"messages\":[")
     if (system.isNotBlank()) {
         append("{\"role\":\"system\",\"content\":\"").append(escape(system)).append("\"},")
     }
