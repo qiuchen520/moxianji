@@ -226,34 +226,39 @@ fun DesktopContent(
             // 拖到页面左右边缘：停一会儿就翻页；已经在最后一页就往右加一页
             val atLeft = pos.x < bounds.left + edge
             val atRight = pos.x > bounds.right - edge
+            // 关键：拖动过程中绝不主动滚 pager（滚动会抢走手势，图标会突然消失）。
+            // 只在边缘停留后记住「松手去哪一页」，真正过去发生在松手之后。
             var edgeSince = cur.edgeSince
             var targetPage = page
-            var flip = 0
-            var createPage = false
+            var flip = cur.flip
+            var createPage = cur.createPage
             if (atLeft || atRight) {
-                if (edgeSince == null) {
-                    edgeSince = TimeSource.Monotonic.markNow()
-                } else if (edgeSince!!.elapsedNow() > 700.milliseconds) {
-                    when {
-                        atRight && page < desk.pageCount - 1 -> {
-                            flip = 1
-                            targetPage = page + 1
-                            scope.launch { pager.animateScrollToPage(targetPage) }
-                            edgeSince = null
-                        }
+                if (flip == 0 && !createPage) {
+                    if (edgeSince == null) {
+                        edgeSince = TimeSource.Monotonic.markNow()
+                    } else if (edgeSince!!.elapsedNow() > 700.milliseconds) {
+                        when {
+                            atRight && page < desk.pageCount - 1 -> {
+                                flip = 1
+                                targetPage = page + 1
+                                edgeSince = null
+                            }
 
-                        // 已经在最后一页：先提示，松手才真的建页
-                        atRight -> createPage = true
-                        atLeft && page > 0 -> {
-                            flip = -1
-                            targetPage = page - 1
-                            scope.launch { pager.animateScrollToPage(targetPage) }
-                            edgeSince = null
+                            atRight -> createPage = true
+
+                            atLeft && page > 0 -> {
+                                flip = -1
+                                targetPage = page - 1
+                                edgeSince = null
+                            }
                         }
                     }
                 }
+                if (flip != 0) targetPage = (page + flip).coerceIn(0, desk.pageCount - 1)
             } else {
                 edgeSince = null
+                flip = 0
+                createPage = false
             }
             val overDock = dockFrame.value.contains(pos)
             val target =
@@ -284,6 +289,22 @@ fun DesktopContent(
                 if (info.itemId == null) desk.moveFromDockAnywhere(info.appId, newPage)
                 else desk.placeAnywhere(info.itemId, newPage)
                 scope.launch { pager.animateScrollToPage(newPage) }
+                return
+            }
+            if (info.flip != 0) {
+                val page = info.targetPage
+                val cell = cellAt(info.pos, page, info.spanX, info.spanY, info.itemId)
+                val ok = when {
+                    cell == null -> false
+                    info.itemId == null -> desk.moveFromDock(info.appId, page, cell.col, cell.row)
+                    else -> desk.moveItem(info.itemId, page, cell.col, cell.row)
+                }
+                if (!ok) {
+                    if (info.itemId == null) desk.moveFromDockAnywhere(info.appId, page)
+                    else desk.placeAnywhere(info.itemId, page)
+                }
+                desk.trimEmptyPages()
+                scope.launch { pager.animateScrollToPage(page) }
                 return
             }
             if (info.itemId != null && !info.moved) {
@@ -674,7 +695,15 @@ fun DesktopContent(
             }
         }
 
-        if (drag.value?.createPage == true) {
+        val pageHint = drag.value?.let { info ->
+            when {
+                info.createPage -> "松手新建一页"
+                info.flip > 0 -> "松手放到第 ${info.targetPage + 1} 页"
+                info.flip < 0 -> "松手放到第 ${info.targetPage + 1} 页"
+                else -> null
+            }
+        }
+        if (pageHint != null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -682,7 +711,7 @@ fun DesktopContent(
                     .background(Ink.copy(alpha = 0.88f))
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
-                Text("松手新建一页", color = Color.White, fontSize = 12.sp)
+                Text(pageHint, color = Color.White, fontSize = 12.sp)
             }
         }
 

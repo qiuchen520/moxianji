@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.5.3-compose
-          name: 墨线机 v0.5.3（Compose 版）
+          tag_name: v0.5.4-compose
+          name: 墨线机 v0.5.4（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -80,7 +80,7 @@ jobs:
             - API 拆成独立应用；设置里可换背景 / 图标风格（白底黑线·黑底白线）/ 字号
             - 修：文件夹拖出的应用会重复出现（脏 id / 重复放置），读档时自动清洗
             - 修：取出成员后文件夹里残留旧成员；文件夹内容改为实时读取
-            - 动态页数：边缘停留 0.7 秒翻页；最后一页松手才新建（有提示）；空页自动消失
+            - 跨页拖动不再在拖动中滚动页面（会抢手势导致图标消失）：边缘停留后显示"松手放到第 X 页"，松手后才翻页
             - 修：长按手势和拖拽抢事件导致的拖动异常；拖动前先把布局落地，图标不再乱跳
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。
