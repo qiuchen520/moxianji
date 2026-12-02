@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,12 +45,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ink.moxianji.domain.ChatRepository
 import dev.ink.moxianji.domain.PromptLayering
+import dev.ink.moxianji.domain.Slice
 import dev.ink.moxianji.domain.StoredMessage
 import dev.ink.moxianji.domain.TextSlicing
 import kotlinx.coroutines.CancellationException
@@ -82,6 +87,7 @@ fun ChatScreen(
     var job by remember { mutableStateOf<Job?>(null) }
     var summarizing by remember { mutableStateOf(false) }
     var newGroupOpen by remember { mutableStateOf(false) }
+    val loreHits = remember { mutableStateMapOf<String, List<String>>() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -164,17 +170,21 @@ fun ChatScreen(
                 settings.userName,
             )
         }
+        // 群聊用第一个成员绑定的世界书
+        val loreBookId = current.card?.lorebookId ?: members.firstOrNull()?.lorebookId
         val lore = PromptLayering.loreEntries(
-            book = tavern.lorebooks.firstOrNull { it.id == current.card?.lorebookId },
+            book = tavern.lorebooks.firstOrNull { it.id == loreBookId },
             recentText = historyNow.takeLast(8).joinToString("\n") { it.text },
             char = current.title,
             user = settings.userName,
         )
+        loreHits[current.key] = lore.map { it.label }
         val historyTurns = historyNow.map { msg ->
             if (current.group != null && msg.role == "assistant" && msg.speaker.isNotBlank()) {
                 ChatTurn("assistant", "${msg.speaker}：${msg.text}")
             } else {
-                ChatTurn(msg.role, msg.text)
+                // 旁白在提示词里照样算助手说的话
+                ChatTurn(if (msg.role == "narrator") "assistant" else msg.role, msg.text)
             }
         } + if (continueGen) listOf(ChatTurn("user", "（接着上一句继续往下写，不要重复已经说过的内容）")) else emptyList()
         val messages = PromptLayering.build(systemLayers, lore, historyTurns)
@@ -212,36 +222,32 @@ fun ChatScreen(
                 )
                 val finalText = chat.messages(current.key).lastOrNull()?.text.orEmpty()
                 val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
-                val speaker = if (isGroup) speakerOf(cleaned, members) else ""
-                val spare = if (isGroup) stripSpeaker(cleaned) else cleaned
+                val parts = TextSlicing.sliceReply(
+                    text = cleaned,
+                    members = if (isGroup) members.map { it.name } else emptyList(),
+                    maxBubbles = settings.bubbleCount.coerceIn(1, 5),
+                    fallbackSpeaker = if (isGroup) "群友" else "",
+                ).ifEmpty { listOf(Slice("", "……")) }
                 val previous = previousVariant
                 if (previous != null) {
                     chat.removeLast(current.key)
-                    val variants = (previous.variants.ifEmpty { listOf(previous.text) }) + spare
-                    chat.appendWithVariants(current.key, "assistant", variants, variants.lastIndex)
+                    val variants = (previous.variants.ifEmpty { listOf(previous.text) }) +
+                        parts.joinToString("\n") { it.text }
+                    chat.appendWithVariants(
+                        current.key, "assistant", variants, variants.lastIndex, speaker = previous.speaker,
+                    )
                     chat.flush(current.key)
                     return@launch
                 }
-                val bubbles = TextSlicing.splitBubbles(spare, settings.bubbleCount.coerceIn(1, 5))
-                if (bubbles.size > 1) {
-                    chat.replace(
-                        current.key,
-                        chat.messages(current.key).dropLast(1) +
-                            StoredMessage("assistant", bubbles.first(), speaker = speaker),
-                    )
-                    chat.flush(current.key)
-                    for (bubble in bubbles.drop(1)) {
-                        delay(settings.bubbleDelay.toLong() + bubble.length * 4L)
-                        chat.append(current.key, StoredMessage("assistant", bubble, speaker = speaker))
-                    }
-                } else {
-                    chat.replace(
-                        current.key,
-                        chat.messages(current.key).dropLast(1) +
-                            StoredMessage("assistant", spare.ifBlank { "……" }, speaker = speaker),
-                    )
-                }
+                chat.replace(
+                    current.key,
+                    chat.messages(current.key).dropLast(1) + parts.first().toStored(),
+                )
                 chat.flush(current.key)
+                for (part in parts.drop(1)) {
+                    delay(settings.bubbleDelay.toLong() + part.text.length * 4L)
+                    chat.append(current.key, part.toStored())
+                }
             } catch (cancel: CancellationException) {
                 chat.flush(current.key)
                 throw cancel
@@ -316,6 +322,7 @@ fun ChatScreen(
             Row(Modifier.fillMaxSize()) {
                 ConversationPane(
                     tavern = tavern,
+                    allMessages = allMessages,
                     selectedKey = selectedKey,
                     onBack = onBack,
                     onSelect = { selectedKey = it },
@@ -352,6 +359,15 @@ fun ChatScreen(
                             chat.selectVariant(open.key, index, variant)
                         },
                         onClearChat = { chat.clear(open.key) },
+                        loreHits = loreHits[open.key].orEmpty(),
+                        onRenameGroup = { name -> open.group?.let { tavern.renameGroup(it.id, name) } },
+                        onDeleteGroup = {
+                            open.group?.let { group ->
+                                chat.clear(open.key)
+                                tavern.removeGroup(group.id)
+                                selectedKey = null
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 } else {
@@ -363,6 +379,7 @@ fun ChatScreen(
         } else if (open == null) {
             ConversationPane(
                 tavern = tavern,
+                allMessages = allMessages,
                 selectedKey = null,
                 onBack = onBack,
                 onSelect = { selectedKey = it },
@@ -398,6 +415,15 @@ fun ChatScreen(
                     chat.selectVariant(open.key, index, variant)
                 },
                 onClearChat = { chat.clear(open.key) },
+                loreHits = loreHits[open.key].orEmpty(),
+                onRenameGroup = { name -> open.group?.let { tavern.renameGroup(it.id, name) } },
+                onDeleteGroup = {
+                    open.group?.let { group ->
+                        chat.clear(open.key)
+                        tavern.removeGroup(group.id)
+                        selectedKey = null
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
                 onBack = { selectedKey = null },
             )
@@ -451,22 +477,13 @@ private fun groupLayers(
     return list
 }
 
-/** 从「名字：内容」里认出说话人。 */
-private fun speakerOf(text: String, members: List<CharacterCard>): String {
-    val head = text.trimStart().take(16)
-    members.forEach { member ->
-        if (head.startsWith(member.name)) return member.name
-    }
-    val match = Regex("^\\s*([^：:\\n]{1,12})[：:]").find(text)
-    return match?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() } ?: "群友"
-}
-
-private fun stripSpeaker(text: String): String =
-    text.replaceFirst(Regex("^\\s*([^：:\\n]{1,12})[：:]\\s*"), "").trimStart()
+private fun Slice.toStored(): StoredMessage =
+    if (narration) StoredMessage("narrator", text) else StoredMessage("assistant", text, speaker = speaker)
 
 @Composable
 private fun ConversationPane(
     tavern: TavernStore,
+    allMessages: Map<String, List<StoredMessage>>,
     selectedKey: String?,
     onBack: () -> Unit,
     onSelect: (String) -> Unit,
@@ -502,23 +519,27 @@ private fun ConversationPane(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(tavern.groups.toList()) { group ->
                 val key = "g:${group.id}"
+                val last = allMessages[key]?.lastOrNull()
                 ConversationRow(
                     title = group.name,
-                    subtitle = group.memberIds.mapNotNull { id ->
-                        tavern.characters.firstOrNull { it.id == id }?.name
-                    }.joinToString("、"),
+                    subtitle = last?.text?.replace('\n', ' ')?.take(22) ?: "群聊",
                     avatar = "👥",
                     color = "3A4250",
+                    time = fmtClock(last?.ts ?: 0),
                     selected = key == selectedKey,
                     onClick = { onSelect(key) },
                 )
             }
             items(tavern.characters.toList()) { card ->
+                val last = allMessages[card.id]?.lastOrNull()
                 ConversationRow(
                     title = card.name,
-                    subtitle = card.description.ifBlank { card.personality }.take(22),
+                    subtitle = last?.let { msg ->
+                        (if (msg.role == "user") "我：" else "") + msg.text.replace('\n', ' ')
+                    }?.take(22) ?: card.description.ifBlank { card.personality }.take(22),
                     avatar = card.avatar,
                     color = card.avatarColor,
+                    time = fmtClock(last?.ts ?: 0),
                     selected = card.id == selectedKey,
                     onClick = { onSelect(card.id) },
                 )
@@ -534,6 +555,7 @@ private fun ConversationRow(
     avatar: String,
     color: String,
     selected: Boolean,
+    time: String = "",
     onClick: () -> Unit,
 ) {
     Row(
@@ -550,6 +572,9 @@ private fun ConversationRow(
         Column(Modifier.weight(1f)) {
             Text(title, color = Ink, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             Text(subtitle, color = Muted, fontSize = 11.sp, maxLines = 1)
+        }
+        if (time.isNotEmpty()) {
+            Text(time, color = Muted.copy(alpha = 0.8f), fontSize = 9.5.sp)
         }
     }
 }
@@ -591,10 +616,22 @@ private fun ChatPane(
     onDeleteMessage: (Int) -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
     onClearChat: () -> Unit,
+    loreHits: List<String>,
+    onRenameGroup: (String) -> Unit,
+    onDeleteGroup: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
     var menuIndex by remember { mutableStateOf<Int?>(null) }
+    var showLore by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var renameText by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(open.key) {
+        showLore = false
+        renaming = false
+        confirmDelete = false
+    }
     Column(modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
@@ -611,20 +648,64 @@ private fun ChatPane(
             }
             Avatar(open.avatar, open.avatarColor, 28.dp)
             Spacer(Modifier.width(8.dp))
-            Text(open.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                if (open.group != null) "群聊" else if (open.card?.memory?.isNotBlank() == true) "有记忆" else "",
-                color = Muted,
-                fontSize = 9.5.sp,
-            )
-            Spacer(Modifier.weight(1f))
+            if (renaming) {
+                Box(
+                    Modifier
+                        .width(150.dp)
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BasicTextField(
+                        value = renameText,
+                        onValueChange = { renameText = it },
+                        textStyle = TextStyle(color = Ink, fontSize = 13.sp),
+                        cursorBrush = SolidColor(Ink),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "保存",
+                    color = Ink,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFFF0F0F0))
+                        .clickable {
+                            if (renameText.isNotBlank()) onRenameGroup(renameText.trim())
+                            renaming = false
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                Spacer(Modifier.weight(1f))
+            } else {
+                Text(open.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (open.group != null) "群聊" else if (open.card?.memory?.isNotBlank() == true) "有记忆" else "",
+                    color = Muted,
+                    fontSize = 9.5.sp,
+                )
+                Spacer(Modifier.weight(1f))
+            }
             SmallChip(if (settings.deepThink) "深度思考·开" else "深度思考", settings.deepThink, onToggleThink)
             Spacer(Modifier.width(4.dp))
             SmallChip(if (settings.webSearch) "联网·开" else "联网", settings.webSearch, onToggleSearch)
         }
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (loreHits.isNotEmpty()) {
+                SmallChip("设定命中 ${loreHits.size}", showLore, { showLore = !showLore })
+                Spacer(Modifier.width(4.dp))
+            }
             SmallChip(if (summarizing) "整理记忆…" else "记忆", false, onSummarize, enabled = !summarizing)
             Spacer(Modifier.width(4.dp))
             SmallChip("继续", false, onContinue)
@@ -633,6 +714,44 @@ private fun ChatPane(
             Spacer(Modifier.width(4.dp))
             SmallChip("清空", false, onClearChat)
         }
+        if (open.group != null) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (confirmDelete) {
+                    Text("确认解散这个群？", color = Color(0xFFB3261E), fontSize = 11.sp)
+                    Spacer(Modifier.width(8.dp))
+                    SmallChip("确认", true, onDeleteGroup)
+                    Spacer(Modifier.width(4.dp))
+                    SmallChip("取消", false, { confirmDelete = false })
+                } else {
+                    SmallChip("改名", false, {
+                        renameText = open.title
+                        renaming = true
+                    })
+                    Spacer(Modifier.width(4.dp))
+                    SmallChip("解散群聊", false, { confirmDelete = true })
+                }
+            }
+        }
+        if (showLore) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFFEDEDED), RoundedCornerShape(12.dp))
+                    .padding(10.dp),
+            ) {
+                Text("这次请求用到的世界书设定", color = Muted, fontSize = 10.sp)
+                loreHits.forEach {
+                    Text(it, color = Ink, fontSize = 11.5.sp, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         LazyColumn(
             state = listState,
@@ -640,13 +759,26 @@ private fun ChatPane(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itemsIndexed(history) { index, msg ->
-                MessageRow(
-                    open = open,
-                    msg = msg,
-                    index = index,
-                    onLongPress = { menuIndex = index },
-                    onSelectVariant = onSelectVariant,
-                )
+                val previousDay = history.getOrNull(index - 1)?.let { fmtDay(it.ts) }.orEmpty()
+                val thisDay = fmtDay(msg.ts)
+                Column {
+                    if (thisDay.isNotEmpty() && thisDay != previousDay) {
+                        Text(
+                            thisDay,
+                            color = Muted,
+                            fontSize = 10.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        )
+                    }
+                    MessageRow(
+                        open = open,
+                        msg = msg,
+                        index = index,
+                        onLongPress = { menuIndex = index },
+                        onSelectVariant = onSelectVariant,
+                    )
+                }
             }
         }
         menuIndex?.let { index ->
@@ -750,6 +882,20 @@ private fun MessageRow(
     onLongPress: () -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
 ) {
+    if (msg.role == "narrator") {
+        Text(
+            msg.text,
+            color = Muted,
+            fontSize = 11.5.sp,
+            fontStyle = FontStyle.Italic,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
+                .padding(horizontal = 28.dp, vertical = 2.dp),
+        )
+        return
+    }
     val mine = msg.role == "user"
     val showSpeaker = !mine && open.group != null && msg.speaker.isNotBlank()
     Row(
@@ -775,17 +921,28 @@ private fun MessageRow(
             ) {
                 Text(msg.text, color = if (mine) Color.White else Ink, fontSize = 13.5.sp)
             }
-            if (msg.variants.size > 1) {
+            val clock = fmtClock(msg.ts)
+            if (msg.variants.size > 1 || clock.isNotEmpty()) {
                 Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("‹", color = Muted, fontSize = 14.sp, modifier = Modifier
-                        .clickable { onSelectVariant(index, (msg.variantIndex - 1).coerceAtLeast(0)) }
-                        .padding(horizontal = 6.dp))
-                    Text("${msg.variantIndex + 1}/${msg.variants.size}", color = Muted, fontSize = 10.sp)
-                    Text("›", color = Muted, fontSize = 14.sp, modifier = Modifier
-                        .clickable {
-                            onSelectVariant(index, (msg.variantIndex + 1).coerceAtMost(msg.variants.size - 1))
-                        }
-                        .padding(horizontal = 6.dp))
+                    if (msg.variants.size > 1) {
+                        Text("‹", color = Muted, fontSize = 14.sp, modifier = Modifier
+                            .clickable { onSelectVariant(index, (msg.variantIndex - 1).coerceAtLeast(0)) }
+                            .padding(horizontal = 6.dp))
+                        Text("${msg.variantIndex + 1}/${msg.variants.size}", color = Muted, fontSize = 10.sp)
+                        Text("›", color = Muted, fontSize = 14.sp, modifier = Modifier
+                            .clickable {
+                                onSelectVariant(index, (msg.variantIndex + 1).coerceAtMost(msg.variants.size - 1))
+                            }
+                            .padding(horizontal = 6.dp))
+                    }
+                    if (clock.isNotEmpty()) {
+                        Text(
+                            clock,
+                            color = Muted.copy(alpha = 0.8f),
+                            fontSize = 9.sp,
+                            modifier = Modifier.padding(start = if (msg.variants.size > 1) 6.dp else 0.dp),
+                        )
+                    }
                 }
             }
         }

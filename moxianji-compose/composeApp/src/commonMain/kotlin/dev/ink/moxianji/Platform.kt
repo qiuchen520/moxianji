@@ -15,3 +15,9 @@ expect fun copyToClipboard(text: String)
 
 /** 读取剪贴板文本（导入角色卡用）。 */
 expect fun clipboardText(): String
+
+/** 本地时间 HH:mm；ts<=0 返回空串。 */
+expect fun fmtClock(ts: Long): String
+
+/** 聊天里的日期分隔：「今天」「昨天」「M月d日」；ts<=0 返回空串。 */
+expect fun fmtDay(ts: Long): String

@@ -416,6 +416,13 @@ class TavernStore(private val store: LayoutStore) {
         return group
     }
 
+    fun renameGroup(id: String, name: String) {
+        val index = groups.indexOfFirst { it.id == id }
+        if (index < 0 || name.isBlank()) return
+        groups[index] = groups[index].copy(name = name.trim())
+        persist()
+    }
+
     fun removeGroup(id: String) {
         groups.removeAll { it.id == id }
         persist()

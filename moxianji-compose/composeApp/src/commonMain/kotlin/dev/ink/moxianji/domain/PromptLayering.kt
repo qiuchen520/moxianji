@@ -18,6 +18,8 @@ data class LayeredMessage(
     val order: Int,   // 同 depth 内排序
     val role: String,
     val content: String,
+    /** 世界书命中提示用：这条来自哪（关键词 / 常驻）。 */
+    val label: String = "",
 )
 
 object PromptLayering {
@@ -52,6 +54,7 @@ object PromptLayering {
                     order = entry.order,
                     role = "system",
                     content = macro(entry.content, char, user),
+                    label = entry.keys.joinToString("/").ifBlank { "常驻" },
                 )
             }
             .toList()

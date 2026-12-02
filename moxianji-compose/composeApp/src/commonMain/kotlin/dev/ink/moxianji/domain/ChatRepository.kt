@@ -1,6 +1,7 @@
 package dev.ink.moxianji.domain
 
 import dev.ink.moxianji.LayoutStore
+import dev.ink.moxianji.nowMillis
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -15,6 +16,8 @@ data class StoredMessage(
     val variantIndex: Int = 0,
     /** 群聊里是谁说的（空=私聊）。 */
     val speaker: String = "",
+    /** 发出去的时间（毫秒）；0 = 老存档没有时间。 */
+    val ts: Long = 0,
 )
 
 /** 持久化接口：先走键值存储，之后换成 SQLDelight 实现即可，UI/领域层不用改。 */
@@ -54,7 +57,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
     override fun load(conversationId: String): List<StoredMessage> {
         val raw = store.get(key(conversationId)) ?: return emptyList()
         return raw.lineSequence().filter { it.isNotBlank() }.mapNotNull { line ->
-            val f = line.split("|", limit = 4)
+            val f = line.split("|", limit = 5)
             when {
                 f.size >= 3 -> {
                     val variants = unesc(f[2]).split('\u0004').filter { it.isNotEmpty() }
@@ -63,6 +66,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
                     else StoredMessage(
                         f[0], variants[index], variants, index,
                         speaker = if (f.size >= 4) unesc(f[3]) else "",
+                        ts = if (f.size >= 5) f[4].toLongOrNull() ?: 0L else 0L,
                     )
                 }
 
@@ -79,7 +83,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
                 val variants = if (it.variants.isEmpty()) listOf(it.text) else it.variants
                 val idx = it.variantIndex.coerceIn(0, variants.lastIndex)
                 // shortcut: 版本之间用 \u0004 分隔，正文里出现这个字符的概率极低
-                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}|${esc(it.speaker)}"
+                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}|${esc(it.speaker)}|${it.ts}"
             },
         )
     }
@@ -108,7 +112,8 @@ class ChatRepository(private val persistence: ChatPersistence) {
         }
 
     fun append(conversationId: String, message: StoredMessage) {
-        list(conversationId).add(message)
+        // 没带时间的（用户消息、助手占位）在这里补上，UI 就能显示时间
+        list(conversationId).add(if (message.ts > 0) message else message.copy(ts = nowMillis()))
         flush(conversationId)
     }
 
@@ -121,11 +126,26 @@ class ChatRepository(private val persistence: ChatPersistence) {
     }
 
     /** 追加一条带多版本的消息（重新生成时把旧版本一起带上）。 */
-    fun appendWithVariants(conversationId: String, role: String, variants: List<String>, index: Int) {
+    fun appendWithVariants(
+        conversationId: String,
+        role: String,
+        variants: List<String>,
+        index: Int,
+        speaker: String = "",
+    ) {
         val items = list(conversationId)
         val list = variants.ifEmpty { listOf("") }
         val safeIndex = index.coerceIn(0, list.lastIndex)
-        items.add(StoredMessage(role, list[safeIndex], list, safeIndex))
+        items.add(
+            StoredMessage(
+                role = role,
+                text = list[safeIndex],
+                variants = list,
+                variantIndex = safeIndex,
+                speaker = speaker,
+                ts = nowMillis(),
+            ),
+        )
         flush(conversationId)
     }
 

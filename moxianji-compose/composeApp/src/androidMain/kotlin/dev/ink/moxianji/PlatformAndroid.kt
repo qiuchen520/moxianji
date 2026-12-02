@@ -28,6 +28,20 @@ actual fun closeApp() {
 
 actual fun nowMillis(): Long = System.currentTimeMillis()
 
+actual fun fmtClock(ts: Long): String =
+    if (ts <= 0) "" else java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA).format(java.util.Date(ts))
+
+actual fun fmtDay(ts: Long): String {
+    if (ts <= 0) return ""
+    val fmt = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA)
+    val day = fmt.format(java.util.Date(ts))
+    if (day == fmt.format(java.util.Date())) return "今天"
+    val cal = java.util.Calendar.getInstance()
+    cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    if (day == fmt.format(cal.time)) return "昨天"
+    return java.text.SimpleDateFormat("M月d日", java.util.Locale.CHINA).format(java.util.Date(ts))
+}
+
 actual suspend fun httpGet(url: String, headers: Map<String, String>): String =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {

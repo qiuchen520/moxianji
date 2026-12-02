@@ -19,6 +19,11 @@ actual fun closeApp() = Unit
 // 界面上没显示时间，iOS 先返回 0，别为了一个时间戳卡住编译
 actual fun nowMillis(): Long = 0L
 
+// 没有时间戳就不显示时间，iOS 版先留空
+actual fun fmtClock(ts: Long): String = ""
+
+actual fun fmtDay(ts: Long): String = ""
+
 actual suspend fun httpGet(url: String, headers: Map<String, String>): String =
     throw IllegalStateException("iOS 版还没接网络")
 
