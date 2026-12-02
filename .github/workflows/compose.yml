@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.6.4-compose
-          name: 墨线机 v0.6.4（Compose 版）
+          tag_name: v0.6.5-compose
+          name: 墨线机 v0.6.5（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -88,6 +88,7 @@ jobs:
             - 修：dock 里的应用/文件夹点不开；滑动一次直接退出应用；API 填了报错（现在会自动补全地址，可拉取模型列表）
             - 修：聊天输入框光标错位、输入后高度跳动
             - 修：竖屏聊天点会话进不去对话；dock 图标点一下打不开（tap 不走长按拖拽手势）
+            - 致命修复：AndroidManifest 补上 INTERNET 权限（此前聊天必然 Permission denied），并允许明文 http 接口
             - 修：长按手势和拖拽抢事件导致的拖动异常；拖动前先把布局落地，图标不再乱跳
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。
