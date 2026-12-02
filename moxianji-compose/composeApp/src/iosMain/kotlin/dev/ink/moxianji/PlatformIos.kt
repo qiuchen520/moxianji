@@ -16,4 +16,5 @@ actual fun HtmlViewer(html: String, modifier: Modifier) {
 
 actual fun closeApp() = Unit
 
-actual fun nowMillis(): Long = (platform.Foundation.NSDate().timeIntervalSince1970 * 1000).toLong()
+// 界面上没显示时间，iOS 先返回 0，别为了一个时间戳卡住编译
+actual fun nowMillis(): Long = 0L
