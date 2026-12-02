@@ -62,11 +62,17 @@ fun chatRequestBodyRaw(
     frequencyPenalty: Float? = null,
     presencePenalty: Float? = null,
     stream: Boolean = false,
+    deepThink: Boolean = false,
+    webSearch: Boolean = false,
 ): String = buildString {
     append("{\"model\":\"")
     append(escape(model))
     append("\",\"stream\":")
     append(if (stream) "true" else "false")
+    // 深度思考：OpenAI 兼容的 reasoning_effort；不支持的服务商一般会忽略
+    if (deepThink) append(",\"reasoning_effort\":\"high\"")
+    // 联网搜索：部分国内服务商（DashScope/百炼等）认这个字段
+    if (webSearch) append(",\"enable_search\":true")
     if (temperature != null) append(",\"temperature\":$temperature")
     if (topP != null) append(",\"top_p\":$topP")
     if (maxTokens != null) append(",\"max_tokens\":$maxTokens")
@@ -96,11 +102,17 @@ fun chatRequestBody(
     frequencyPenalty: Float? = null,
     presencePenalty: Float? = null,
     stream: Boolean = false,
+    deepThink: Boolean = false,
+    webSearch: Boolean = false,
 ): String = buildString {
     append("{\"model\":\"")
     append(escape(model))
     append("\",\"stream\":")
     append(if (stream) "true" else "false")
+    // 深度思考：OpenAI 兼容的 reasoning_effort；不支持的服务商一般会忽略
+    if (deepThink) append(",\"reasoning_effort\":\"high\"")
+    // 联网搜索：部分国内服务商（DashScope/百炼等）认这个字段
+    if (webSearch) append(",\"enable_search\":true")
     if (temperature != null) append(",\"temperature\":$temperature")
     if (topP != null) append(",\"top_p\":$topP")
     if (maxTokens != null) append(",\"max_tokens\":$maxTokens")

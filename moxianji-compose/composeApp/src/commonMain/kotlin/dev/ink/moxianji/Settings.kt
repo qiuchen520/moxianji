@@ -22,6 +22,10 @@ class AppSettings(private val store: LayoutStore) {
     var iconStyle by mutableStateOf(store.get("theme.icons") ?: "line")
     var fontScale by mutableStateOf(store.get("theme.font")?.toFloatOrNull() ?: 1f)
 
+    // 聊天开关
+    var deepThink by mutableStateOf(store.get("chat.think") == "1")
+    var webSearch by mutableStateOf(store.get("chat.search") == "1")
+
     val ready: Boolean get() = apiBase.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank()
 
     fun saveApi() {
@@ -30,6 +34,11 @@ class AppSettings(private val store: LayoutStore) {
         store.put("api.model", model)
         store.put("user.name", userName)
         store.put("chat.system", systemPrompt)
+    }
+
+    fun saveChatFlags() {
+        store.put("chat.think", if (deepThink) "1" else "0")
+        store.put("chat.search", if (webSearch) "1" else "0")
     }
 
     fun saveTheme() {

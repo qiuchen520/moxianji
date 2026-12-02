@@ -46,6 +46,8 @@ import androidx.compose.runtime.collectAsState
 import dev.ink.moxianji.domain.ChatRepository
 import dev.ink.moxianji.domain.PromptLayering
 import dev.ink.moxianji.domain.StoredMessage
+import dev.ink.moxianji.domain.TextSlicing
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -143,6 +145,8 @@ fun ChatScreen(
                 frequencyPenalty = preset?.frequencyPenalty,
                 presencePenalty = preset?.presencePenalty,
                 stream = true,
+                deepThink = settings.deepThink,
+                webSearch = settings.webSearch,
             )
             busy = true
             chat.append(snapshot.id, StoredMessage("assistant", ""))
@@ -163,7 +167,23 @@ fun ChatScreen(
                             chat.updateLast(snapshot.id, clean, persistNow = ticks % 4 == 0)
                         },
                     )
-                    chat.flush(snapshot.id)
+                    // 收完再切成几条短气泡，一条条发出去，像真人发消息
+                    val finalText = chat.messages(snapshot.id).lastOrNull()?.text.orEmpty()
+                    val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
+                    val bubbles = TextSlicing.splitBubbles(cleaned)
+                    if (bubbles.size > 1) {
+                        chat.replace(snapshot.id, chat.messages(snapshot.id).dropLast(1) +
+                            StoredMessage("assistant", bubbles.first()))
+                        chat.flush(snapshot.id)
+                        for (bubble in bubbles.drop(1)) {
+                            delay(420L + bubble.length * 6L)
+                            chat.append(snapshot.id, StoredMessage("assistant", bubble))
+                            chat.flush(snapshot.id)
+                        }
+                    } else {
+                        chat.updateLast(snapshot.id, cleaned, persistNow = true)
+                        chat.flush(snapshot.id)
+                    }
                 } catch (cancel: CancellationException) {
                     chat.flush(snapshot.id)
                     throw cancel
@@ -203,6 +223,16 @@ fun ChatScreen(
                         error = error,
                         onSend = { send() },
                         onRegenerate = { send(regenerate = true) },
+                        deepThink = settings.deepThink,
+                        webSearch = settings.webSearch,
+                        onToggleThink = {
+                            settings.deepThink = !settings.deepThink
+                            settings.saveChatFlags()
+                        },
+                        onToggleSearch = {
+                            settings.webSearch = !settings.webSearch
+                            settings.saveChatFlags()
+                        },
                         listState = listState,
                         modifier = Modifier.weight(1f),
                     )
@@ -232,6 +262,16 @@ fun ChatScreen(
                     error = error,
                     onSend = { send() },
                     onRegenerate = { send(regenerate = true) },
+                    deepThink = settings.deepThink,
+                    webSearch = settings.webSearch,
+                    onToggleThink = {
+                        settings.deepThink = !settings.deepThink
+                        settings.saveChatFlags()
+                    },
+                    onToggleSearch = {
+                        settings.webSearch = !settings.webSearch
+                        settings.saveChatFlags()
+                    },
                     listState = listState,
                     modifier = Modifier.fillMaxSize(),
                     onBack = { selectedId = null },
@@ -316,6 +356,10 @@ private fun ChatPane(
     error: String?,
     onSend: () -> Unit,
     onRegenerate: () -> Unit,
+    deepThink: Boolean,
+    webSearch: Boolean,
+    onToggleThink: () -> Unit,
+    onToggleSearch: () -> Unit,
     listState: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
@@ -338,6 +382,28 @@ private fun ChatPane(
             Spacer(Modifier.width(8.dp))
             Text(card.name, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
+            Text(
+                if (deepThink) "深度思考 · 开" else "深度思考",
+                color = if (deepThink) Ink else Muted,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, if (deepThink) Ink else Color(0xFFE4E4E4), RoundedCornerShape(10.dp))
+                    .clickable { onToggleThink() }
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (webSearch) "联网 · 开" else "联网",
+                color = if (webSearch) Ink else Muted,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, if (webSearch) Ink else Color(0xFFE4E4E4), RoundedCornerShape(10.dp))
+                    .clickable { onToggleSearch() }
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+            Spacer(Modifier.width(8.dp))
             Text(
                 "重新生成",
                 color = Muted,
@@ -383,9 +449,6 @@ private fun ChatPane(
         }
         error?.let {
             Text(it, color = Color(0xFFB3261E), fontSize = 11.sp, modifier = Modifier.padding(vertical = 6.dp))
-        }
-        if (busy) {
-            Text("${card.name}正在想……", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
