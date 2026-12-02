@@ -109,7 +109,7 @@ fun TavernScreen(tavern: TavernStore, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
             MxHeader("角色", onBack) {
                 if (tab == 0) {
-                    MxButton("＋ 新建角色") { editing = CharacterCard(id = "", name = "新角色") })
+                    MxButton("＋ 新建角色") { editing = CharacterCard(id = "", name = "新角色") }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -278,7 +278,7 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MxButton(
                         "保存",
-                        {
+                        onClick = {
                             if (card.id.isBlank()) {
                                 tavern.addCharacter(draft.copy(firstMes = draft.firstMes))
                             } else {
@@ -290,11 +290,11 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
                     if (!card.builtin && card.id.isNotBlank()) {
                         MxButton(
                             "删除",
-                            {
+                            primary = false,
+                            onClick = {
                                 tavern.removeCharacter(card.id)
                                 onClose()
                             },
-                            primary = false,
                         )
                     }
                 }
@@ -308,7 +308,7 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
 private fun LoreTab(tavern: TavernStore, onEdit: (Lorebook) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            MxButton("＋ 新建世界书") { tavern.addLorebook("新世界书") })
+            MxButton("＋ 新建世界书") { tavern.addLorebook("新世界书") }
         }
         items(tavern.lorebooks.toList()) { book ->
             Card(
@@ -338,7 +338,7 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MxButton(
                     "＋ 加一条设定",
-                    {
+                    onClick = {
                         draft = draft.copy(
                             entries = draft.entries + LoreEntry(
                                 id = "e${draft.entries.size + 1}",
@@ -349,7 +349,7 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
                         )
                     },
                 )
-                MxButton("保存") { tavern.updateLorebook(draft); onClose() }, primary = false)
+                MxButton("保存", primary = false) { tavern.updateLorebook(draft); onClose() }
             }
             Spacer(Modifier.height(10.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -428,7 +428,7 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
 private fun PresetsTab(tavern: TavernStore, onEdit: (Preset) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            MxButton("＋ 新建预设") { tavern.addPreset() })
+            MxButton("＋ 新建预设") { tavern.addPreset() }
         }
         items(tavern.presets.toList()) { preset ->
             Card(
@@ -535,15 +535,15 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
             Spacer(Modifier.height(10.dp))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MxButton("保存") { tavern.updatePreset(draft); onClose() })
+                MxButton("保存") { tavern.updatePreset(draft); onClose() }
                 if (!preset.builtin) {
                     MxButton(
                         "删除",
-                        {
+                        primary = false,
+                        onClick = {
                             tavern.removePreset(preset.id)
                             onClose()
                         },
-                        primary = false,
                     )
                 }
             }
@@ -557,7 +557,7 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
 private fun RegexTab(tavern: TavernStore, onEdit: (RegexRule) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            MxButton("＋ 新建规则") { tavern.addRegex() })
+            MxButton("＋ 新建规则") { tavern.addRegex() }
         }
         items(tavern.regexes.toList()) { rule ->
             Card(
@@ -593,14 +593,14 @@ private fun RegexEditor(rule: RegexRule, tavern: TavernStore, onClose: () -> Uni
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MxButton("保存") { tavern.updateRegex(draft); onClose() })
+                MxButton("保存") { tavern.updateRegex(draft); onClose() }
                 MxButton(
                     "删除",
-                    {
+                    primary = false,
+                    onClick = {
                         tavern.removeRegex(rule.id)
                         onClose()
                     },
-                    primary = false,
                 )
             }
         }
