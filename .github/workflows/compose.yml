@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.7.0-compose
-          name: 墨线机 v0.7.0（Compose 版）
+          tag_name: v0.8.0-compose
+          name: 墨线机 v0.8.0（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -92,6 +92,8 @@ jobs:
             - 酒馆标准数据层：角色卡（ST v2 字段）/世界书（关键词触发+常驻）/预设（温度、top_p、tokens、系统提示）/正则
             - 角色应用：角色卡增删改、关联世界书与预设、每角色独立模型
             - 聊天：按角色分会话，开场白、人设/世界书注入、正则后处理、重新生成
+            - v0.8.0：消息全量落盘（Flow 仓储）+ 流式输出边收边存；提示词分层 depth/order；
+              切换角色取消请求并清空，杜绝串台；领域层纯 Kotlin，UI 只 collect
             - 修：长按手势和拖拽抢事件导致的拖动异常；拖动前先把布局落地，图标不再乱跳
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。

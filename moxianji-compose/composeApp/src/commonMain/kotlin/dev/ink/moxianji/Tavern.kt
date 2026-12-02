@@ -36,6 +36,7 @@ data class LoreEntry(
     val order: Int = 100,
     val enabled: Boolean = true,
     val constant: Boolean = false, // 常驻，不需要关键词命中
+    val depth: Int = 0,            // 0 = 末尾；N>0 = 历史倒数第 N 条之前
 )
 
 data class Lorebook(
@@ -165,6 +166,7 @@ class TavernStore(private val store: LayoutStore) {
                     listOf(
                         e.id, esc(joinList(e.keys)), esc(e.content),
                         e.order.toString(), if (e.enabled) "1" else "0", if (e.constant) "1" else "0",
+                        e.depth.toString(),
                     ).joinToString("|")
                 }
                 listOf(book.id, esc(book.name), entries).joinToString("|")
@@ -226,6 +228,7 @@ class TavernStore(private val store: LayoutStore) {
                             order = p[3].toIntOrNull() ?: 100,
                             enabled = p[4] == "1",
                             constant = p[5] == "1",
+                            depth = p.getOrNull(6)?.toIntOrNull() ?: 0,
                         )
                     }
                 } else emptyList()

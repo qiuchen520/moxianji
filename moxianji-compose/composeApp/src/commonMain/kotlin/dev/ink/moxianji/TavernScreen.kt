@@ -461,6 +461,14 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
                                 },
                             )
                         }
+                        TavernField("插入深度（0=末尾，N=倒数第 N 条之前）", entry.depth.toString()) { text ->
+                            val depth = text.toIntOrNull() ?: 0
+                            draft = draft.copy(
+                                entries = draft.entries.map {
+                                    if (it.id == entry.id) it.copy(depth = depth) else it
+                                },
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Chip(if (entry.enabled) "启用" else "停用", entry.enabled) {
                                 draft = draft.copy(

@@ -39,6 +39,7 @@ data class AppEnv(
     val custom: CustomStore,
     val memory: MemoryStore,
     val tavern: TavernStore,
+    val chat: dev.ink.moxianji.domain.ChatRepository,
 )
 
 val LocalAppEnv = compositionLocalOf<AppEnv> { error("AppEnv 没注入") }
@@ -71,7 +72,7 @@ private object ChatModule : MoXianModule {
     @Composable
     override fun Page(onBack: () -> Unit) {
         val env = LocalAppEnv.current
-        ChatScreen(env.settings, env.tavern, onBack)
+        ChatScreen(env.settings, env.tavern, env.chat, onBack)
     }
 }
 
@@ -84,7 +85,7 @@ private object XiaomoModule : MoXianModule {
     @Composable
     override fun Page(onBack: () -> Unit) {
         val env = LocalAppEnv.current
-        ChatScreen(env.settings, env.tavern, onBack, initialCharacterId = "xiaomo")
+        ChatScreen(env.settings, env.tavern, env.chat, onBack, initialCharacterId = "xiaomo")
     }
 }
 

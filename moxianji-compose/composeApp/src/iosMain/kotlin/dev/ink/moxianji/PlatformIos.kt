@@ -21,3 +21,15 @@ actual fun nowMillis(): Long = 0L
 
 actual suspend fun httpGet(url: String, headers: Map<String, String>): String =
     throw IllegalStateException("iOS 版还没接网络")
+
+actual suspend fun streamChat(
+    url: String,
+    headers: Map<String, String>,
+    body: String,
+    onDelta: suspend (String) -> Unit,
+): String {
+    val text = postJson(url, headers, body)
+    val reply = extractReply(text)
+    onDelta(reply)
+    return reply
+}

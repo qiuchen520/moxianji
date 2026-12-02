@@ -31,11 +31,16 @@ fun App(clockText: String, store: LayoutStore) {
     val custom = remember { CustomStore(store) }
     val memory = remember { MemoryStore(store) }
     val tavern = remember { TavernStore(store) }
+    val chat = remember {
+        dev.ink.moxianji.domain.ChatRepository(
+            dev.ink.moxianji.domain.KeyValueChatPersistence(store),
+        )
+    }
     var openApp by remember { mutableStateOf<String?>(null) }
     val baseDensity = LocalDensity.current
 
     CompositionLocalProvider(
-        LocalAppEnv provides AppEnv(settings, desk, custom, memory, tavern),
+        LocalAppEnv provides AppEnv(settings, desk, custom, memory, tavern, chat),
         LocalDensity provides Density(
             density = baseDensity.density,
             fontScale = baseDensity.fontScale * settings.fontScale,

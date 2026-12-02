@@ -42,15 +42,20 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.collectAsState
+import dev.ink.moxianji.domain.ChatRepository
+import dev.ink.moxianji.domain.PromptLayering
+import dev.ink.moxianji.domain.StoredMessage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-
-data class ChatMsg(val role: String, val text: String)
 
 /** 聊天：竖屏会话列表→对话；横屏左右分栏。角色卡、预设、世界书、正则全部走酒馆数据。 */
 @Composable
 fun ChatScreen(
     settings: AppSettings,
     tavern: TavernStore,
+    chat: ChatRepository,
     onBack: () -> Unit,
     initialCharacterId: String? = null,
 ) {
@@ -59,23 +64,30 @@ fun ChatScreen(
         val conversations = tavern.characters.toList()
         var selectedId by remember { mutableStateOf(initialCharacterId) }
         val selected = conversations.firstOrNull { it.id == selectedId }
-        val histories = remember { mutableStateMapOf<String, List<ChatMsg>>() }
-        fun historyOf(id: String): List<ChatMsg> = histories[id] ?: emptyList()
-        fun setHistory(id: String, list: List<ChatMsg>) {
-            histories[id] = list
-        }
+        // 会话状态全部来自仓储（Flow → collectAsState），UI 只渲染
+        val allMessages by chat.state.collectAsState()
+        fun historyOf(id: String): List<StoredMessage> = allMessages[id] ?: emptyList()
+        var job by remember { mutableStateOf<Job?>(null) }
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         var input by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
         val listState = rememberLazyListState()
 
-        // 进入某个角色：补上开场白
+        // 切换角色：取消上一个角色的请求、清空输入与错误，绝不串台
+        LaunchedEffect(selectedId) {
+            job?.cancel()
+            busy = false
+            error = null
+            input = ""
+        }
+        // 进入某个角色：从数据库恢复，空会话才补开场白
         LaunchedEffect(selectedId) {
             val card = conversations.firstOrNull { it.id == selectedId } ?: return@LaunchedEffect
+            chat.messages(card.id)
             if (historyOf(card.id).isEmpty()) {
                 val greeting = card.firstMes.ifBlank { card.alternateGreetings.firstOrNull() ?: "" }
-                setHistory(card.id, listOf(ChatMsg("assistant", greeting.ifBlank { "……" })))
+                chat.append(card.id, StoredMessage("assistant", greeting.ifBlank { "……" }))
             }
         }
         if (wide && selectedId == null && conversations.isNotEmpty()) selectedId = conversations.first().id
@@ -87,61 +99,83 @@ fun ChatScreen(
         fun send(regenerate: Boolean = false) {
             val card = selected ?: return
             if (busy) return
-            val history = historyOf(card.id).toMutableList()
             if (regenerate) {
+                val history = chat.messages(card.id)
                 if (history.isNotEmpty() && history.last().role == "assistant") {
-                    history.removeAt(history.lastIndex)
+                    chat.removeLast(card.id)
                 }
             } else {
                 val text = input.trim()
                 if (text.isEmpty()) return
                 input = ""
-                history.add(ChatMsg("user", text))
-            }
-            if (!settings.ready) {
-                history.add(ChatMsg("assistant", "先去「API」应用里填好接口地址、密钥和模型。"))
-                setHistory(card.id, history)
-                return
+                chat.append(card.id, StoredMessage("user", text))
             }
             error = null
-            busy = true
-            val preset = tavern.presets.firstOrNull { it.id == card.presetId }
+            if (!settings.ready) {
+                chat.append(card.id, StoredMessage("assistant", "先去「API」应用里填好接口地址、密钥和模型。"))
+                return
+            }
+            // 角色快照：整个请求只用这一个角色的设定，切换角色也不会串台
+            val snapshot = card
+            val preset = tavern.presets.firstOrNull { it.id == snapshot.presetId }
                 ?: tavern.presets.firstOrNull()
-            val book = tavern.lorebooks.firstOrNull { it.id == card.lorebookId }
-            val recentText = history.takeLast(8).joinToString("\n") { it.text }
-            val system = TavernPrompt.systemPrompt(
-                character = card,
-                preset = preset,
-                lorebook = book,
-                recentText = recentText,
-                userName = settings.userName,
+            val book = tavern.lorebooks.firstOrNull { it.id == snapshot.lorebookId }
+            val historyNow = chat.messages(snapshot.id)
+            val systemLayers = PromptLayering.baseBlocks(snapshot, preset, settings.userName)
+            val lore = PromptLayering.loreEntries(
+                book = book,
+                recentText = historyNow.takeLast(8).joinToString("\n") { it.text },
+                char = snapshot.name,
+                user = settings.userName,
             )
-            val model = card.model.ifBlank { settings.model }
-            val turns = history.map { ChatTurn(it.role, it.text) }
-            val body = chatRequestBody(
+            val messages = PromptLayering.build(
+                systemLayers = systemLayers,
+                lore = lore,
+                history = historyNow.map { ChatTurn(it.role, it.text) },
+            )
+            val model = snapshot.model.ifBlank { settings.model }
+            val body = chatRequestBodyRaw(
                 model = model,
-                system = system,
-                turns = turns,
+                messages = messages,
                 temperature = preset?.temperature,
                 maxTokens = preset?.maxTokens,
                 topP = preset?.topP,
                 frequencyPenalty = preset?.frequencyPenalty,
                 presencePenalty = preset?.presencePenalty,
+                stream = true,
             )
-            scope.launch {
+            busy = true
+            chat.append(snapshot.id, StoredMessage("assistant", ""))
+            var ticks = 0
+            job = scope.launch {
                 try {
-                    val raw = postJson(
+                    streamChat(
                         url = normalizeApiUrl(settings.apiBase),
                         headers = mapOf(
                             "Authorization" to "Bearer ${settings.apiKey}",
                             "Content-Type" to "application/json",
                         ),
                         body = body,
+                        onDelta = { full ->
+                            // 流式过程中每 4 段落一次盘，保证崩溃/重启前的大部分内容在
+                            val clean = PromptLayering.applyRegex(full, tavern.regexes.toList())
+                            ticks += 1
+                            chat.updateLast(snapshot.id, clean, persistNow = ticks % 4 == 0)
+                        },
                     )
-                    val reply = TavernPrompt.applyRegex(extractReply(raw), tavern.regexes.toList())
-                    setHistory(card.id, history + ChatMsg("assistant", reply.ifBlank { "……" }))
+                    chat.flush(snapshot.id)
+                } catch (cancel: CancellationException) {
+                    chat.flush(snapshot.id)
+                    throw cancel
                 } catch (e: Exception) {
                     error = e.message ?: "请求失败"
+                    val history = chat.messages(snapshot.id)
+                    if (history.isNotEmpty() && history.last().role == "assistant" &&
+                        history.last().text.isBlank()
+                    ) {
+                        chat.removeLast(snapshot.id)
+                    }
+                    chat.flush(snapshot.id)
                 } finally {
                     busy = false
                 }
@@ -275,7 +309,7 @@ private fun rgbFrom(hex: String): Color {
 @Composable
 private fun ChatPane(
     card: CharacterCard,
-    history: List<ChatMsg>,
+    history: List<StoredMessage>,
     input: String,
     onInput: (String) -> Unit,
     busy: Boolean,

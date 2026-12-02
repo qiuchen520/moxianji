@@ -6,6 +6,17 @@ expect suspend fun postJson(url: String, headers: Map<String, String>, body: Str
 /** 发一个 GET，返回响应正文。 */
 expect suspend fun httpGet(url: String, headers: Map<String, String>): String
 
+/**
+ * 流式请求：每收到一段增量就回调 onDelta（累积后的完整文本），返回最终文本。
+ * 落盘由调用方（ChatRepository）按节流频率处理。
+ */
+expect suspend fun streamChat(
+    url: String,
+    headers: Map<String, String>,
+    body: String,
+    onDelta: suspend (String) -> Unit,
+): String
+
 /** 用户可能只填 api.deepseek.com 或 https://xxx/v1，这里补齐成完整接口地址。 */
 fun normalizeApiUrl(raw: String): String {
     var url = raw.trim()
@@ -41,7 +52,40 @@ private fun escape(text: String): String = buildString {
     }
 }
 
-/** OpenAI 兼容的 /chat/completions 请求体（带预设的采样参数）。 */
+/** 直接把 messages 数组写进去（分层装配的 results 用这个）。 */
+fun chatRequestBodyRaw(
+    model: String,
+    messages: List<ChatTurn>,
+    temperature: Float? = null,
+    maxTokens: Int? = null,
+    topP: Float? = null,
+    frequencyPenalty: Float? = null,
+    presencePenalty: Float? = null,
+    stream: Boolean = false,
+): String = buildString {
+    append("{\"model\":\"")
+    append(escape(model))
+    append("\",\"stream\":")
+    append(if (stream) "true" else "false")
+    if (temperature != null) append(",\"temperature\":$temperature")
+    if (topP != null) append(",\"top_p\":$topP")
+    if (maxTokens != null) append(",\"max_tokens\":$maxTokens")
+    if (frequencyPenalty != null && frequencyPenalty != 0f) {
+        append(",\"frequency_penalty\":$frequencyPenalty")
+    }
+    if (presencePenalty != null && presencePenalty != 0f) {
+        append(",\"presence_penalty\":$presencePenalty")
+    }
+    append(",\"messages\":[")
+    messages.forEachIndexed { index, turn ->
+        if (index > 0) append(",")
+        append("{\"role\":\"").append(escape(turn.role)).append("\",\"content\":\"")
+            .append(escape(turn.content)).append("\"}")
+    }
+    append("]}")
+}
+
+/** OpenAI 兼容的 /chat/completions 请求体（带预设的采样参数）。 *//** OpenAI 兼容的 /chat/completions 请求体（带预设的采样参数）。 */
 fun chatRequestBody(
     model: String,
     system: String,
@@ -51,10 +95,12 @@ fun chatRequestBody(
     topP: Float? = null,
     frequencyPenalty: Float? = null,
     presencePenalty: Float? = null,
+    stream: Boolean = false,
 ): String = buildString {
     append("{\"model\":\"")
     append(escape(model))
-    append("\",\"stream\":false")
+    append("\",\"stream\":")
+    append(if (stream) "true" else "false")
     if (temperature != null) append(",\"temperature\":$temperature")
     if (topP != null) append(",\"top_p\":$topP")
     if (maxTokens != null) append(",\"max_tokens\":$maxTokens")

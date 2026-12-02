@@ -46,3 +46,50 @@ actual suspend fun httpGet(url: String, headers: Map<String, String>): String =
             conn.disconnect()
         }
     }
+
+actual suspend fun streamChat(
+    url: String,
+    headers: Map<String, String>,
+    body: String,
+    onDelta: suspend (String) -> Unit,
+): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        requestMethod = "POST"
+        doOutput = true
+        connectTimeout = 20_000
+        readTimeout = 180_000
+        headers.forEach { (key, value) -> setRequestProperty(key, value) }
+        setRequestProperty("Accept", "text/event-stream")
+    }
+    try {
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            error("接口返回 $code：${err.take(200)}")
+        }
+        val reader = conn.inputStream.bufferedReader()
+        val full = StringBuilder()
+        while (true) {
+            val line = reader.readLine() ?: break
+            if (!line.startsWith("data:")) continue
+            val payload = line.removePrefix("data:").trim()
+            if (payload == "[DONE]") break
+            val delta = extractReply(payload)
+            if (delta.isNotEmpty()) {
+                full.append(delta)
+                onDelta(full.toString())
+            }
+        }
+        if (full.isEmpty()) {
+            // 服务端不支持流式：退回非流式再取一次
+            val text = postJson(url, headers.filterKeys { it != "Accept" }, body.replace("\"stream\":true", "\"stream\":false"))
+            val reply = extractReply(text)
+            onDelta(reply)
+            return@withContext reply
+        }
+        full.toString()
+    } finally {
+        conn.disconnect()
+    }
+}
