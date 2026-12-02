@@ -27,8 +27,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -57,9 +59,11 @@ fun ChatScreen(
         val conversations = tavern.characters.toList()
         var selectedId by remember { mutableStateOf(initialCharacterId) }
         val selected = conversations.firstOrNull { it.id == selectedId }
-        val histories = remember { mutableMapOf<String, androidx.compose.runtime.mutableStateListOf<ChatMsg>>() }
-        fun historyOf(id: String) =
-            histories.getOrPut(id) { mutableStateListOf<ChatMsg>() }
+        val histories = remember { mutableStateMapOf<String, List<ChatMsg>>() }
+        fun historyOf(id: String): List<ChatMsg> = histories[id] ?: emptyList()
+        fun setHistory(id: String, list: List<ChatMsg>) {
+            histories[id] = list
+        }
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         var input by remember { mutableStateOf("") }
@@ -69,11 +73,9 @@ fun ChatScreen(
         // 进入某个角色：补上开场白
         LaunchedEffect(selectedId) {
             val card = conversations.firstOrNull { it.id == selectedId } ?: return@LaunchedEffect
-            val history = historyOf(card.id)
-            if (history.isEmpty()) {
+            if (historyOf(card.id).isEmpty()) {
                 val greeting = card.firstMes.ifBlank { card.alternateGreetings.firstOrNull() ?: "" }
-                if (greeting.isNotBlank()) history.add(ChatMsg("assistant", greeting))
-                else history.add(ChatMsg("assistant", "……"))
+                setHistory(card.id, listOf(ChatMsg("assistant", greeting.ifBlank { "……" })))
             }
         }
         if (wide && selectedId == null && conversations.isNotEmpty()) selectedId = conversations.first().id
@@ -85,9 +87,11 @@ fun ChatScreen(
         fun send(regenerate: Boolean = false) {
             val card = selected ?: return
             if (busy) return
-            val history = historyOf(card.id)
+            val history = historyOf(card.id).toMutableList()
             if (regenerate) {
-                if (history.isNotEmpty() && history.last().role == "assistant") history.removeAt(history.lastIndex)
+                if (history.isNotEmpty() && history.last().role == "assistant") {
+                    history.removeAt(history.lastIndex)
+                }
             } else {
                 val text = input.trim()
                 if (text.isEmpty()) return
@@ -96,6 +100,7 @@ fun ChatScreen(
             }
             if (!settings.ready) {
                 history.add(ChatMsg("assistant", "先去「API」应用里填好接口地址、密钥和模型。"))
+                setHistory(card.id, history)
                 return
             }
             error = null
@@ -134,7 +139,7 @@ fun ChatScreen(
                         body = body,
                     )
                     val reply = TavernPrompt.applyRegex(extractReply(raw), tavern.regexes.toList())
-                    history.add(ChatMsg("assistant", reply.ifBlank { "……" }))
+                    setHistory(card.id, history + ChatMsg("assistant", reply.ifBlank { "……" }))
                 } catch (e: Exception) {
                     error = e.message ?: "请求失败"
                 } finally {
