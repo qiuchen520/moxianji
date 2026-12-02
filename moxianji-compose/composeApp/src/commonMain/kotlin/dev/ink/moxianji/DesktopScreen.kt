@@ -546,6 +546,24 @@ fun DesktopContent(
                     modifier = Modifier
                         .onGloballyPositioned { dockFrame.value = it.boundsInWindow() }
                         .pointerInput(desk.dock.size) {
+                            detectTapGestures { local ->
+                                val step = dockIconPx + dockSpace
+                                val index = ((local.x - dockPad + dockSpace / 2) / step)
+                                    .toInt()
+                                val entry = desk.dock.getOrNull(index) ?: return@detectTapGestures
+                                if (isDockFolder(entry)) {
+                                    openFolder.value = OpenFolder(
+                                        itemId = null,
+                                        dockEntry = entry,
+                                        title = "文件夹",
+                                        children = dockFolderChildren(entry),
+                                    )
+                                } else {
+                                    onOpenApp(entry)
+                                }
+                            }
+                        }
+                        .pointerInput(desk.dock.size) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { local ->
                                     if (desk.dock.isNotEmpty()) {

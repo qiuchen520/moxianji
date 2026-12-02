@@ -88,24 +88,30 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, secr
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(46.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color.White)
                 .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(14.dp))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            if (value.isEmpty()) {
-                Text("未填写", color = Muted.copy(alpha = 0.6f), fontSize = 13.sp)
-            }
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
                 textStyle = TextStyle(color = Ink, fontSize = 13.sp),
                 cursorBrush = SolidColor(Ink),
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = if (secret) {
                     androidx.compose.ui.text.input.PasswordVisualTransformation()
                 } else {
                     androidx.compose.ui.text.input.VisualTransformation.None
+                },
+                decorationBox = { inner ->
+                    if (value.isEmpty()) {
+                        Text("未填写", color = Muted.copy(alpha = 0.6f), fontSize = 13.sp)
+                    }
+                    inner()
                 },
             )
         }

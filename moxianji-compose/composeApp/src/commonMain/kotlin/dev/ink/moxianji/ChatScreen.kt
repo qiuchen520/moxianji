@@ -74,6 +74,7 @@ fun ChatScreen(
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var opened by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -126,7 +127,7 @@ fun ChatScreen(
         val wide = maxWidth > 720.dp
         if (wide && !direct) {
             Row(Modifier.fillMaxSize()) {
-                ConversationList(onBack, Modifier.width(280.dp))
+                ConversationList(onBack, Modifier.width(280.dp)) { opened = true }
                 VDivider()
                 ChatDetail(
                     title = XIAOMO,
@@ -140,6 +141,8 @@ fun ChatScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+        } else if (!direct && !opened) {
+            ConversationList(onBack, Modifier.fillMaxSize()) { opened = true }
         } else {
             ChatDetail(
                 title = XIAOMO,
@@ -151,7 +154,9 @@ fun ChatScreen(
                 onSend = { send() },
                 listState = listState,
                 modifier = Modifier.fillMaxSize(),
-                onBack = onBack,
+                onBack = {
+                    if (!direct && !wide) opened = false else onBack()
+                },
             )
         }
     }
@@ -172,7 +177,11 @@ private fun VDivider() {
 }
 
 @Composable
-private fun ConversationList(onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun ConversationList(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit,
+) {
     Column(modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 16.dp)) {
         Text(
             "返回",
@@ -191,6 +200,7 @@ private fun ConversationList(onBack: () -> Unit, modifier: Modifier = Modifier) 
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xFFF5F5F5))
+                .clickable { onOpen() }
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
