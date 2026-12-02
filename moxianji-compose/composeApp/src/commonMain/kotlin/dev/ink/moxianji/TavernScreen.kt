@@ -296,6 +296,9 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
                         tags = it.split(",", "，").map { t -> t.trim() }.filter { t -> t.isNotBlank() },
                     )
                 }
+                TavernField("长期记忆（可手改，聊天里点「记忆」自动总结）", draft.memory, minHeight = 70) {
+                    draft = draft.copy(memory = it)
+                }
                 TavernField("模型（留空用全局）", draft.model) { draft = draft.copy(model = it) }
                 Text("关联世界书", color = Muted, fontSize = 10.5.sp)
                 Spacer(Modifier.height(6.dp))

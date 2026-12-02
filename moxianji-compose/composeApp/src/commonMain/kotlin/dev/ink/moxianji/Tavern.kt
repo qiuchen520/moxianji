@@ -25,6 +25,7 @@ data class CharacterCard(
     val model: String = "",             // 空 = 用全局模型
     val lorebookId: String = "",        // 关联世界书
     val presetId: String = "",          // 关联预设
+    val memory: String = "",            // 长期记忆摘要（由聊天记录总结而来）
     val builtin: Boolean = false,
 )
 
@@ -169,6 +170,7 @@ class TavernStore(private val store: LayoutStore) {
                     esc(c.systemPrompt), esc(c.postHistory),
                     esc(joinList(c.alternateGreetings)), esc(joinList(c.tags)),
                     esc(c.model), c.lorebookId, c.presetId, if (c.builtin) "1" else "0",
+                    esc(c.memory),
                 ).joinToString("|")
             },
         )
@@ -227,6 +229,7 @@ class TavernStore(private val store: LayoutStore) {
                         alternateGreetings = splitList(unesc(f[11])).map { unesc(it) },
                         tags = splitList(unesc(f[12])).map { unesc(it) },
                         model = unesc(f[13]), lorebookId = f[14], presetId = f[15], builtin = f[16] == "1",
+                        memory = if (f.size > 17) unesc(f[17]) else "",
                     ),
                 )
             }

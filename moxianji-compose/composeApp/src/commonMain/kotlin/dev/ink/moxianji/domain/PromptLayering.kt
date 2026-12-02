@@ -77,6 +77,7 @@ object PromptLayering {
         if (character.personality.isNotBlank()) add("性格：\n${character.personality}")
         if (character.scenario.isNotBlank()) add("场景：\n${character.scenario}")
         if (character.mesExample.isNotBlank()) add("对话示例：\n${character.mesExample}")
+        if (character.memory.isNotBlank()) add("长期记忆（之前发生过的事）：\n${character.memory}")
         val result = mutableListOf<LayeredMessage>()
         preset?.prompts?.filter { it.enabled }?.forEach { block ->
             result.add(

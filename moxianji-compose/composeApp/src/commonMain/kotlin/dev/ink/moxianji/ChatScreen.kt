@@ -101,6 +101,60 @@ fun ChatScreen(
             if (history.isNotEmpty()) listState.animateScrollToItem(history.lastIndex)
         }
 
+        var summarizing by remember { mutableStateOf(false) }
+
+        fun summarizeMemory() {
+            val card = selected ?: return
+            if (summarizing) return
+            val history = chat.messages(card.id)
+            if (history.size < 4) {
+                error = "对话太短，还没什么可总结的"
+                return
+            }
+            if (!settings.ready) {
+                error = "先去「API」应用里填好接口地址、密钥和模型"
+                return
+            }
+            summarizing = true
+            val transcript = history.takeLast(30).joinToString("\n") {
+                val who = if (it.role == "user") settings.userName.ifBlank { "我" } else card.name
+                "$who：${it.text}"
+            }
+            val body = chatRequestBodyRaw(
+                model = card.model.ifBlank { settings.model },
+                messages = listOf(
+                    ChatTurn(
+                        "system",
+                        "你在帮角色「${card.name}」整理长期记忆。把下面的对话压缩成 200 字以内，" +
+                            "只保留发生过的事、关系变化和新的设定，不要客套话，用第三人称。",
+                    ),
+                    ChatTurn("user", transcript),
+                ),
+                maxTokens = 400,
+                stream = false,
+            )
+            scope.launch {
+                try {
+                    val raw = postJson(
+                        normalizeApiUrl(settings.apiBase),
+                        mapOf(
+                            "Authorization" to "Bearer ${settings.apiKey}",
+                            "Content-Type" to "application/json",
+                        ),
+                        body,
+                    )
+                    val summary = extractReply(raw).trim()
+                    if (summary.isNotBlank()) {
+                        tavern.updateCharacter(card.copy(memory = summary))
+                    }
+                } catch (e: Exception) {
+                    error = e.message ?: "总结失败"
+                } finally {
+                    summarizing = false
+                }
+            }
+        }
+
         fun send(regenerate: Boolean = false, continueGen: Boolean = false) {
             val card = selected ?: return
             if (busy) return
@@ -229,6 +283,10 @@ fun ChatScreen(
                         onSend = { send() },
                         onRegenerate = { send(regenerate = true) },
                         onContinue = { send(continueGen = true) },
+                    onSummarize = { summarizeMemory() },
+                    summarizing = summarizing,
+                        onSummarize = { summarizeMemory() },
+                        summarizing = summarizing,
                         deepThink = settings.deepThink,
                         webSearch = settings.webSearch,
                         onToggleThink = {
@@ -271,6 +329,8 @@ fun ChatScreen(
                     onSend = { send() },
                     onRegenerate = { send(regenerate = true) },
                     onContinue = { send(continueGen = true) },
+                    onSummarize = { summarizeMemory() },
+                    summarizing = summarizing,
                     deepThink = settings.deepThink,
                     webSearch = settings.webSearch,
                     onToggleThink = {
@@ -368,6 +428,8 @@ private fun ChatPane(
     onSend: () -> Unit,
     onRegenerate: () -> Unit,
     onContinue: () -> Unit,
+    onSummarize: () -> Unit,
+    summarizing: Boolean,
     deepThink: Boolean,
     webSearch: Boolean,
     onToggleThink: () -> Unit,
@@ -396,6 +458,10 @@ private fun ChatPane(
             CharacterAvatar(card, 28.dp)
             Spacer(Modifier.width(8.dp))
             Text(card.name, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            if (card.memory.isNotBlank()) {
+                Spacer(Modifier.width(6.dp))
+                Text("有记忆", color = Muted, fontSize = 9.5.sp)
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 if (deepThink) "深度思考 · 开" else "深度思考",
@@ -418,6 +484,16 @@ private fun ChatPane(
                     .clickable { onToggleSearch() }
                     .padding(horizontal = 8.dp, vertical = 5.dp),
             )
+            Text(
+                if (summarizing) "整理记忆…" else "记忆",
+                color = Muted,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onSummarize() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.width(4.dp))
             Text(
                 "继续",
                 color = Muted,
