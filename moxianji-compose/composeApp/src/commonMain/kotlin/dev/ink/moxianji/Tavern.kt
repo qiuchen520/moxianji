@@ -46,6 +46,17 @@ data class Lorebook(
     val entries: List<LoreEntry> = emptyList(),
 )
 
+/** 预设里的分层提示块（酒馆的 prompt + prompt_order + injection_depth）。 */
+data class PromptBlock(
+    val id: String,
+    val name: String,
+    val role: String = "system",
+    val content: String = "",
+    val depth: Int = 999,
+    val order: Int = 0,
+    val enabled: Boolean = true,
+)
+
 /** 预设：生成参数 + 系统提示。 */
 data class Preset(
     val id: String,
@@ -60,6 +71,7 @@ data class Preset(
     val presencePenalty: Float = 0f,
     val repetitionPenalty: Float = 1f,
     val systemPrompt: String = "",
+    val prompts: List<PromptBlock> = emptyList(),
     val builtin: Boolean = false,
 )
 
@@ -182,6 +194,12 @@ class TavernStore(private val store: LayoutStore) {
                     p.maxContext.toString(), p.frequencyPenalty.toString(),
                     p.presencePenalty.toString(), p.repetitionPenalty.toString(),
                     esc(p.systemPrompt), if (p.builtin) "1" else "0",
+                    p.prompts.joinToString("\u0002") { b ->
+                        listOf(
+                            b.id, esc(b.name), b.role, esc(b.content),
+                            b.depth.toString(), b.order.toString(), if (b.enabled) "1" else "0",
+                        ).joinToString("\u0001")
+                    },
                 ).joinToString("|")
             },
         )
@@ -255,6 +273,20 @@ class TavernStore(private val store: LayoutStore) {
                         presencePenalty = f[9].toFloatOrNull() ?: 0f,
                         repetitionPenalty = f[10].toFloatOrNull() ?: 1f,
                         systemPrompt = unesc(f[11]), builtin = f[12] == "1",
+                        prompts = if (f.size >= 14 && f[13].isNotBlank()) {
+                            f[13].split("\u0002").mapNotNull { block ->
+                                val p = block.split("\u0001")
+                                if (p.size < 7) null else PromptBlock(
+                                    id = p[0],
+                                    name = unesc(p[1]),
+                                    role = p[2],
+                                    content = unesc(p[3]),
+                                    depth = p[4].toIntOrNull() ?: 999,
+                                    order = p[5].toIntOrNull() ?: 0,
+                                    enabled = p[6] == "1",
+                                )
+                            }
+                        } else emptyList(),
                     ),
                 )
             }

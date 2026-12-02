@@ -78,6 +78,16 @@ object PromptLayering {
         if (character.scenario.isNotBlank()) add("场景：\n${character.scenario}")
         if (character.mesExample.isNotBlank()) add("对话示例：\n${character.mesExample}")
         val result = mutableListOf<LayeredMessage>()
+        preset?.prompts?.filter { it.enabled }?.forEach { block ->
+            result.add(
+                LayeredMessage(
+                    depth = block.depth.coerceAtLeast(0),
+                    order = block.order,
+                    role = block.role.ifBlank { "system" },
+                    content = macro(block.content, char, user),
+                ),
+            )
+        }
         if (blocks.isNotEmpty()) {
             result.add(LayeredMessage(999, 0, "system", blocks.joinToString("\n\n")))
         }

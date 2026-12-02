@@ -101,7 +101,7 @@ fun ChatScreen(
             if (history.isNotEmpty()) listState.animateScrollToItem(history.lastIndex)
         }
 
-        fun send(regenerate: Boolean = false) {
+        fun send(regenerate: Boolean = false, continueGen: Boolean = false) {
             val card = selected ?: return
             if (busy) return
             if (regenerate) {
@@ -109,7 +109,7 @@ fun ChatScreen(
                 if (history.isNotEmpty() && history.last().role == "assistant") {
                     chat.removeLast(card.id)
                 }
-            } else {
+            } else if (!continueGen) {
                 val text = input.trim()
                 if (text.isEmpty()) return
                 input = ""
@@ -133,10 +133,12 @@ fun ChatScreen(
                 char = snapshot.name,
                 user = settings.userName,
             )
+            val historyTurns = historyNow.map { ChatTurn(it.role, it.text) } +
+                if (continueGen) listOf(ChatTurn("user", "（接着上一句继续往下写，不要重复已经说过的内容）")) else emptyList()
             val messages = PromptLayering.build(
                 systemLayers = systemLayers,
                 lore = lore,
-                history = historyNow.map { ChatTurn(it.role, it.text) },
+                history = historyTurns,
             )
             val model = snapshot.model.ifBlank { settings.model }
             val body = chatRequestBodyRaw(
@@ -226,6 +228,8 @@ fun ChatScreen(
                         error = error,
                         onSend = { send() },
                         onRegenerate = { send(regenerate = true) },
+                    onContinue = { send(continueGen = true) },
+                        onContinue = { send(continueGen = true) },
                         deepThink = settings.deepThink,
                         webSearch = settings.webSearch,
                         onToggleThink = {
@@ -267,6 +271,7 @@ fun ChatScreen(
                     error = error,
                     onSend = { send() },
                     onRegenerate = { send(regenerate = true) },
+                    onContinue = { send(continueGen = true) },
                     deepThink = settings.deepThink,
                     webSearch = settings.webSearch,
                     onToggleThink = {
@@ -363,6 +368,7 @@ private fun ChatPane(
     error: String?,
     onSend: () -> Unit,
     onRegenerate: () -> Unit,
+    onContinue: () -> Unit,
     deepThink: Boolean,
     webSearch: Boolean,
     onToggleThink: () -> Unit,
@@ -413,7 +419,16 @@ private fun ChatPane(
                     .clickable { onToggleSearch() }
                     .padding(horizontal = 8.dp, vertical = 5.dp),
             )
-            Spacer(Modifier.width(8.dp))
+            Text(
+                "继续",
+                color = Muted,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onContinue() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.width(4.dp))
             Text(
                 "重新生成",
                 color = Muted,

@@ -317,6 +317,16 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
                         }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Chip("导出 JSON（复制）", false) {
+                        copyToClipboard(CharacterJson.export(draft))
+                    }
+                    Chip("从剪贴板导入", false) {
+                        CharacterJson.import(clipboardText(), draft.id.ifBlank { "c${tavern.characters.size + 1}" })
+                            ?.let { draft = it.copy(id = draft.id) }
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -554,7 +564,8 @@ private fun PresetsTab(tavern: TavernStore, onEdit: (Preset) -> Unit) {
 private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Unit) {
     var draft by remember { mutableStateOf(preset) }
     TavernDialog(onClose = onClose) {
-        Column(Modifier.height(480.dp)) {
+        LazyColumn(Modifier.height(520.dp)) {
+            item {
             Text("预设：${draft.name}", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(10.dp))
             TavernField("名字", draft.name) { draft = draft.copy(name = it) }
@@ -570,6 +581,66 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
             TavernField("系统提示", draft.systemPrompt, minHeight = 80) {
                 draft = draft.copy(systemPrompt = it)
             }
+            Text("分层提示块（depth 越大越靠前，同 depth 按 order）", color = Muted, fontSize = 10.5.sp)
+            Spacer(Modifier.height(6.dp))
+            draft.prompts.forEach { block ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFF7F7F7))
+                        .padding(10.dp)
+                        .padding(bottom = 2.dp),
+                ) {
+                    TavernField("块名字", block.name) { text ->
+                        draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(name = text) else it })
+                    }
+                    TavernField("内容（可用 {{char}} {{user}}）", block.content, minHeight = 60) { text ->
+                        draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(content = text) else it })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            TavernField("depth", block.depth.toString()) { text ->
+                                val depth = text.toIntOrNull() ?: block.depth
+                                draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(depth = depth) else it })
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            TavernField("order", block.order.toString()) { text ->
+                                val order = text.toIntOrNull() ?: block.order
+                                draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(order = order) else it })
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            TavernField("角色", block.role) { text ->
+                                draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(role = text) else it })
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Chip(if (block.enabled) "启用" else "停用", block.enabled) {
+                            draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(enabled = !it.enabled) else it })
+                        }
+                        Chip("删除", false) {
+                            draft = draft.copy(prompts = draft.prompts.filter { it.id != block.id })
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Chip("＋ 加提示块", false) {
+                draft = draft.copy(
+                    prompts = draft.prompts + PromptBlock(
+                        id = "b${draft.prompts.size + 1}",
+                        name = "新提示块",
+                        content = "",
+                        depth = 999,
+                        order = draft.prompts.size,
+                    ),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -598,6 +669,8 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
                             .padding(horizontal = 10.dp, vertical = 10.dp),
                     )
                 }
+            }
+            Spacer(Modifier.height(12.dp))
             }
         }
     }

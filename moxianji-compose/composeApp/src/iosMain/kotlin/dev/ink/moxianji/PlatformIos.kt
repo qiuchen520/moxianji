@@ -37,3 +37,6 @@ actual suspend fun streamChat(
 actual fun copyToClipboard(text: String) {
     platform.UIKit.UIPasteboard.generalPasteboard.string = text
 }
+
+actual fun clipboardText(): String =
+    platform.UIKit.UIPasteboard.generalPasteboard.string ?: ""

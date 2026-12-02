@@ -12,3 +12,6 @@ expect fun closeApp()
 
 /** 复制文本到系统剪贴板。 */
 expect fun copyToClipboard(text: String)
+
+/** 读取剪贴板文本（导入角色卡用）。 */
+expect fun clipboardText(): String

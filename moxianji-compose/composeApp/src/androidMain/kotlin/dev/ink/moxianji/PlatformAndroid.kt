@@ -100,3 +100,10 @@ actual fun copyToClipboard(text: String) {
         as android.content.ClipboardManager
     manager.setPrimaryClip(android.content.ClipData.newPlainText("moxianji", text))
 }
+
+actual fun clipboardText(): String {
+    val activity = currentActivity ?: return ""
+    val manager = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+        as android.content.ClipboardManager
+    return manager.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: ""
+}
