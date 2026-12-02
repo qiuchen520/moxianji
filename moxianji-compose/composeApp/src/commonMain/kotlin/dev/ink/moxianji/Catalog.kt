@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StickyNote2
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,6 +38,7 @@ val AppCatalog: List<AppInfo> = listOf(
     AppInfo("calculator", "计算器", Icons.Outlined.Calculate, Color(0xFF2F7D6E)),
     AppInfo("notes", "便签", Icons.Outlined.StickyNote2, Color(0xFFC08A2E)),
     AppInfo("files", "文件", Icons.Outlined.FolderOpen, Color(0xFF5B6B8C)),
+    AppInfo("store", "应用商场", Icons.Outlined.Storefront, Color(0xFF3D4A5C)),
     AppInfo("widget.clock", "时钟", Icons.Outlined.Schedule, Color(0xFF22262B), isWidget = true),
     AppInfo("widget.quote", "诗句", Icons.Outlined.MenuBook, Color(0xFFA8443E), isWidget = true),
 )

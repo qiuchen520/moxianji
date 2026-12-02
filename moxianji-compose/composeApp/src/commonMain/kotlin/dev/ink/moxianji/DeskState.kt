@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateListOf
 class DeskState(private val store: LayoutStore) {
     val items = mutableStateListOf<DeskItem>()
     val dock = mutableStateListOf<String>()
+    /** 应用商场里「删除」的内置应用：不显示在桌面，但随时能装回来。 */
+    val hidden = mutableStateListOf<String>()
     var cols = 5
         private set
     var rows = 4
@@ -17,6 +19,7 @@ class DeskState(private val store: LayoutStore) {
     private var seq = 0
 
     init {
+        store.get("hidden")?.split(",")?.filter { it.isNotBlank() }?.let { hidden.addAll(it) }
         val saved = decodeLayout(store.get("desktop"))
         if (saved != null) {
             cols = saved.cols
@@ -72,19 +75,59 @@ class DeskState(private val store: LayoutStore) {
     private fun seed() {
         items.add(DeskItem("w0", "widget.clock", page = 0, col = 0, row = 0, spanX = 2, spanY = 1))
         items.add(DeskItem("w1", "widget.quote", page = 0, col = 2, row = 0, spanX = 2, spanY = 1))
-        listOf("chat", "characters", "gallery", "diary", "settings").forEachIndexed { i, appId ->
-            items.add(DeskItem("i$i", appId, page = 0, col = i, row = 1))
+        var id = 0
+        for (info in AppCatalog.filter { !it.isWidget && !hidden.contains(it.appId) }) {
+            var placed = false
+            for (page in 0 until PAGES) {
+                val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
+                items.add(DeskItem(nextId(), info.appId, page, cell.col, cell.row))
+                placed = true
+                break
+            }
+            if (!placed) break
         }
     }
 
+    fun persistHidden() {
+        store.put("hidden", hidden.joinToString(","))
+    }
+
+    /** 应用商场「安装」：从隐藏里拿出来，放到第一个空位。 */
+    fun install(appId: String) {
+        syncView()
+        hidden.remove(appId)
+        persistHidden()
+        if (items.any { it.appId == appId } || dock.contains(appId)) {
+            persist()
+            return
+        }
+        for (page in 0 until PAGES) {
+            val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
+            items.add(DeskItem(nextId(), appId, page, cell.col, cell.row))
+            break
+        }
+        persist()
+    }
+
+    /** 应用商场「删除」：从桌面和 dock 撤掉，但不丢，随时能装回来。 */
+    fun uninstall(appId: String) {
+        syncView()
+        items.removeAll { it.appId == appId }
+        dock.remove(appId)
+        if (!hidden.contains(appId)) hidden.add(appId)
+        persistHidden()
+        persist()
+    }
+
     /** 从组件库加一个组件到第一个空位。 */
-    fun addWidget(appId: String): Boolean {
+    fun addWidget(appId: String, preferPage: Int = 0): Boolean {
         syncView()
         val spanX = 2
         val spanY = 1
-        for (page in 0 until PAGES) {
+        val order = listOf(preferPage) + (0 until PAGES).filter { it != preferPage }
+        for (page in order) {
             val cell = findFreeCell(items, page, spanX, spanY, cols, rows) ?: continue
-            items.add(DeskItem("i${seq++}", appId, page, cell.col, cell.row, spanX, spanY))
+            items.add(DeskItem(nextId(), appId, page, cell.col, cell.row, spanX, spanY))
             persist()
             return true
         }
@@ -97,11 +140,32 @@ class DeskState(private val store: LayoutStore) {
         val item = items.firstOrNull { it.id == id } ?: return
         items.removeAll { it.id == id }
         if (item.appId == FOLDER) {
-            item.children.forEach { if (!dock.contains(it)) dock.add(it) }
-        } else if (appInfo(item.appId)?.isWidget != true && !dock.contains(item.appId)) {
-            dock.add(item.appId)
+            // 文件夹拆开：成员回到桌面空位，放不下就进 dock
+            for (child in item.children) {
+                var placed = false
+                for (page in 0 until PAGES) {
+                    val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
+                    items.add(DeskItem(nextId(), child, page, cell.col, cell.row))
+                    placed = true
+                    break
+                }
+                if (!placed && !dock.contains(child)) dock.add(child)
+            }
+        } else if (appInfo(item.appId)?.isWidget == true) {
+            // 组件直接撤掉，可以从组件库再加
+        } else {
+            uninstall(item.appId)
+            return
         }
         persist()
+    }
+
+    /** 保证 id 不重复：以前用 size 起算，删过东西之后会撞上已有 id。 */
+    private fun nextId(): String {
+        while (true) {
+            val id = "i${seq++}"
+            if (items.none { it.id == id }) return id
+        }
     }
 
     private fun persist() {
@@ -169,7 +233,7 @@ class DeskState(private val store: LayoutStore) {
     private fun newItemFromEntry(entry: String, page: Int, col: Int, row: Int): DeskItem =
         if (isDockFolder(entry)) {
             DeskItem(
-                id = "i${seq++}",
+                id = nextId(),
                 appId = FOLDER,
                 page = page,
                 col = col,
@@ -177,7 +241,7 @@ class DeskState(private val store: LayoutStore) {
                 children = dockFolderChildren(entry),
             )
         } else {
-            DeskItem("i${seq++}", entry, page, col, row)
+            DeskItem(nextId(), entry, page, col, row)
         }
 
     /** 有东西被移走后把这一页压实，桌面上不会留下空档。 */
@@ -231,9 +295,38 @@ class DeskState(private val store: LayoutStore) {
         if (rest.isEmpty()) items.removeAt(index) else items[index] = folder.copy(children = rest)
         val cell = findFreeCell(items, folder.page, 1, 1, cols, rows)
         when {
-            cell != null -> items.add(DeskItem("i${seq++}", appId, folder.page, cell.col, cell.row))
+            cell != null -> items.add(DeskItem(nextId(), appId, folder.page, cell.col, cell.row))
             !dock.contains(appId) -> dock.add(appId)
         }
+        persist()
+    }
+
+    /** 从 dock 里的文件夹拿一个应用出来放桌面。 */
+    fun removeFromDockFolder(entry: String, appId: String) {
+        syncView()
+        val children = dockFolderChildren(entry).filter { it != appId }
+        val index = dock.indexOf(entry)
+        if (index >= 0) {
+            if (children.isEmpty()) dock.removeAt(index) else dock[index] = dockFolderEntry(children)
+        }
+        var placed = false
+        for (page in 0 until PAGES) {
+            val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
+            items.add(DeskItem(nextId(), appId, page, cell.col, cell.row))
+            placed = true
+            break
+        }
+        if (!placed && !dock.contains(appId)) dock.add(appId)
+        persist()
+    }
+
+    /** 放进 dock 文件夹（把桌面应用丢到 dock 文件夹上）。 */
+    fun addToDockFolder(entry: String, appId: String, itemId: String?) {
+        syncView()
+        val children = (dockFolderChildren(entry) + appId).distinct()
+        val index = dock.indexOf(entry)
+        if (index >= 0) dock[index] = dockFolderEntry(children)
+        if (itemId != null) items.removeAll { it.id == itemId } else dock.remove(appId)
         persist()
     }
 

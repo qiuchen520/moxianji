@@ -83,16 +83,22 @@ private data class DragInfo(
     val resizing: Boolean = false,
 )
 
+private data class OpenFolder(
+    val itemId: String?, // null = dock 里的文件夹
+    val dockEntry: String?,
+    val title: String,
+    val children: List<String>,
+)
+
 @Composable
-fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) -> Unit) {
-    val desk = remember { DeskState(store) }
+fun DesktopContent(clockText: String, desk: DeskState, onOpenApp: (String) -> Unit) {
     val pager = rememberPagerState(initialPage = 0) { PAGES }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
     val drag = remember { mutableStateOf<DragInfo?>(null) }
     val editing = remember { mutableStateOf(false) }
-    val openFolderId = remember { mutableStateOf<String?>(null) }
+    val openFolder = remember { mutableStateOf<OpenFolder?>(null) }
     val renameId = remember { mutableStateOf<String?>(null) }
     val renameText = remember { mutableStateOf("") }
     val pickerOpen = remember { mutableStateOf(false) }
@@ -206,17 +212,20 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
             }
             val bounds = if (pagerFrame.value.width > 0f) pagerFrame.value else rootFrame.value
             val page = pager.currentPage
-            // 拖到页面左右边缘 = 松手放到隔壁页；拖动过程中不做翻页动画（会和拖拽抢事件）
+            // 拖到页面左右边缘 = 立即切到隔壁页（实时翻页），落点按新页算
             val flip = when {
                 pos.x < bounds.left + edge && page > 0 -> -1
                 pos.x > bounds.right - edge && page < PAGES - 1 -> 1
                 else -> 0
             }
             val targetPage = (page + flip).coerceIn(0, PAGES - 1)
+            if (flip != 0 && cur.flip != flip) {
+                scope.launch { pager.scrollToPage(targetPage) }
+            }
             val overDock = dockFrame.value.contains(pos)
             val target =
-                if (overDock || flip != 0) null
-                else cellAt(pos, page, cur.spanX, cur.spanY, cur.itemId)
+                if (overDock) null
+                else cellAt(pos, targetPage, cur.spanX, cur.spanY, cur.itemId)
             drag.value = cur.copy(
                 pos = pos,
                 moved = moved,
@@ -244,16 +253,29 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
             }
             if (info.overDock && info.spanX == 1 && info.spanY == 1) {
                 val index = dockIndexAt(info.pos.x)
+                val entry = desk.dock.getOrNull(index)
+                if (entry != null && isDockFolder(entry) && info.itemId != null &&
+                    info.appId != FOLDER
+                ) {
+                    desk.addToDockFolder(entry, info.appId, info.itemId)
+                    return
+                }
                 if (info.itemId == null) desk.reorderDock(info.appId, index)
                 else desk.moveToDock(info.appId, index, info.itemId)
                 return
             }
-            if (info.flip != 0) {
-                // 拖到页面边缘松手：放到隔壁页第一个空位，然后翻过去
-                val page = info.targetPage
-                if (info.itemId == null) desk.moveFromDockAnywhere(info.appId, page)
-                else desk.placeAnywhere(info.itemId, page)
-                scope.launch { pager.animateScrollToPage(page) }
+            if (info.itemId == null && !info.moved && info.overDock) {
+                // 点 dock 图标（没拖动）：打开应用或文件夹
+                if (isDockFolder(info.appId)) {
+                    openFolder.value = OpenFolder(
+                        itemId = null,
+                        dockEntry = info.appId,
+                        title = "文件夹",
+                        children = dockFolderChildren(info.appId),
+                    )
+                } else {
+                    onOpenApp(info.appId)
+                }
                 return
             }
             if (info.target == null) {
@@ -386,8 +408,16 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                                 editing = editing.value,
                                 clockText = clockText,
                                 onTap = {
-                                    if (item.appId == FOLDER) openFolderId.value = item.id
-                                    else if (appInfo(item.appId)?.isWidget != true) onOpenApp(item.appId)
+                                    if (item.appId == FOLDER) {
+                                        openFolder.value = OpenFolder(
+                                            itemId = item.id,
+                                            dockEntry = null,
+                                            title = item.title.ifBlank { "文件夹" },
+                                            children = item.children,
+                                        )
+                                    } else if (appInfo(item.appId)?.isWidget != true) {
+                                        onOpenApp(item.appId)
+                                    }
                                 },
                                 onDelete = { desk.removeItem(item.id) },
                             )
@@ -589,14 +619,14 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
             }
         }
 
-        // 打开文件夹
-        val opened = openFolderId.value?.let { id -> desk.viewFor().firstOrNull { it.id == id } }
+        // 打开文件夹（桌面上的和 dock 里的都走这里）
+        val opened = openFolder.value
         if (opened != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color(0x2216181B))
-                    .pointerInput(Unit) { detectTapGestures { openFolderId.value = null } },
+                    .pointerInput(Unit) { detectTapGestures { openFolder.value = null } },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
@@ -616,12 +646,12 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                openFolderId.value = null
-                                renameId.value = opened.id
+                            .clickable(enabled = opened.itemId != null) {
+                                openFolder.value = null
+                                renameId.value = opened.itemId
                                 renameText.value = opened.title
                             }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                     Spacer(Modifier.height(16.dp))
                     val rowCount = (opened.children.size + 2) / 3
@@ -640,8 +670,16 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                                                 onDragStart = { },
                                                 onDrag = { change, _ -> change.consume() },
                                                 onDragEnd = {
-                                                    desk.removeFromFolder(opened.id, appId)
-                                                    openFolderId.value = null
+                                                    val folderId = opened.itemId
+                                                    val dockEntry = opened.dockEntry
+                                                    when {
+                                                        folderId != null ->
+                                                            desk.removeFromFolder(folderId, appId)
+
+                                                        dockEntry != null ->
+                                                            desk.removeFromDockFolder(dockEntry, appId)
+                                                    }
+                                                    openFolder.value = null
                                                 },
                                             )
                                         },
@@ -747,7 +785,7 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable {
-                                    desk.addWidget(info.appId)
+                                    desk.addWidget(info.appId, pager.currentPage)
                                     pickerOpen.value = false
                                 }
                                 .padding(vertical = 8.dp),
@@ -1063,7 +1101,7 @@ private fun DockFolderIcon(children: List<String>, dimmed: Boolean) {
 }
 
 @Composable
-private fun PickerIcon(info: AppInfo) {
+internal fun PickerIcon(info: AppInfo) {
     Box(
         modifier = Modifier
             .size(40.dp)

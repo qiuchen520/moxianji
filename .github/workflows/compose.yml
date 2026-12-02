@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.4.7-compose
-          name: 墨线机 v0.4.7（Compose 版）
+          tag_name: v0.4.8-compose
+          name: 墨线机 v0.4.8（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -72,7 +72,10 @@ jobs:
             - 修：从文件夹拖出的应用会堆在文件夹身上；打开应用时还能点到背后桌面
             - 修：文件夹 1×1 现在就是应用图标大小（之前撑满整格），名字不再被裁一半
             - 修：拖应用进 dock 时桌面不再瞬间重排；时钟组件占多大就画多大（编辑模式可拉角改尺寸）
-            - 跨页拖拽改为松手放置后自动翻页；文件夹可进 dock；点文件夹标题改名；新增天气/音乐/相机/计算器/便签/文件
+            - 实时翻页：拖到页面边缘立即切页
+            - 组件库放到当前页；dock 文件夹可点开、可拖出成员、可接应用
+            - 叉号直接删除应用并收进「应用商场」，可随时装回来
+            - 修：占位 id 重复导致拖一个另一个消失/错位
             - 修：长按手势和拖拽抢事件导致的拖动异常；拖动前先把布局落地，图标不再乱跳
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。

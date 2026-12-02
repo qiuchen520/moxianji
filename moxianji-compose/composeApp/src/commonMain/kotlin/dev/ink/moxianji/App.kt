@@ -28,13 +28,15 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun App(clockText: String, store: LayoutStore) {
     val settings = remember { AppSettings(store) }
+    val desk = remember { DeskState(store) }
     var openApp by remember { mutableStateOf<String?>(null) }
     MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) {
         Box(Modifier.fillMaxSize().background(Wallpaper)) {
-            DesktopContent(clockText, store) { appId -> openApp = appId }
+            DesktopContent(clockText, desk) { appId -> openApp = appId }
             when (openApp) {
                 "settings" -> SettingsPage(settings) { openApp = null }
                 "chat" -> ChatPage(settings) { openApp = null }
+                "store" -> StorePage(desk) { openApp = null }
                 null -> Unit
                 else -> PlaceholderPage(openApp ?: "", openApp == "chat") { openApp = null }
             }

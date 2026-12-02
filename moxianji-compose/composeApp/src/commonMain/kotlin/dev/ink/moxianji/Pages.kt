@@ -271,3 +271,43 @@ fun ChatPage(settings: AppSettings, onBack: () -> Unit) {
         }
     }
 }
+
+/** 应用商场：内置应用的管理（安装 = 放回桌面，删除 = 从桌面撤掉）。 */
+@Composable
+fun StorePage(desk: DeskState, onBack: () -> Unit) {
+    PageScrim {
+        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp)) {
+            PageHeader("应用商场", onBack)
+            Spacer(Modifier.height(12.dp))
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                items(AppCatalog.filter { !it.isWidget }) { info ->
+                    val installed = !desk.hidden.contains(info.appId)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PickerIcon(info)
+                        Spacer(Modifier.width(12.dp))
+                        Text(info.name, color = Ink, fontSize = 13.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (installed) "删除" else "安装",
+                            color = if (installed) Muted else Ink,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, Color(0xFFE4E4E4), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    if (installed) desk.uninstall(info.appId) else desk.install(info.appId)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
