@@ -204,32 +204,24 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                 }
                 return
             }
-            var page = if (cur.flip != 0) cur.targetPage else pager.currentPage
-            var flip = cur.flip
-            val bounds = pagerFrame.value
-            val root = if (bounds.width > 0f) bounds else rootFrame.value
-            when {
-                pos.x < root.left + edge && page > 0 -> if (flip >= 0) {
-                    flip = -1
-                    page -= 1
-                    scope.launch { pager.animateScrollToPage(page) }
-                }
-
-                pos.x > root.right - edge && page < PAGES - 1 -> if (flip <= 0) {
-                    flip = 1
-                    page += 1
-                    scope.launch { pager.animateScrollToPage(page) }
-                }
-
-                else -> flip = 0
+            val bounds = if (pagerFrame.value.width > 0f) pagerFrame.value else rootFrame.value
+            val page = pager.currentPage
+            // 拖到页面左右边缘 = 松手放到隔壁页；拖动过程中不做翻页动画（会和拖拽抢事件）
+            val flip = when {
+                pos.x < bounds.left + edge && page > 0 -> -1
+                pos.x > bounds.right - edge && page < PAGES - 1 -> 1
+                else -> 0
             }
+            val targetPage = (page + flip).coerceIn(0, PAGES - 1)
             val overDock = dockFrame.value.contains(pos)
-            val target = if (overDock) null else cellAt(pos, page, cur.spanX, cur.spanY, cur.itemId)
+            val target =
+                if (overDock || flip != 0) null
+                else cellAt(pos, page, cur.spanX, cur.spanY, cur.itemId)
             drag.value = cur.copy(
                 pos = pos,
                 moved = moved,
                 target = target,
-                targetPage = page,
+                targetPage = targetPage,
                 overDock = overDock,
                 flip = flip,
             )
@@ -251,16 +243,27 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                 }
             }
             if (info.overDock && info.spanX == 1 && info.spanY == 1) {
-                if (info.appId == FOLDER) return
                 val index = dockIndexAt(info.pos.x)
                 if (info.itemId == null) desk.reorderDock(info.appId, index)
                 else desk.moveToDock(info.appId, index, info.itemId)
                 return
             }
+            if (info.flip != 0) {
+                // 拖到页面边缘松手：放到隔壁页第一个空位，然后翻过去
+                val page = info.targetPage
+                if (info.itemId == null) desk.moveFromDockAnywhere(info.appId, page)
+                else desk.placeAnywhere(info.itemId, page)
+                scope.launch { pager.animateScrollToPage(page) }
+                return
+            }
             if (info.target == null) {
                 val under = itemAtWindow(info.pos, info.targetPage)
-                if (under != null && under.id != info.itemId) {
+                val canCombine = info.appId != FOLDER && !isDockFolder(info.appId)
+                if (under != null && under.id != info.itemId && canCombine) {
                     desk.combine(under.id, info.appId, info.itemId)
+                } else if (info.itemId == null) {
+                    // dock 里的文件夹落到桌面空位
+                    desk.moveFromDockAnywhere(info.appId, info.targetPage)
                 }
                 return
             }
@@ -496,9 +499,14 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                         for (slot in 0..desk.dock.size) {
                             if (hovering && slot == insertAt) DockPlaceholder()
                             if (slot == desk.dock.size) break
-                            val appId = desk.dock[slot]
-                            val info = appInfo(appId) ?: continue
-                            DockIcon(info, dimmed = fromDock && drop?.appId == appId)
+                            val entry = desk.dock[slot]
+                            val dimmed = fromDock && drop?.appId == entry
+                            if (isDockFolder(entry)) {
+                                DockFolderIcon(dockFolderChildren(entry), dimmed)
+                            } else {
+                                val info = appInfo(entry) ?: continue
+                                DockIcon(info, dimmed = dimmed)
+                            }
                         }
                     }
                 }
@@ -543,6 +551,17 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                     ),
             ) {
                 when {
+                    isDockFolder(floating.appId) -> FolderTile(
+                        children = dockFolderChildren(floating.appId),
+                        title = "",
+                        spanX = 1,
+                        spanY = 1,
+                        width = with(density) { wPx.toDp() },
+                        height = with(density) { hPx.toDp() },
+                        lifted = true,
+                        modifier = Modifier.align(Alignment.TopStart),
+                    )
+
                     floating.appId == FOLDER -> FolderTile(
                         children = folder?.children ?: emptyList(),
                         title = "",
@@ -595,6 +614,14 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                         color = Ink,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                openFolderId.value = null
+                                renameId.value = opened.id
+                                renameText.value = opened.title
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                     Spacer(Modifier.height(16.dp))
                     val rowCount = (opened.children.size + 2) / 3
@@ -726,7 +753,7 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AppIcon(info, size = 40.dp)
+                            PickerIcon(info)
                             Spacer(Modifier.width(12.dp))
                             Text(info.name, color = Ink, fontSize = 13.sp)
                         }
@@ -993,6 +1020,59 @@ private fun DockIcon(info: AppInfo, dimmed: Boolean = false) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(info.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(26.dp))
+    }
+}
+
+@Composable
+private fun DockFolderIcon(children: List<String>, dimmed: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .alpha(if (dimmed) 0.3f else 1f)
+            .clip(RoundedCornerShape(15.dp))
+            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF5F5F5))))
+            .border(1.dp, Color(0xFFE6E6E6), RoundedCornerShape(15.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (row in 0 until 2) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (col in 0 until 2) {
+                        val info = children.getOrNull(row * 2 + col)?.let { appInfo(it) }
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(SolidColor(Color(0xFFF1F1F1))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (info != null) {
+                                Icon(
+                                    info.icon,
+                                    contentDescription = null,
+                                    tint = Ink,
+                                    modifier = Modifier.size(11.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerIcon(info: AppInfo) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF7F7F7))))
+            .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(info.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
     }
 }
 

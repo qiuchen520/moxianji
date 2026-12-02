@@ -6,6 +6,9 @@ const val PAGES = 2
 /** 文件夹在 appId 上就是这个名字，里面装的是 children。 */
 const val FOLDER = "folder"
 
+/** dock 里存文件夹时用的前缀：folder:app1;app2 */
+const val FOLDER_PREFIX = "folder:"
+
 /** 桌面上的一个占位。dock 里的应用不在这里，避免同一个应用同时出现在两处。 */
 data class DeskItem(
     val id: String,
@@ -116,3 +119,10 @@ fun decodeLayout(raw: String?): SavedLayout? {
     }
     return SavedLayout(items, dock, cols, rows)
 }
+
+fun isDockFolder(entry: String): Boolean = entry.startsWith(FOLDER_PREFIX)
+
+fun dockFolderChildren(entry: String): List<String> =
+    entry.removePrefix(FOLDER_PREFIX).split(";").filter { it.isNotBlank() }
+
+fun dockFolderEntry(children: List<String>): String = FOLDER_PREFIX + children.joinToString(";")
