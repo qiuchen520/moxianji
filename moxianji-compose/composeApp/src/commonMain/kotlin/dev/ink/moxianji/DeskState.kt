@@ -30,6 +30,16 @@ class DeskState(private val store: LayoutStore) {
             seed()
         }
         seq = items.size + dock.size + 1
+        // 老版本存过的脏数据：id 可能重复（拖一个另一个跟着动）、应用可能在桌面和 dock 各有一份
+        val seen = mutableSetOf<String>()
+        for (i in items.indices) {
+            if (!seen.add(items[i].id)) items[i] = items[i].copy(id = nextId())
+        }
+        val dockSeen = mutableSetOf<String>()
+        val cleanedDock = dock.toList().filter { dockSeen.add(it) }
+        dock.clear()
+        dock.addAll(cleanedDock)
+        if (items.isNotEmpty() || dock.isNotEmpty()) persist()
     }
 
     /**
@@ -293,10 +303,14 @@ class DeskState(private val store: LayoutStore) {
         val folder = items[index]
         val rest = folder.children - appId
         if (rest.isEmpty()) items.removeAt(index) else items[index] = folder.copy(children = rest)
-        val cell = findFreeCell(items, folder.page, 1, 1, cols, rows)
-        when {
-            cell != null -> items.add(DeskItem(nextId(), appId, folder.page, cell.col, cell.row))
-            !dock.contains(appId) -> dock.add(appId)
+        // 桌面上已经有这个应用的话就只从文件夹里拿掉，绝不再复制一份
+        val exists = items.any { it.appId == appId && it.appId != FOLDER } || dock.contains(appId)
+        if (!exists) {
+            val cell = findFreeCell(items, folder.page, 1, 1, cols, rows)
+            when {
+                cell != null -> items.add(DeskItem(nextId(), appId, folder.page, cell.col, cell.row))
+                else -> dock.add(appId)
+            }
         }
         persist()
     }
@@ -309,14 +323,17 @@ class DeskState(private val store: LayoutStore) {
         if (index >= 0) {
             if (children.isEmpty()) dock.removeAt(index) else dock[index] = dockFolderEntry(children)
         }
-        var placed = false
-        for (page in 0 until PAGES) {
-            val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
-            items.add(DeskItem(nextId(), appId, page, cell.col, cell.row))
-            placed = true
-            break
+        val exists = items.any { it.appId == appId && it.appId != FOLDER } || dock.contains(appId)
+        if (!exists) {
+            var placed = false
+            for (page in 0 until PAGES) {
+                val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
+                items.add(DeskItem(nextId(), appId, page, cell.col, cell.row))
+                placed = true
+                break
+            }
+            if (!placed) dock.add(appId)
         }
-        if (!placed && !dock.contains(appId)) dock.add(appId)
         persist()
     }
 
