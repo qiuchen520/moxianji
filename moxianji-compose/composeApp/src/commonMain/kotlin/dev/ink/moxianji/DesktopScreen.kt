@@ -61,6 +61,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -81,7 +84,8 @@ private data class DragInfo(
     val startPos: Offset,
     val moved: Boolean = false,
     val resizing: Boolean = false,
-    val edgeTicks: Int = 0,
+    val edgeSince: TimeMark? = null,
+    val createPage: Boolean = false,
 )
 
 private data class OpenFolder(
@@ -222,30 +226,34 @@ fun DesktopContent(
             // 拖到页面左右边缘：停一会儿就翻页；已经在最后一页就往右加一页
             val atLeft = pos.x < bounds.left + edge
             val atRight = pos.x > bounds.right - edge
-            var ticks = if (atLeft || atRight) cur.edgeTicks + 1 else 0
+            var edgeSince = cur.edgeSince
             var targetPage = page
             var flip = 0
-            if (ticks >= 8) {
-                ticks = 0
-                when {
-                    atRight && page < desk.pageCount - 1 -> {
-                        flip = 1
-                        targetPage = page + 1
-                        scope.launch { pager.animateScrollToPage(targetPage) }
-                    }
+            var createPage = false
+            if (atLeft || atRight) {
+                if (edgeSince == null) {
+                    edgeSince = TimeSource.Monotonic.markNow()
+                } else if (edgeSince!!.elapsedNow() > 700.milliseconds) {
+                    when {
+                        atRight && page < desk.pageCount - 1 -> {
+                            flip = 1
+                            targetPage = page + 1
+                            scope.launch { pager.animateScrollToPage(targetPage) }
+                            edgeSince = null
+                        }
 
-                    atRight -> {
-                        desk.addPage()
-                        targetPage = desk.pageCount - 1
-                        scope.launch { pager.animateScrollToPage(targetPage) }
-                    }
-
-                    atLeft && page > 0 -> {
-                        flip = -1
-                        targetPage = page - 1
-                        scope.launch { pager.animateScrollToPage(targetPage) }
+                        // 已经在最后一页：先提示，松手才真的建页
+                        atRight -> createPage = true
+                        atLeft && page > 0 -> {
+                            flip = -1
+                            targetPage = page - 1
+                            scope.launch { pager.animateScrollToPage(targetPage) }
+                            edgeSince = null
+                        }
                     }
                 }
+            } else {
+                edgeSince = null
             }
             val overDock = dockFrame.value.contains(pos)
             val target =
@@ -258,7 +266,8 @@ fun DesktopContent(
                 targetPage = targetPage,
                 overDock = overDock,
                 flip = flip,
-                edgeTicks = ticks,
+                edgeSince = edgeSince,
+                createPage = createPage,
             )
         }
 
@@ -267,6 +276,14 @@ fun DesktopContent(
             drag.value = null
             if (info.resizing) {
                 info.itemId?.let { desk.resizeItem(it, info.spanX, info.spanY) }
+                return
+            }
+            if (info.createPage) {
+                desk.addPage()
+                val newPage = desk.pageCount - 1
+                if (info.itemId == null) desk.moveFromDockAnywhere(info.appId, newPage)
+                else desk.placeAnywhere(info.itemId, newPage)
+                scope.launch { pager.animateScrollToPage(newPage) }
                 return
             }
             if (info.itemId != null && !info.moved) {
@@ -316,9 +333,18 @@ fun DesktopContent(
                 return
             }
             val target = info.target
-            if (info.itemId == null) desk.moveFromDock(info.appId, info.targetPage, target.col, target.row)
-            else desk.moveItem(info.itemId, info.targetPage, target.col, target.row)
-            desk.trimEmptyPages(info.targetPage)
+            val ok = if (info.itemId == null) {
+                desk.moveFromDock(info.appId, info.targetPage, target.col, target.row)
+            } else {
+                desk.moveItem(info.itemId, info.targetPage, target.col, target.row)
+            }
+            if (!ok) {
+                if (info.itemId == null) desk.moveFromDockAnywhere(info.appId, info.targetPage)
+                else desk.placeAnywhere(info.itemId, info.targetPage)
+            }
+            desk.trimEmptyPages()
+            val lastPage = desk.pageCount - 1
+            if (pager.currentPage > lastPage) scope.launch { pager.animateScrollToPage(lastPage) }
         }
 
         Column(
@@ -645,6 +671,18 @@ fun DesktopContent(
                         modifier = Modifier.align(Alignment.TopStart),
                     )
                 }
+            }
+        }
+
+        if (drag.value?.createPage == true) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Ink.copy(alpha = 0.88f))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            ) {
+                Text("松手新建一页", color = Color.White, fontSize = 12.sp)
             }
         }
 

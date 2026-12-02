@@ -47,6 +47,7 @@ class DeskState(private val store: LayoutStore) {
         dock.clear()
         dock.addAll(cleanedDock)
         if (items.isNotEmpty() || dock.isNotEmpty()) persist()
+        trimEmptyPages()
     }
 
     /**
@@ -183,15 +184,14 @@ class DeskState(private val store: LayoutStore) {
         persist()
     }
 
-    /** 松手后把「没人用」的末尾页收掉，至少留一页。 */
-    fun trimEmptyPages(activePage: Int) {
-        while (pageCount > 1) {
-            val last = pageCount - 1
-            if (last == activePage) break
-            if (items.any { it.page == last }) break
-            pageCount = last
+    /** 空页自动消失：末尾没有应用的页收掉，至少留一页。 */
+    fun trimEmptyPages() {
+        var changed = false
+        while (pageCount > 1 && !pageHasItems(pageCount - 1)) {
+            pageCount -= 1
+            changed = true
         }
-        persist()
+        if (changed) persist()
     }
 
     /** 一页上有没有东西。 */
