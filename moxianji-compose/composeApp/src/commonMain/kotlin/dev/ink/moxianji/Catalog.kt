@@ -3,9 +3,9 @@ package dev.ink.moxianji
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.StickyNote2
-import androidx.compose.material.icons.outlined.Web
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -32,4 +32,4 @@ fun iconForWidget(kind: String): ImageVector = when (kind) {
     else -> Icons.Outlined.StickyNote2
 }
 
-fun iconForApp(): ImageVector = Icons.Outlined.Web
+fun iconForApp(): ImageVector = Icons.Outlined.Code

@@ -388,21 +388,15 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp)) {
             PageHeader("应用商场", onBack)
             Spacer(Modifier.height(12.dp))
-            val customApps = LocalAppEnv.current.custom.apps
+            val env = LocalAppEnv.current
+            val customApps = env.custom.apps
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 items(customApps) { app ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PickerIcon(
-                            AppInfo(
-                                "html.${app.id}",
-                                app.name,
-                                androidx.compose.material.icons.Icons.Outlined.Web,
-                                Ink,
-                            ),
-                        )
+                        PickerIcon(AppInfo("html.${app.id}", app.name, iconForApp(), Ink))
                         Spacer(Modifier.width(12.dp))
                         Text(app.name + "（小墨造的）", color = Ink, fontSize = 13.sp)
                         Spacer(Modifier.weight(1f))
@@ -415,7 +409,7 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
                                 .clip(RoundedCornerShape(12.dp))
                                 .border(1.dp, Color(0xFFE4E4E4), RoundedCornerShape(12.dp))
                                 .clickable {
-                                    LocalAppEnv.current.custom.removeApp(app.id)
+                                    env.custom.removeApp(app.id)
                                     desk.uninstall("html.${app.id}")
                                 }
                                 .padding(horizontal = 14.dp, vertical = 6.dp),
