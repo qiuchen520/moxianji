@@ -283,8 +283,6 @@ fun ChatScreen(
                         onSend = { send() },
                         onRegenerate = { send(regenerate = true) },
                         onContinue = { send(continueGen = true) },
-                    onSummarize = { summarizeMemory() },
-                    summarizing = summarizing,
                         onSummarize = { summarizeMemory() },
                         summarizing = summarizing,
                         deepThink = settings.deepThink,
