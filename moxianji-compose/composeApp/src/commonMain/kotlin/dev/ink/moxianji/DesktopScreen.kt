@@ -544,6 +544,8 @@ fun DesktopContent(clockText: String, store: LayoutStore, onOpenApp: (String) ->
                     floating.appId == FOLDER -> FolderTile(
                         children = folder?.children ?: emptyList(),
                         title = "",
+                        spanX = floating.spanX,
+                        spanY = floating.spanY,
                         width = with(density) { wPx.toDp() },
                         height = with(density) { hPx.toDp() },
                         lifted = true,
@@ -763,6 +765,8 @@ private fun DeskItemView(
             item.appId == FOLDER -> FolderTile(
                 children = item.children,
                 title = item.title.ifBlank { "文件夹" },
+                spanX = item.spanX,
+                spanY = item.spanY,
                 width = cellW * item.spanX + GapX * (item.spanX - 1),
                 height = cellH * item.spanY + GapY * (item.spanY - 1),
                 lifted = false,
@@ -822,6 +826,8 @@ private fun DeskItemView(
 private fun FolderTile(
     children: List<String>,
     title: String,
+    spanX: Int,
+    spanY: Int,
     width: Dp,
     height: Dp,
     lifted: Boolean,
@@ -829,11 +835,10 @@ private fun FolderTile(
     modifier: Modifier = Modifier,
 ) {
     val labelH = if (title.isBlank()) 0.dp else 18.dp
-    val tileH = height - labelH
-    // 1×1 时和应用图标一样大；放大之后才铺满占位
-    val fill = width > iconSize + 1.dp || tileH > iconSize + 1.dp
+    // 只有 1×1 才和应用图标一样大；拉大之后才铺满占位
+    val fill = spanX > 1 || spanY > 1
     val boxW = if (fill) width else iconSize
-    val boxH = if (fill) tileH else iconSize
+    val boxH = if (fill) height - labelH else iconSize
     val side = minOf(boxW, boxH)
     val pad = side * 0.08f
     val gap = side * 0.06f
