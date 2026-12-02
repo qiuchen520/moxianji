@@ -181,6 +181,21 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 520.dp)) {
+                    Text("服务商模板（只填地址和模型，密钥自己填）", color = Muted, fontSize = 10.5.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((label, base, model) in listOf(
+                            Triple("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
+                            Triple("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+                            Triple("本机 Ollama", "http://127.0.0.1:11434/v1", "llama3.1"),
+                        )) {
+                            OptionChip(label, settings.apiBase.contains(base.substringAfter("://").substringBefore("/"))) {
+                                settings.apiBase = base
+                                settings.model = model
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
                     Field("接口地址", settings.apiBase, { settings.apiBase = it })
                     Field("密钥", settings.apiKey, { settings.apiKey = it }, secret = true)
                     Field("模型", settings.model, { settings.model = it })

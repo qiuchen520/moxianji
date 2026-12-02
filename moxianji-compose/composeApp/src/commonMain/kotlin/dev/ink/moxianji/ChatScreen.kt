@@ -158,9 +158,11 @@ fun ChatScreen(
         fun send(regenerate: Boolean = false, continueGen: Boolean = false) {
             val card = selected ?: return
             if (busy) return
+            var previousVariant: StoredMessage? = null
             if (regenerate) {
                 val history = chat.messages(card.id)
                 if (history.isNotEmpty() && history.last().role == "assistant") {
+                    previousVariant = history.last()
                     chat.removeLast(card.id)
                 }
             } else if (!continueGen) {
@@ -229,6 +231,14 @@ fun ChatScreen(
                     // 收完再切成几条短气泡，一条条发出去，像真人发消息
                     val finalText = chat.messages(snapshot.id).lastOrNull()?.text.orEmpty()
                     val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
+                    val previous = previousVariant
+                    if (previous != null) {
+                        chat.removeLast(snapshot.id)
+                        val variants = (previous.variants.ifEmpty { listOf(previous.text) }) + cleaned
+                        chat.appendWithVariants(snapshot.id, "assistant", variants, variants.lastIndex)
+                        chat.flush(snapshot.id)
+                        return@launch
+                    }
                     val bubbles = TextSlicing.splitBubbles(cleaned, settings.bubbleCount.coerceIn(1, 5))
                     if (bubbles.size > 1) {
                         chat.replace(snapshot.id, chat.messages(snapshot.id).dropLast(1) +
@@ -299,6 +309,14 @@ fun ChatScreen(
                         modifier = Modifier.weight(1f),
                         onCopy = { copyToClipboard(it) },
                         onDeleteMessage = { index -> chat.removeAt(card.id, index) },
+                    onSelectVariant = { index, variant ->
+                        chat.selectVariant(card.id, index, variant)
+                    },
+                    onClearChat = { chat.clear(card.id) },
+                        onSelectVariant = { index, variant ->
+                            chat.selectVariant(card.id, index, variant)
+                        },
+                        onClearChat = { chat.clear(card.id) },
                     )
                 } else {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -344,6 +362,10 @@ fun ChatScreen(
                     onBack = { selectedId = null },
                     onCopy = { copyToClipboard(it) },
                     onDeleteMessage = { index -> chat.removeAt(card.id, index) },
+                    onSelectVariant = { index, variant ->
+                        chat.selectVariant(card.id, index, variant)
+                    },
+                    onClearChat = { chat.clear(card.id) },
                 )
             }
         }
@@ -437,6 +459,8 @@ private fun ChatPane(
     onBack: (() -> Unit)? = null,
     onCopy: (String) -> Unit = {},
     onDeleteMessage: (Int) -> Unit = {},
+    onSelectVariant: (Int, Int) -> Unit = { _, _ -> },
+    onClearChat: () -> Unit = {},
 ) {
     var menuIndex by remember { mutableStateOf<Int?>(null) }
     Column(modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -483,6 +507,16 @@ private fun ChatPane(
                     .padding(horizontal = 8.dp, vertical = 5.dp),
             )
             Text(
+                "清空",
+                color = Muted,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onClearChat() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
                 if (summarizing) "整理记忆…" else "记忆",
                 color = Muted,
                 fontSize = 11.sp,
@@ -528,22 +562,63 @@ private fun ChatPane(
                         CharacterAvatar(card, 26.dp)
                         Spacer(Modifier.width(6.dp))
                     }
-                    Box(
-                        Modifier
-                            .widthIn(max = 520.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .pointerInput(index) {
-                                detectTapGestures(onLongPress = { menuIndex = index })
+                    Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+                        Box(
+                            Modifier
+                                .widthIn(max = 520.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .pointerInput(index) {
+                                    detectTapGestures(onLongPress = { menuIndex = index })
+                                }
+                                .background(if (mine) Ink else Color.White)
+                                .border(
+                                    1.dp,
+                                    if (mine) Ink else Color(0xFFEDEDED),
+                                    RoundedCornerShape(18.dp),
+                                )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Text(msg.text, color = if (mine) Color.White else Ink, fontSize = 13.5.sp)
+                        }
+                        if (msg.variants.size > 1) {
+                            Row(
+                                Modifier.padding(top = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "‹",
+                                    color = Muted,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier
+                                        .clickable {
+                                            onSelectVariant(
+                                                index,
+                                                (msg.variantIndex - 1).coerceAtLeast(0),
+                                            )
+                                        }
+                                        .padding(horizontal = 6.dp),
+                                )
+                                Text(
+                                    "${msg.variantIndex + 1}/${msg.variants.size}",
+                                    color = Muted,
+                                    fontSize = 10.sp,
+                                )
+                                Text(
+                                    "›",
+                                    color = Muted,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier
+                                        .clickable {
+                                            onSelectVariant(
+                                                index,
+                                                (msg.variantIndex + 1)
+                                                    .coerceAtMost(msg.variants.size - 1),
+                                            )
+                                        }
+                                        .padding(horizontal = 6.dp),
+                                )
                             }
-                            .background(if (mine) Ink else Color.White)
-                            .border(
-                                1.dp,
-                                if (mine) Ink else Color(0xFFEDEDED),
-                                RoundedCornerShape(18.dp),
-                            )
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                    ) {
-                        Text(msg.text, color = if (mine) Color.White else Ink, fontSize = 13.5.sp)
+                        }
                     }
                 }
             }

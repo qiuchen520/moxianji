@@ -4,7 +4,16 @@ import dev.ink.moxianji.LayoutStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class StoredMessage(val role: String, val text: String)
+/**
+ * 一条消息。variants > 1 表示这条回复被重新生成过多次，可以左右翻版本（酒馆的 sweep）。
+ * text 永远等于 variants[variantIndex]。
+ */
+data class StoredMessage(
+    val role: String,
+    val text: String,
+    val variants: List<String> = listOf(text),
+    val variantIndex: Int = 0,
+)
 
 /** 持久化接口：先走键值存储，之后换成 SQLDelight 实现即可，UI/领域层不用改。 */
 interface ChatPersistence {
@@ -43,15 +52,29 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
     override fun load(conversationId: String): List<StoredMessage> {
         val raw = store.get(key(conversationId)) ?: return emptyList()
         return raw.lineSequence().filter { it.isNotBlank() }.mapNotNull { line ->
-            val f = line.split("|", limit = 2)
-            if (f.size < 2) null else StoredMessage(f[0], unesc(f[1]))
+            val f = line.split("|", limit = 3)
+            when {
+                f.size >= 3 -> {
+                    val variants = unesc(f[2]).split('\u0004').filter { it.isNotEmpty() }
+                    val index = (f[1].toIntOrNull() ?: 0).coerceIn(0, maxOf(0, variants.size - 1))
+                    if (variants.isEmpty()) null
+                    else StoredMessage(f[0], variants[index], variants, index)
+                }
+
+                f.size == 2 -> StoredMessage(f[0], unesc(f[1]))
+                else -> null
+            }
         }.toList()
     }
 
     override fun save(conversationId: String, messages: List<StoredMessage>) {
         store.put(
             key(conversationId),
-            messages.joinToString("\n") { "${it.role}|${esc(it.text)}" },
+            messages.joinToString("\n") {
+                val variants = if (it.variants.isEmpty()) listOf(it.text) else it.variants
+                val idx = it.variantIndex.coerceIn(0, variants.lastIndex)
+                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}"
+            },
         )
     }
 }
@@ -89,6 +112,40 @@ class ChatRepository(private val persistence: ChatPersistence) {
         if (items.isEmpty()) return
         items[items.lastIndex] = items.last().copy(text = text)
         if (persistNow) flush(conversationId) else publish()
+    }
+
+    /** 追加一条带多版本的消息（重新生成时把旧版本一起带上）。 */
+    fun appendWithVariants(conversationId: String, role: String, variants: List<String>, index: Int) {
+        val items = list(conversationId)
+        val list = variants.ifEmpty { listOf("") }
+        val safeIndex = index.coerceIn(0, list.lastIndex)
+        items.add(StoredMessage(role, list[safeIndex], list, safeIndex))
+        flush(conversationId)
+    }
+
+    /** 重新生成一条助手消息：保留旧版本，追加新版本并切到最新。 */
+    fun addVariant(conversationId: String, index: Int, text: String) {
+        val items = list(conversationId)
+        if (index !in items.indices) return
+        val current = items[index]
+        val variants = (if (current.variants.isEmpty()) listOf(current.text) else current.variants) + text
+        items[index] = current.copy(
+            text = text,
+            variants = variants,
+            variantIndex = variants.lastIndex,
+        )
+        flush(conversationId)
+    }
+
+    /** 左右切换消息版本。 */
+    fun selectVariant(conversationId: String, index: Int, variantIndex: Int) {
+        val items = list(conversationId)
+        if (index !in items.indices) return
+        val current = items[index]
+        if (current.variants.isEmpty()) return
+        val target = variantIndex.coerceIn(0, current.variants.lastIndex)
+        items[index] = current.copy(text = current.variants[target], variantIndex = target)
+        flush(conversationId)
     }
 
     fun removeAt(conversationId: String, index: Int) {
