@@ -25,3 +25,5 @@ actual fun HtmlViewer(html: String, modifier: Modifier) {
 actual fun closeApp() {
     currentActivity?.finish()
 }
+
+actual fun nowMillis(): Long = System.currentTimeMillis()

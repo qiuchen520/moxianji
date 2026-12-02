@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.6.1-compose
-          name: 墨线机 v0.6.1（Compose 版）
+          tag_name: v0.6.2-compose
+          name: 墨线机 v0.6.2（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -84,6 +84,7 @@ jobs:
             - 助手小墨：不可删除、可隐藏；可以让他造组件（```widget JSON）或 HTML 小应用（```html），会自动注册到桌面
             - 左缘右滑一次返回桌面，连划两次退出 App
             - 修：全屏手势层挡住桌面点击导致「点不动」；小墨独立成应用（不可删除、可隐藏）
+            - 新增原生「记忆」应用：候选箱 / 记忆库 / 归档、检索、标签（从 moraine 记忆工作台移植，全程应用内，无 WebView/外跳）
             - 修：长按手势和拖拽抢事件导致的拖动异常；拖动前先把布局落地，图标不再乱跳
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。

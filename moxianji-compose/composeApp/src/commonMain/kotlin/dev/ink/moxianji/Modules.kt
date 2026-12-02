@@ -3,6 +3,7 @@ package dev.ink.moxianji
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.MenuBook
@@ -36,6 +37,7 @@ data class AppEnv(
     val settings: AppSettings,
     val desk: DeskState,
     val custom: CustomStore,
+    val memory: MemoryStore,
 )
 
 val LocalAppEnv = compositionLocalOf<AppEnv> { error("AppEnv 没注入") }
@@ -85,6 +87,19 @@ private object XiaomoModule : MoXianModule {
     }
 }
 
+private object MemoryModule : MoXianModule {
+    override val id = "memory"
+    override val name = "记忆"
+    override val icon = Icons.Outlined.Psychology
+    override val tint = Color(0xFF4B5560)
+
+    @Composable
+    override fun Page(onBack: () -> Unit) {
+        val env = LocalAppEnv.current
+        MemoryScreen(env.memory, onBack)
+    }
+}
+
 private object ApiModule : MoXianModule {
     override val id = "api"
     override val name = "API"
@@ -126,6 +141,7 @@ object ModuleRegistry {
     val all: List<MoXianModule> = listOf(
         ChatModule,
         XiaomoModule,
+        MemoryModule,
         placeholder("characters", "角色", Icons.Outlined.PersonOutline, Color(0xFFD07A28)),
         placeholder("gallery", "相册", Icons.Outlined.PhotoLibrary, Color(0xFF6A4CC0)),
         placeholder("diary", "日记", Icons.Outlined.MenuBook, Color(0xFF2C8555)),

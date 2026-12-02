@@ -15,3 +15,5 @@ actual fun HtmlViewer(html: String, modifier: Modifier) {
 }
 
 actual fun closeApp() = Unit
+
+actual fun nowMillis(): Long = (platform.Foundation.NSDate().timeIntervalSince1970 * 1000).toLong()

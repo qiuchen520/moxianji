@@ -29,11 +29,12 @@ fun App(clockText: String, store: LayoutStore) {
     val settings = remember { AppSettings(store) }
     val desk = remember { DeskState(store) }
     val custom = remember { CustomStore(store) }
+    val memory = remember { MemoryStore(store) }
     var openApp by remember { mutableStateOf<String?>(null) }
     val baseDensity = LocalDensity.current
 
     CompositionLocalProvider(
-        LocalAppEnv provides AppEnv(settings, desk, custom),
+        LocalAppEnv provides AppEnv(settings, desk, custom, memory),
         LocalDensity provides Density(
             density = baseDensity.density,
             fontScale = baseDensity.fontScale * settings.fontScale,
