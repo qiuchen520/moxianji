@@ -3,6 +3,8 @@ package dev.ink.moxianji
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,10 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -33,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -110,30 +110,131 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, secr
     }
 }
 
-/** 机枢：接口地址 / 密钥 / 模型。 */
 @Composable
-fun SettingsPage(settings: AppSettings, onBack: () -> Unit) {
+private fun OptionChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) Ink else Color.White)
+            .border(1.dp, if (selected) Ink else Color(0xFFE4E4E4), RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.White else Ink,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+fun PlaceholderPage(name: String, onBack: () -> Unit) {
     PageScrim {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
-            PageHeader("机枢", onBack)
-        Spacer(Modifier.height(18.dp))
-        Column(Modifier.widthIn(max = 560.dp)) {
-            Field("接口地址", settings.apiBase, { settings.apiBase = it })
-            Field("密钥", settings.apiKey, { settings.apiKey = it }, secret = true)
-            Field("模型", settings.model, { settings.model = it })
-            Field("你的名字", settings.userName, { settings.userName = it })
-            Spacer(Modifier.height(6.dp))
+        Column(Modifier.fillMaxSize().padding(20.dp)) {
+            PageHeader(name, onBack)
+            Spacer(Modifier.height(8.dp))
+            Text("这个应用还没搬过来。", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+/** API：独立的模型接口配置应用。 */
+@Composable
+fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
+    PageScrim {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
+            PageHeader("API", onBack)
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.widthIn(max = 560.dp)) {
+                Field("接口地址", settings.apiBase, { settings.apiBase = it })
+                Field("密钥", settings.apiKey, { settings.apiKey = it }, secret = true)
+                Field("模型", settings.model, { settings.model = it })
+                Field("你的名字", settings.userName, { settings.userName = it })
+                Spacer(Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(Ink)
                         .clickable {
-                            settings.save()
+                            settings.saveApi()
                             onBack()
                         }
                         .padding(horizontal = 22.dp, vertical = 12.dp),
                 ) {
                     Text("保存", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
+/** 设置：主题（背景 / 图标风格 / 字号）。 */
+@Composable
+fun ThemeSettingsPage(settings: AppSettings, onBack: () -> Unit) {
+    PageScrim {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
+            PageHeader("设置", onBack)
+            Spacer(Modifier.height(18.dp))
+            LazyColumn(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                item {
+                    Text("背景", color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for ((key, label) in listOf(
+                            "white" to "纯白",
+                            "cream" to "米白",
+                            "gray" to "浅灰",
+                            "blush" to "暖粉",
+                        )) {
+                            OptionChip(label, settings.background == key) {
+                                settings.background = key
+                                settings.saveTheme()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+                item {
+                    Text("图标风格", color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for ((key, label) in listOf("line" to "白底黑线", "solid" to "黑底白线")) {
+                            OptionChip(label, settings.iconStyle == key) {
+                                settings.iconStyle = key
+                                settings.saveTheme()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+                item {
+                    Text("字号", color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for ((scale, label) in listOf(
+                            0.9f to "小",
+                            1f to "标准",
+                            1.15f to "大",
+                            1.3f to "特大",
+                        )) {
+                            OptionChip(label, settings.fontScale == scale) {
+                                settings.fontScale = scale
+                                settings.saveTheme()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+                item {
+                    Text("图标包", color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "第三方图标包：还没做导入（需要系统文件选择器）。现在是内置的两套风格，导入功能下一步接。",
+                        color = Muted,
+                        fontSize = 11.sp,
+                    )
                 }
             }
         }
@@ -146,9 +247,9 @@ fun ChatPage(settings: AppSettings, onBack: () -> Unit) {
     val turns = remember {
         mutableStateOf(listOf(ChatTurn("assistant", "我在。想说什么就说。")))
     }
-    var input = remember { mutableStateOf("") }
-    var busy = remember { mutableStateOf(false) }
-    var error = remember { mutableStateOf<String?>(null) }
+    val input = remember { mutableStateOf("") }
+    val busy = remember { mutableStateOf(false) }
+    val error = remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -163,7 +264,7 @@ fun ChatPage(settings: AppSettings, onBack: () -> Unit) {
         input.value = ""
         turns.value = turns.value + ChatTurn("user", text)
         if (!settings.ready) {
-            turns.value = turns.value + ChatTurn("assistant", "先去「设置 → 机枢」把接口地址、密钥和模型填上。")
+            turns.value = turns.value + ChatTurn("assistant", "先去「API」应用里把接口地址、密钥和模型填上。")
             return
         }
         busy.value = true
@@ -194,79 +295,84 @@ fun ChatPage(settings: AppSettings, onBack: () -> Unit) {
     PageScrim {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp)) {
             PageHeader("聊天", onBack)
-        Spacer(Modifier.height(10.dp))
-        if (!settings.ready) {
-            Text("还没接上模型。点右上返回，打开「设置」里的机枢填一下。", color = Muted, fontSize = 11.sp)
-            Spacer(Modifier.height(8.dp))
-        }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(turns.value) { turn ->
-                val mine = turn.role == "user"
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .widthIn(max = 520.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (mine) Ink else Color.White)
-                            .border(
-                                1.dp,
-                                if (mine) Ink else Color(0xFFEDEDED),
-                                RoundedCornerShape(18.dp),
-                            )
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+            Spacer(Modifier.height(10.dp))
+            if (!settings.ready) {
+                Text("还没接上模型。打开「API」应用填一下。", color = Muted, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(turns.value) { turn ->
+                    val mine = turn.role == "user"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
                     ) {
-                        Text(
-                            turn.content,
-                            color = if (mine) Color.White else Ink,
-                            fontSize = 13.5.sp,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .widthIn(max = 520.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (mine) Ink else Color.White)
+                                .border(
+                                    1.dp,
+                                    if (mine) Ink else Color(0xFFEDEDED),
+                                    RoundedCornerShape(18.dp),
+                                )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                turn.content,
+                                color = if (mine) Color.White else Ink,
+                                fontSize = 13.5.sp,
+                            )
+                        }
                     }
                 }
             }
-        }
-        error.value?.let {
-            Text(it, color = Color(0xFFB3261E), fontSize = 11.sp, modifier = Modifier.padding(vertical = 6.dp))
-        }
-        if (busy.value) {
-            Text("正在想……", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            ) {
-                if (input.value.isEmpty()) {
-                    Text("说点什么…", color = Muted.copy(alpha = 0.6f), fontSize = 13.sp)
-                }
-                BasicTextField(
-                    value = input.value,
-                    onValueChange = { input.value = it },
-                    textStyle = TextStyle(color = Ink, fontSize = 13.sp),
-                    cursorBrush = SolidColor(Ink),
-                    modifier = Modifier.fillMaxWidth(),
+            error.value?.let {
+                Text(
+                    it,
+                    color = Color(0xFFB3261E),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(vertical = 6.dp),
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Ink)
-                    .clickable { send() }
-                    .padding(horizontal = 18.dp, vertical = 13.dp),
-            ) {
-                Text("发送", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (busy.value) {
+                Text("正在想……", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    if (input.value.isEmpty()) {
+                        Text("说点什么…", color = Muted.copy(alpha = 0.6f), fontSize = 13.sp)
+                    }
+                    BasicTextField(
+                        value = input.value,
+                        onValueChange = { input.value = it },
+                        textStyle = TextStyle(color = Ink, fontSize = 13.sp),
+                        cursorBrush = SolidColor(Ink),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Ink)
+                        .clickable { send() }
+                        .padding(horizontal = 18.dp, vertical = 13.dp),
+                ) {
+                    Text("发送", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
     }

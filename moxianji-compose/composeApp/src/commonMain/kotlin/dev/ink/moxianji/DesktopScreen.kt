@@ -91,7 +91,12 @@ private data class OpenFolder(
 )
 
 @Composable
-fun DesktopContent(clockText: String, desk: DeskState, onOpenApp: (String) -> Unit) {
+fun DesktopContent(
+    clockText: String,
+    desk: DeskState,
+    settings: AppSettings,
+    onOpenApp: (String) -> Unit,
+) {
     val pager = rememberPagerState(initialPage = 0) { PAGES }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -123,6 +128,7 @@ fun DesktopContent(clockText: String, desk: DeskState, onOpenApp: (String) -> Un
         val cols = if (wide) 7 else 5
         val cellHdp = if (wide) 112.dp else 92.dp
         val iconSize = if (wide) 64.dp else 56.dp
+        val solidIcons = settings.iconStyle == "solid"
         val topPad = if (wide) 30.dp else 24.dp
         val reserved = topPad + 20.dp + 10.dp + 80.dp + 16.dp
         val gridAvail = maxHeight - reserved
@@ -407,6 +413,7 @@ fun DesktopContent(clockText: String, desk: DeskState, onOpenApp: (String) -> Un
                                 iconSize = iconSize,
                                 editing = editing.value,
                                 clockText = clockText,
+                                solid = solidIcons,
                                 onTap = {
                                     if (item.appId == FOLDER) {
                                         openFolder.value = OpenFolder(
@@ -535,7 +542,7 @@ fun DesktopContent(clockText: String, desk: DeskState, onOpenApp: (String) -> Un
                                 DockFolderIcon(dockFolderChildren(entry), dimmed)
                             } else {
                                 val info = appInfo(entry) ?: continue
-                                DockIcon(info, dimmed = dimmed)
+                                DockIcon(info, dimmed = dimmed, solid = solidIcons)
                             }
                         }
                     }
@@ -810,6 +817,7 @@ private fun DeskItemView(
     iconSize: Dp,
     editing: Boolean,
     clockText: String,
+    solid: Boolean,
     onTap: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -843,7 +851,10 @@ private fun DeskItemView(
 
             info?.appId == "widget.clock" -> ClockCard(clockText, Modifier.fillMaxSize())
             info != null && info.isWidget -> QuoteCard(Modifier.fillMaxSize())
-            info != null -> AppIcon(info, size = iconSize, modifier = Modifier.align(Alignment.TopCenter))
+            info != null -> AppIcon(
+                info, size = iconSize, solid = solid,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
 
         if (editing) {
@@ -1007,6 +1018,7 @@ private fun AppIcon(
     modifier: Modifier = Modifier,
     lifted: Boolean = false,
     size: Dp = 56.dp,
+    solid: Boolean = false,
 ) {
     Column(
         modifier = modifier.then(
@@ -1024,14 +1036,21 @@ private fun AppIcon(
                     spotColor = Color(0x22000000),
                 )
                 .clip(RoundedCornerShape(17.dp))
-                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF7F7F7))))
-                .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(17.dp)),
+                .background(
+                    if (solid) Brush.linearGradient(listOf(Ink, Color(0xFF3A3F46)))
+                    else Brush.linearGradient(listOf(Color.White, Color(0xFFF7F7F7))),
+                )
+                .border(
+                    1.dp,
+                    if (solid) Color(0xFF2A2E34) else Color(0xFFE8E8E8),
+                    RoundedCornerShape(17.dp),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 info.icon,
                 contentDescription = info.name,
-                tint = Ink,
+                tint = if (solid) Color.White.copy(alpha = 0.94f) else Ink,
                 modifier = Modifier.size(size * 0.46f),
             )
         }
@@ -1047,17 +1066,29 @@ private fun AppIcon(
 }
 
 @Composable
-private fun DockIcon(info: AppInfo, dimmed: Boolean = false) {
+private fun DockIcon(info: AppInfo, dimmed: Boolean = false, solid: Boolean = false) {
     Box(
         modifier = Modifier
             .size(52.dp)
             .alpha(if (dimmed) 0.3f else 1f)
             .clip(RoundedCornerShape(15.dp))
-            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF7F7F7))))
-            .border(1.dp, Color(0xFFE8E8E8), RoundedCornerShape(15.dp)),
+            .background(
+                if (solid) Brush.linearGradient(listOf(Ink, Color(0xFF3A3F46)))
+                else Brush.linearGradient(listOf(Color.White, Color(0xFFF7F7F7))),
+            )
+            .border(
+                1.dp,
+                if (solid) Color(0xFF2A2E34) else Color(0xFFE8E8E8),
+                RoundedCornerShape(15.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(info.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(26.dp))
+        Icon(
+            info.icon,
+            contentDescription = null,
+            tint = if (solid) Color.White.copy(alpha = 0.94f) else Ink,
+            modifier = Modifier.size(26.dp),
+        )
     }
 }
 

@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.4.8-compose
-          name: 墨线机 v0.4.8（Compose 版）
+          tag_name: v0.5.0-compose
+          name: 墨线机 v0.5.0（Compose 版）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -76,6 +76,8 @@ jobs:
             - 组件库放到当前页；dock 文件夹可点开、可拖出成员、可接应用
             - 叉号直接删除应用并收进「应用商场」，可随时装回来
             - 修：占位 id 重复导致拖一个另一个消失/错位
+            - 微内核：MoXianModule 模块接口 + ModuleRegistry 注册表，桌面应用由注册表生成
+            - API 拆成独立应用；设置里可换背景 / 图标风格（白底黑线·黑底白线）/ 字号
             - 修：长按手势和拖拽抢事件导致的拖动异常；拖动前先把布局落地，图标不再乱跳
 
             安装：`moxianji-compose-arm64.apk` → 允许未知来源 → 安装。

@@ -4,8 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** 机枢：模型接口配置。存在平台键值存储里。 */
+/** 内核设置：模型接口 + 主题。存在平台键值存储里。 */
 class AppSettings(private val store: LayoutStore) {
+    // API
     var apiBase by mutableStateOf(
         store.get("api.base") ?: "https://api.deepseek.com/v1/chat/completions",
     )
@@ -16,13 +17,24 @@ class AppSettings(private val store: LayoutStore) {
         store.get("chat.system") ?: "你是墨线机里的 AI 助手，说话温和、简洁，用中文。",
     )
 
+    // 主题
+    var background by mutableStateOf(store.get("theme.bg") ?: "white")
+    var iconStyle by mutableStateOf(store.get("theme.icons") ?: "line")
+    var fontScale by mutableStateOf(store.get("theme.font")?.toFloatOrNull() ?: 1f)
+
     val ready: Boolean get() = apiBase.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank()
 
-    fun save() {
+    fun saveApi() {
         store.put("api.base", apiBase)
         store.put("api.key", apiKey)
         store.put("api.model", model)
         store.put("user.name", userName)
         store.put("chat.system", systemPrompt)
+    }
+
+    fun saveTheme() {
+        store.put("theme.bg", background)
+        store.put("theme.icons", iconStyle)
+        store.put("theme.font", fontScale.toString())
     }
 }

@@ -24,3 +24,11 @@ internal fun Color.deepened(amount: Float = 0.78f): Color = Color(
     blue = blue * amount,
     alpha = alpha,
 )
+
+/** 桌面背景主题。 */
+fun wallpaperFor(key: String): Brush = when (key) {
+    "cream" -> Brush.linearGradient(listOf(Color(0xFFFFFDF7), Color(0xFFF7F0E3)))
+    "gray" -> Brush.linearGradient(listOf(Color(0xFFF8F8F9), Color(0xFFEDEFF2)))
+    "blush" -> Brush.linearGradient(listOf(Color(0xFFFFFBFB), Color(0xFFF7EEF1)))
+    else -> Brush.linearGradient(listOf(Color.White, Color(0xFFFCFCFC), Color.White))
+}
