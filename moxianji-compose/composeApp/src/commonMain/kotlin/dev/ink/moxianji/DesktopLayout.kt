@@ -1,7 +1,7 @@
 package dev.ink.moxianji
 
-/** 桌面网格：手机 5 列 × 4 行，平板 7 列；都是 2 页。 */
-const val PAGES = 2
+/** 初始页数；之后拖到边缘可以继续加页。 */
+const val DEFAULT_PAGES = 2
 
 /** 文件夹在 appId 上就是这个名字，里面装的是 children。 */
 const val FOLDER = "folder"
@@ -72,8 +72,14 @@ fun reflowItems(items: List<DeskItem>, cols: Int, rows: Int, pages: Int = PAGES)
 }
 
 /** 头行 v4|列数|行数，之后一行一个占位：id|appId|page|col|row|spanX|spanY|children，最后一行 dock|a,b */
-fun encodeLayout(items: List<DeskItem>, dock: List<String>, cols: Int, rows: Int): String = buildString {
-    append("v6|$cols|$rows\n")
+fun encodeLayout(
+    items: List<DeskItem>,
+    dock: List<String>,
+    cols: Int,
+    rows: Int,
+    pages: Int,
+): String = buildString {
+    append("v7|$cols|$rows|$pages\n")
     for (item in items) {
         append(
             "${item.id}|${item.appId}|${item.page}|${item.col}|${item.row}|" +
@@ -88,16 +94,18 @@ data class SavedLayout(
     val dock: List<String>,
     val cols: Int,
     val rows: Int,
+    val pages: Int,
 )
 
 fun decodeLayout(raw: String?): SavedLayout? {
     if (raw.isNullOrBlank()) return null
     val lines = raw.lineSequence().toList()
     val head = lines.firstOrNull()?.split("|") ?: return null
-    // v3/v4/v5 都能读（老存档不丢）
-    if (head.size != 3 || head[0] !in listOf("v3", "v4", "v5", "v6")) return null
+    // v3~v7 都能读（老存档不丢）；只有 v7 带页数
+    if ((head.size != 3 && head.size != 4) || head[0] !in listOf("v3", "v4", "v5", "v6", "v7")) return null
     val cols = head[1].toIntOrNull() ?: return null
     val rows = head[2].toIntOrNull() ?: return null
+    val pages = if (head.size == 4) head[3].toIntOrNull() ?: DEFAULT_PAGES else DEFAULT_PAGES
     val items = mutableListOf<DeskItem>()
     var dock = emptyList<String>()
     for (line in lines.drop(1)) {
@@ -117,7 +125,7 @@ fun decodeLayout(raw: String?): SavedLayout? {
         val title = if (f.size == 9) f[8] else ""
         items.add(DeskItem(f[0], f[1], page, col, row, spanX, spanY, children, title))
     }
-    return SavedLayout(items, dock, cols, rows)
+    return SavedLayout(items, dock, cols, rows, pages)
 }
 
 fun isDockFolder(entry: String): Boolean = entry.startsWith(FOLDER_PREFIX)

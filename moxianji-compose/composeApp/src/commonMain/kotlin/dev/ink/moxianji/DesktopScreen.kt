@@ -81,6 +81,7 @@ private data class DragInfo(
     val startPos: Offset,
     val moved: Boolean = false,
     val resizing: Boolean = false,
+    val edgeTicks: Int = 0,
 )
 
 private data class OpenFolder(
@@ -97,7 +98,7 @@ fun DesktopContent(
     settings: AppSettings,
     onOpenApp: (String) -> Unit,
 ) {
-    val pager = rememberPagerState(initialPage = 0) { PAGES }
+    val pager = rememberPagerState(initialPage = 0) { desk.pageCount }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -218,15 +219,33 @@ fun DesktopContent(
             }
             val bounds = if (pagerFrame.value.width > 0f) pagerFrame.value else rootFrame.value
             val page = pager.currentPage
-            // 拖到页面左右边缘 = 立即切到隔壁页（实时翻页），落点按新页算
-            val flip = when {
-                pos.x < bounds.left + edge && page > 0 -> -1
-                pos.x > bounds.right - edge && page < PAGES - 1 -> 1
-                else -> 0
-            }
-            val targetPage = (page + flip).coerceIn(0, PAGES - 1)
-            if (flip != 0 && cur.flip != flip) {
-                scope.launch { pager.scrollToPage(targetPage) }
+            // 拖到页面左右边缘：停一会儿就翻页；已经在最后一页就往右加一页
+            val atLeft = pos.x < bounds.left + edge
+            val atRight = pos.x > bounds.right - edge
+            var ticks = if (atLeft || atRight) cur.edgeTicks + 1 else 0
+            var targetPage = page
+            var flip = 0
+            if (ticks >= 8) {
+                ticks = 0
+                when {
+                    atRight && page < desk.pageCount - 1 -> {
+                        flip = 1
+                        targetPage = page + 1
+                        scope.launch { pager.animateScrollToPage(targetPage) }
+                    }
+
+                    atRight -> {
+                        desk.addPage()
+                        targetPage = desk.pageCount - 1
+                        scope.launch { pager.animateScrollToPage(targetPage) }
+                    }
+
+                    atLeft && page > 0 -> {
+                        flip = -1
+                        targetPage = page - 1
+                        scope.launch { pager.animateScrollToPage(targetPage) }
+                    }
+                }
             }
             val overDock = dockFrame.value.contains(pos)
             val target =
@@ -239,6 +258,7 @@ fun DesktopContent(
                 targetPage = targetPage,
                 overDock = overDock,
                 flip = flip,
+                edgeTicks = ticks,
             )
         }
 
@@ -298,6 +318,7 @@ fun DesktopContent(
             val target = info.target
             if (info.itemId == null) desk.moveFromDock(info.appId, info.targetPage, target.col, target.row)
             else desk.moveItem(info.itemId, info.targetPage, target.col, target.row)
+            desk.trimEmptyPages(info.targetPage)
         }
 
         Column(
@@ -460,6 +481,7 @@ fun DesktopContent(
 
             PageDots(
                 current = pager.currentPage,
+                count = desk.pageCount,
                 onSelect = { index -> scope.launch { pager.animateScrollToPage(index) } },
             )
             Spacer(Modifier.height(10.dp))
@@ -626,9 +648,18 @@ fun DesktopContent(
             }
         }
 
-        // 打开文件夹（桌面上的和 dock 里的都走这里）
-        val opened = openFolder.value
-        if (opened != null) {
+        // 打开文件夹（桌面上的和 dock 里的都走这里）；内容每帧从真实布局读，不会显示过期成员
+        val openSnapshot = openFolder.value
+        val openedItem = openSnapshot?.itemId?.let { id -> desk.viewFor().firstOrNull { it.id == id } }
+        val openedEntry = openSnapshot?.dockEntry?.let { entry -> desk.dock.firstOrNull { it == entry } }
+        val openedKids: List<String>? = when {
+            openSnapshot == null -> null
+            openSnapshot.itemId != null && openedItem == null -> emptyList()
+            openSnapshot.itemId != null -> openedItem?.children ?: emptyList()
+            else -> openedEntry?.let { dockFolderChildren(it) } ?: emptyList()
+        }
+        val openedTitle = openedItem?.title ?: openSnapshot?.title ?: "文件夹"
+        if (openSnapshot != null && openedKids != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -647,28 +678,28 @@ fun DesktopContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        opened.title.ifBlank { "文件夹" },
+                        openedTitle.ifBlank { "文件夹" },
                         color = Ink,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = opened.itemId != null) {
+                            .clickable(enabled = openSnapshot.itemId != null) {
                                 openFolder.value = null
-                                renameId.value = opened.itemId
-                                renameText.value = opened.title
+                                renameId.value = openSnapshot.itemId
+                                renameText.value = openedTitle
                             }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                     Spacer(Modifier.height(16.dp))
-                    val rowCount = (opened.children.size + 2) / 3
+                    val rowCount = (openedKids.size + 2) / 3
                     for (row in 0 until rowCount) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
                             verticalAlignment = Alignment.Top,
                         ) {
                             for (col in 0 until 3) {
-                                val appId = opened.children.getOrNull(row * 3 + col)
+                                val appId = openedKids.getOrNull(row * 3 + col)
                                 val info = appId?.let { appInfo(it) }
                                 if (info != null && appId != null) {
                                     Box(
@@ -677,8 +708,8 @@ fun DesktopContent(
                                                 onDragStart = { },
                                                 onDrag = { change, _ -> change.consume() },
                                                 onDragEnd = {
-                                                    val folderId = opened.itemId
-                                                    val dockEntry = opened.dockEntry
+                                                    val folderId = openSnapshot.itemId
+                                                    val dockEntry = openSnapshot.dockEntry
                                                     when {
                                                         folderId != null ->
                                                             desk.removeFromFolder(folderId, appId)
@@ -1157,13 +1188,13 @@ private fun DockPlaceholder() {
 }
 
 @Composable
-private fun PageDots(current: Int, onSelect: (Int) -> Unit) {
+private fun PageDots(current: Int, count: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (index in 0 until PAGES) {
+        for (index in 0 until count) {
             val active = index == current
             Box(
                 Modifier
@@ -1172,7 +1203,7 @@ private fun PageDots(current: Int, onSelect: (Int) -> Unit) {
                     .background(Ink.copy(alpha = if (active) 1f else 0.22f))
                     .clickable { onSelect(index) },
             )
-            if (index < PAGES - 1) Spacer(Modifier.size(7.dp))
+            if (index < count - 1) Spacer(Modifier.size(7.dp))
         }
     }
 }

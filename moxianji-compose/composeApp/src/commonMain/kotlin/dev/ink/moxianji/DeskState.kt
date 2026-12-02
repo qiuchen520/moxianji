@@ -1,6 +1,9 @@
 package dev.ink.moxianji
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * 桌面状态：网格占位 + dock。改动立刻落盘，重启后还在原处。
@@ -16,6 +19,9 @@ class DeskState(private val store: LayoutStore) {
         private set
     var rows = 4
         private set
+    /** 页数：初始 2 页，拖到边缘可以继续加。 */
+    var pageCount by mutableStateOf(DEFAULT_PAGES)
+        private set
     private var seq = 0
 
     init {
@@ -24,6 +30,7 @@ class DeskState(private val store: LayoutStore) {
         if (saved != null) {
             cols = saved.cols
             rows = saved.rows
+            pageCount = saved.pages.coerceAtLeast(1)
             items.addAll(saved.items)
             dock.addAll(saved.dock)
         } else {
@@ -88,7 +95,7 @@ class DeskState(private val store: LayoutStore) {
         var id = 0
         for (info in AppCatalog.filter { !it.isWidget && !hidden.contains(it.appId) }) {
             var placed = false
-            for (page in 0 until PAGES) {
+            for (page in 0 until pageCount) {
                 val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
                 items.add(DeskItem(nextId(), info.appId, page, cell.col, cell.row))
                 placed = true
@@ -111,7 +118,7 @@ class DeskState(private val store: LayoutStore) {
             persist()
             return
         }
-        for (page in 0 until PAGES) {
+        for (page in 0 until pageCount) {
             val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
             items.add(DeskItem(nextId(), appId, page, cell.col, cell.row))
             break
@@ -134,7 +141,7 @@ class DeskState(private val store: LayoutStore) {
         syncView()
         val spanX = 2
         val spanY = 1
-        val order = listOf(preferPage) + (0 until PAGES).filter { it != preferPage }
+        val order = listOf(preferPage) + (0 until pageCount).filter { it != preferPage }
         for (page in order) {
             val cell = findFreeCell(items, page, spanX, spanY, cols, rows) ?: continue
             items.add(DeskItem(nextId(), appId, page, cell.col, cell.row, spanX, spanY))
@@ -153,7 +160,7 @@ class DeskState(private val store: LayoutStore) {
             // 文件夹拆开：成员回到桌面空位，放不下就进 dock
             for (child in item.children) {
                 var placed = false
-                for (page in 0 until PAGES) {
+                for (page in 0 until pageCount) {
                     val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
                     items.add(DeskItem(nextId(), child, page, cell.col, cell.row))
                     placed = true
@@ -170,6 +177,72 @@ class DeskState(private val store: LayoutStore) {
         persist()
     }
 
+    /** 拖到边缘时加一页。 */
+    fun addPage() {
+        pageCount += 1
+        persist()
+    }
+
+    /** 松手后把「没人用」的末尾页收掉，至少留一页。 */
+    fun trimEmptyPages(activePage: Int) {
+        while (pageCount > 1) {
+            val last = pageCount - 1
+            if (last == activePage) break
+            if (items.any { it.page == last }) break
+            pageCount = last
+        }
+        persist()
+    }
+
+    /** 一页上有没有东西。 */
+    fun pageHasItems(page: Int): Boolean = items.any { it.page == page }
+
+    /**
+     * 保证同一时间每个应用只出现一次：网格、dock、文件夹里加起来只能有一份。
+     * 以前拖拽留下的脏数据（重复 id / 重复应用）靠这个兜底清掉。
+     */
+    private fun normalize() {
+        // 1) 桌面和 dock 上是「正主」
+        val topLevel = mutableSetOf<String>()
+        for (item in items) {
+            if (item.appId != FOLDER && !item.appId.startsWith("widget")) topLevel.add(item.appId)
+        }
+        for (entry in dock) if (!isDockFolder(entry)) topLevel.add(entry)
+
+        // 2) 桌面本身去重，文件夹里只留不在桌面上的（顺手去重）
+        val seenTop = mutableSetOf<String>()
+        val kept = mutableListOf<DeskItem>()
+        for (item in items) {
+            when {
+                item.appId == FOLDER -> {
+                    val kids = item.children.distinct().filter { it !in topLevel }
+                    if (kids.isNotEmpty()) kept.add(item.copy(children = kids))
+                }
+
+                item.appId.startsWith("widget") -> kept.add(item)
+                seenTop.add(item.appId) -> kept.add(item)
+            }
+        }
+        val newDock = mutableListOf<String>()
+        val kidsSeen = mutableSetOf<String>()
+        for (entry in dock) {
+            if (isDockFolder(entry)) {
+                val kids = dockFolderChildren(entry)
+                    .distinct()
+                    .filter { it !in topLevel && kidsSeen.add(it) }
+                if (kids.isNotEmpty()) newDock.add(dockFolderEntry(kids))
+            } else if (seenTop.add(entry)) {
+                newDock.add(entry)
+            }
+        }
+        if (kept.size != items.size || newDock != dock.toList()) {
+            items.clear()
+            items.addAll(kept)
+            dock.clear()
+            dock.addAll(newDock)
+        }
+    }
+
     /** 保证 id 不重复：以前用 size 起算，删过东西之后会撞上已有 id。 */
     private fun nextId(): String {
         while (true) {
@@ -179,11 +252,20 @@ class DeskState(private val store: LayoutStore) {
     }
 
     private fun persist() {
-        store.put("desktop", encodeLayout(items, dock, cols, rows))
+        normalize()
+        val seen = mutableSetOf<String>()
+        val fixed = items.map { item ->
+            if (seen.add(item.id)) item else item.copy(id = nextId())
+        }
+        if (fixed != items.toList()) {
+            items.clear()
+            items.addAll(fixed)
+        }
+        store.put("desktop", encodeLayout(items, dock, cols, rows, pageCount))
     }
 
     fun canPlace(page: Int, col: Int, row: Int, spanX: Int, spanY: Int, exceptId: String?): Boolean {
-        if (page < 0 || page >= PAGES) return false
+        if (page < 0 || page >= pageCount) return false
         if (col < 0 || row < 0 || col + spanX > cols || row + spanY > rows) return false
         return viewFor().none { it.id != exceptId && overlaps(it, page, col, row, spanX, spanY) }
     }
@@ -301,7 +383,7 @@ class DeskState(private val store: LayoutStore) {
         val index = items.indexOfFirst { it.id == folderId }
         if (index < 0) return
         val folder = items[index]
-        val rest = folder.children - appId
+        val rest = folder.children.filter { it != appId }
         if (rest.isEmpty()) items.removeAt(index) else items[index] = folder.copy(children = rest)
         // 桌面上已经有这个应用的话就只从文件夹里拿掉，绝不再复制一份
         val exists = items.any { it.appId == appId && it.appId != FOLDER } || dock.contains(appId)
@@ -326,7 +408,7 @@ class DeskState(private val store: LayoutStore) {
         val exists = items.any { it.appId == appId && it.appId != FOLDER } || dock.contains(appId)
         if (!exists) {
             var placed = false
-            for (page in 0 until PAGES) {
+            for (page in 0 until pageCount) {
                 val cell = findFreeCell(items, page, 1, 1, cols, rows) ?: continue
                 items.add(DeskItem(nextId(), appId, page, cell.col, cell.row))
                 placed = true
