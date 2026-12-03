@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.10.0-compose
-          name: 墨线机 v0.10.0（Compose 版，Miuix UI）
+          tag_name: v0.11.0-compose
+          name: 墨线机 v0.11.0（Compose 版，Miuix UI）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -103,6 +103,8 @@ jobs:
             - v0.8.5：重新生成保留旧版本并可左右切换（sweep）；聊天头部「清空」；
               API 页加服务商模板（DeepSeek / OpenAI / 本机 Ollama）
             - v0.9.0：群聊（多角色同场、说话人、建群）；清理死代码（旧聊天页/旧提示词装配）
+            - v0.11.0：应用内部界面重做（聊天 / 角色·世界书·预设·正则 / 设置·API·应用商场 / 记忆），
+              统一 Miuix 顶栏 + 分组卡片 + preference 行 + 大字号；桌面保持原样不动；技术栈保持最新可用组合
             - v0.10.0：UI 换成 Miuix（MiuixTheme + miuix-preference），毛玻璃改用 liquid-glass（低版本自动降级）；
               minSdk 提到 28（Android 9+）；酒馆逻辑/微内核/桌面拖拽内核不动
             - v0.9.1：消息时间戳 + 今天/昨天日期分组；会话列表显示最后一条消息和时间；
