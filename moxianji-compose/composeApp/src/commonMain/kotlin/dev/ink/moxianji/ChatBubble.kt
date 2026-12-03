@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
@@ -168,7 +169,7 @@ fun ChatBubble(
 /** 长按：用 Compose foundation 的手势，不额外引依赖。 */
 private fun Modifier.longPressable(onLongPress: () -> Unit): Modifier =
     this.pointerInput(Unit) {
-        androidx.compose.foundation.gestures.detectTapGestures(onLongPress = { onLongPress() })
+        detectTapGestures(onLongPress = { onLongPress() })
     }
 
 /** 聊天气泡的柔和色（Chirp 的 cake 色系），群聊里按说话人分配。 */
