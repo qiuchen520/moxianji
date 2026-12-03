@@ -504,6 +504,9 @@ private fun ConversationPane(
     onNewGroup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var query by remember { mutableStateOf("") }
+    val groups = tavern.groups.toList()
+    val characters = tavern.characters.toList()
     Column(modifier.fillMaxSize()) {
         SmallTopAppBar(
             title = "聊天",
@@ -511,46 +514,74 @@ private fun ConversationPane(
             defaultWindowInsetsPadding = false,
             navigationIcon = { MxBackButton(onBack) },
             actions = {
-                TextButton(text = "＋ 群聊", onClick = onNewGroup)
+                TextButton(text = "＋", onClick = onNewGroup)
                 Spacer(Modifier.width(8.dp))
             },
         )
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(tavern.groups.toList()) { group ->
+        // QQ 顶部搜索条
+        TextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            label = "搜索",
+            useLabelAsPlaceholder = true,
+            singleLine = true,
+            cornerRadius = 18.dp,
+            backgroundColor = Color.White,
+        )
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(groups.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }) { group ->
                 val key = "g:${group.id}"
                 val last = allMessages[key]?.lastOrNull()
-                ConversationCard(
+                ConversationRow(
                     title = group.name,
-                    subtitle = last?.text?.replace('\n', ' ')?.take(24) ?: "群聊",
+                    subtitle = last?.text?.replace('\n', ' ')?.take(40) ?: "群聊",
                     avatar = "👥",
                     color = "3A4250",
                     time = fmtClock(last?.ts ?: 0),
                     onClick = { onSelect(key) },
                 )
+                RowDivider()
             }
-            items(tavern.characters.toList()) { card ->
+            items(
+                characters.filter {
+                    query.isBlank() ||
+                        it.name.contains(query, ignoreCase = true) ||
+                        it.description.contains(query, ignoreCase = true)
+                },
+            ) { card ->
                 val last = allMessages[card.id]?.lastOrNull()
-                ConversationCard(
+                ConversationRow(
                     title = card.name,
                     subtitle = last?.let { msg ->
                         (if (msg.role == "user") "我：" else "") + msg.text.replace('\n', ' ')
-                    }?.take(24) ?: card.description.ifBlank { card.personality }.take(24),
+                    }?.take(40) ?: card.description.ifBlank { card.personality }.take(40),
                     avatar = card.avatar,
                     color = card.avatarColor,
                     time = fmtClock(last?.ts ?: 0),
                     onClick = { onSelect(card.id) },
                 )
+                RowDivider()
             }
         }
     }
 }
 
 @Composable
-private fun ConversationCard(
+private fun RowDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 68.dp)
+            .height(1.dp)
+            .background(Color(0xFFEDEFF2)),
+    )
+}
+
+/** QQ 风会话行：头像 + 名字/最后一条 + 右侧时间，平铺不带卡片。 */
+@Composable
+private fun ConversationRow(
     title: String,
     subtitle: String,
     avatar: String,
@@ -558,27 +589,22 @@ private fun ConversationCard(
     time: String,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-        cornerRadius = 18.dp,
-        insideMargin = PaddingValues(0.dp),
-    ) {
-        BasicComponent(
-            startAction = { Avatar(avatar, color, 44.dp) },
-            title = title,
-            summary = subtitle,
-            endActions = {
-                if (time.isNotEmpty()) {
-                    MiuixText(
-                        time,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onBackgroundVariant,
-                    )
-                }
-            },
-            onClick = onClick,
-        )
-    }
+    BasicComponent(
+        modifier = Modifier.fillMaxWidth(),
+        startAction = { Avatar(avatar, color, 48.dp) },
+        title = title,
+        summary = subtitle,
+        endActions = {
+            if (time.isNotEmpty()) {
+                MiuixText(
+                    time,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                )
+            }
+        },
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -698,8 +724,8 @@ private fun ChatPane(
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(history) { index, msg ->
                 val previousDay = history.getOrNull(index - 1)?.let { fmtDay(it.ts) }.orEmpty()
@@ -830,12 +856,12 @@ private fun ChatPane(
             Spacer(Modifier.width(10.dp))
             Button(
                 onClick = onSend,
-                cornerRadius = 22.dp,
-                minWidth = 64.dp,
-                minHeight = 48.dp,
+                cornerRadius = 20.dp,
+                minWidth = 72.dp,
+                minHeight = 44.dp,
                 colors = ButtonDefaults.buttonColorsPrimary(),
             ) {
-                MiuixText("发送")
+                MiuixText("发送", style = MiuixTheme.textStyles.body2)
             }
         }
     }
@@ -887,7 +913,7 @@ private fun MessageRow(
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) },
-                cornerRadius = 20.dp,
+                cornerRadius = 16.dp,
                 colors = CardDefaults.defaultColors(
                     color = if (mine) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
                     contentColor = if (mine) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,

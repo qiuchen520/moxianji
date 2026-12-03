@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.16.0-compose
-          name: 墨线机 v0.16.0（Compose 版，Miuix UI）
+          tag_name: v0.17.0-compose
+          name: 墨线机 v0.17.0（Compose 版，Miuix UI）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -103,6 +103,8 @@ jobs:
             - v0.8.5：重新生成保留旧版本并可左右切换（sweep）；聊天头部「清空」；
               API 页加服务商模板（DeepSeek / OpenAI / 本机 Ollama）
             - v0.9.0：群聊（多角色同场、说话人、建群）；清理死代码（旧聊天页/旧提示词装配）
+            - v0.17.0：聊天页按 QQ 结构改——会话列表改成平铺行（头像/名字/最后一条/时间）+ 分隔线 + 顶部搜索，
+              去掉一张张卡片；气泡圆角 16；输入条和发送键收窄
             - v0.16.0：卡片统一白底 + 20 圆角 + 柔和投影，浅灰页面底；设置行加彩色图标块；
               按钮/输入框改圆角尺寸，聊天气泡 20 圆角
             - v0.15.0：强调色换成参考三（糯米机）的柔和靛蓝，选中项/开关/发送键统一这个色；
