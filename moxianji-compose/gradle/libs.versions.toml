@@ -1,9 +1,9 @@
 [versions]
 agp = "8.13.2"
 androidx-activity = "1.10.1"
-compose = "1.12.0"
-kotlin = "2.4.20"
-miuix = "0.9.4"
+compose = "1.10.3"
+kotlin = "2.3.21"
+miuix = "0.9.0"
 liquidGlass = "0.2.3"
 
 [libraries]
