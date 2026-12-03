@@ -2,6 +2,9 @@ package dev.ink.moxianji
 
 // 聊天页：结构照 QQ（会话列表/气泡分组/底部输入条），配色照 Chirp 的设计系统
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -354,9 +357,7 @@ fun ChatScreen(
         ProfileScreen(onBack = { showProfile = false })
         return
     }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(MaterialTheme.chirp.surfaceLower),
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
         val wide = maxWidth > 720.dp
         if (wide) {
             Row(Modifier.fillMaxSize().padding(8.dp)) {
@@ -546,7 +547,6 @@ private fun ConversationPane(
     val env = LocalAppEnv.current
     val account = remember { AccountStore(env.store) }
     var query by remember { mutableStateOf("") }
-    var searchOpen by remember { mutableStateOf(false) }
     val groups = tavern.groups.toList()
     val characters = tavern.characters.toList()
     val visibleGroups = groups.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
@@ -555,74 +555,51 @@ private fun ConversationPane(
             it.name.contains(query, ignoreCase = true) ||
             it.description.contains(query, ignoreCase = true)
     }
-
-    Column(modifier.fillMaxSize().background(MaterialTheme.chirp.surfaceLower)) {
-        // Chirp 的 ChatListHeader：左边我的头像，中间标题，右边搜索/新建
+    Column(modifier.fillMaxSize().background(Color.White)) {
+        // Telegram 的聊天列表头：头像 + 标题 + 搜索/新建
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.clickable { onOpenProfile() }) {
-                ChirpAvatar(
-                    name = account.nickname.ifBlank { env.settings.userName },
-                    color = MaterialTheme.colorScheme.primary,
-                    size = 44.dp,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
+            TelegramAvatar(
+                text = account.nickname.ifBlank { env.settings.userName },
+                color = TgBlue,
+                size = 44.dp,
+                onClick = onOpenProfile,
+            )
+            Spacer(Modifier.width(10.dp))
             Text(
-                if (searchOpen) "搜索会话" else "消息",
-                style = MaterialTheme.typography.titleLarge,
+                "聊天",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
-            ChirpIconButton(
-                icon = Icons.Outlined.Search,
-                contentDescription = "搜索",
-                onClick = {
-                    searchOpen = !searchOpen
-                    if (!searchOpen) query = ""
-                },
-                background = MaterialTheme.colorScheme.surface,
-            )
-            Spacer(Modifier.width(8.dp))
-            ChirpIconButton(
-                icon = Icons.Outlined.Add,
-                contentDescription = "新建会话",
-                onClick = onNewGroup,
-                background = MaterialTheme.colorScheme.surface,
-            )
+            TelegramIconButton(Icons.Outlined.Search, "搜索") { }
+            TelegramIconButton(Icons.Outlined.Add, "新建会话", onNewGroup)
         }
-        if (searchOpen) {
-            ChirpTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = "搜索名字或聊天内容",
-            )
-            Spacer(Modifier.height(8.dp))
-        }
+        TgSearchBar(value = query, onValueChange = { query = it })
         if (visibleGroups.isEmpty() && visibleCharacters.isEmpty()) {
-            ChirpEmptyState(title = "还没有会话", message = "点右上角「＋」拉一群角色开始聊天。")
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("还没有聊天", color = Color(0xFF8A8A8A), style = MaterialTheme.typography.bodyMedium)
+            }
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(visibleGroups) { group ->
                     val key = "g:${group.id}"
                     val last = allMessages[key]?.lastOrNull()
-                    ChatListItem(
+                    TelegramChatRow(
                         title = group.name,
                         preview = last?.text?.replace('\n', ' ') ?: "群聊",
                         time = fmtClock(last?.ts ?: 0),
                         avatarText = "群",
-                        avatarColor = MaterialTheme.colorScheme.secondary,
+                        avatarColor = TgBlue,
                         selected = key == selectedKey,
                         onClick = { onSelect(key) },
                     )
                 }
                 items(visibleCharacters) { card ->
                     val last = allMessages[card.id]?.lastOrNull()
-                    ChatListItem(
+                    TelegramChatRow(
                         title = card.name,
                         preview = last?.let { msg ->
                             (if (msg.role == "user") "我：" else "") + msg.text.replace('\n', ' ')
@@ -639,9 +616,9 @@ private fun ConversationPane(
     }
 }
 
-/** Chirp 的 ChatListItemUi：行底不同、右侧 4dp 选中条、预览两行、16dp 内边距。 */
+/** 会话行：头像 48 + 名字 + 最后一条 + 右侧时间（Telegram 列表样式）。 */
 @Composable
-private fun ChatListItem(
+private fun TelegramChatRow(
     title: String,
     preview: String,
     time: String,
@@ -653,63 +630,99 @@ private fun ChatListItem(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.chirp.surfaceLower)
-            .clickable { onClick() },
+            .background(if (selected) TgSelected else Color.White)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            Modifier.weight(1f).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        TelegramAvatar(avatarText, avatarColor, 48.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ChirpAvatar(name = avatarText, color = avatarColor, size = 44.dp)
-                Spacer(Modifier.width(12.dp))
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (time.isNotEmpty()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        time,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.chirp.textSecondary,
-                    )
-                }
+                Spacer(Modifier.width(6.dp))
+                Text(time, fontSize = 11.sp, color = TgGrey)
             }
+            Spacer(Modifier.height(2.dp))
             Text(
                 preview,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.chirp.textSecondary,
+                fontSize = 13.sp,
+                color = TgGrey,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Box(
-            Modifier
-                .width(4.dp)
-                .fillMaxHeight()
-                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
+    }
+}
+
+/** Telegram 的灰色搜索条。 */
+@Composable
+private fun TgSearchBar(value: String, onValueChange: (String) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(TgInputGrey)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Search, contentDescription = null, tint = TgGrey, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 14.sp, color = Color.Black),
+            decorationBox = { inner ->
+                if (value.isEmpty()) {
+                    Text("搜索", fontSize = 14.sp, color = TgGrey)
+                }
+                inner()
+            },
         )
     }
 }
 
+/** 圆头像：Telegram 的彩色首字头像（角色卡 emoji 也能用）。 */
 @Composable
-private fun Avatar(emoji: String, colorHex: String, size: Dp) {
+private fun TelegramAvatar(
+    text: String,
+    color: Color,
+    size: Dp,
+    onClick: (() -> Unit)? = null,
+) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(rgbFrom(colorHex)),
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(color)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Text(emoji.ifBlank { "🌙" }, fontSize = (size.value * 0.42f).sp)
+        Text(text.take(1).ifBlank { "?" }, fontSize = (size.value * 0.4f).sp, color = Color.White)
     }
 }
 
-private fun rgbFrom(hex: String): Color {
-    val clean = hex.removePrefix("#")
-    val value = clean.toLongOrNull(16) ?: 0x2A2E34
-    return Color(0xFF000000 or value)
+@Composable
+private fun TelegramIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = label, tint = TgBlue, modifier = Modifier.size(22.dp))
+    }
 }
 
 @Composable
@@ -741,14 +754,11 @@ private fun ChatPane(
 ) {
     var menuIndex by remember { mutableStateOf<Int?>(null) }
     var showLore by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf(false) }
-    var renameText by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
     var manageOpen by remember { mutableStateOf(false) }
     LaunchedEffect(open.key) {
         showLore = false
-        renaming = false
         confirmDelete = false
         actionsOpen = false
         manageOpen = false
@@ -765,109 +775,94 @@ private fun ChatPane(
         )
         return
     }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        // Chirp 的 ChatDetailHeader
+    Column(modifier.fillMaxSize().background(Color.White)) {
+        // Telegram 的 ChatHeader：返回 + 头像 + 名字/状态 + 更多
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                ChirpIconButton(
-                    icon = Icons.Outlined.ChevronLeft,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                )
-                Spacer(Modifier.width(4.dp))
+                TelegramIconButton(Icons.Outlined.ChevronLeft, "返回", onBack)
             }
-            ChirpAvatar(name = open.avatar, color = hexColor(open.avatarColor), size = 44.dp)
+            TelegramAvatar(open.avatar, hexColor(open.avatarColor), 42.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     open.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     when {
-                        busy -> "对方正在输入…"
+                        busy -> "正在输入…"
                         open.group != null -> "${open.group.memberIds.size} 位成员"
                         open.card?.memory?.isNotBlank() == true -> "在线 · 有记忆"
                         else -> "在线"
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.chirp.textSecondary,
+                    fontSize = 12.sp,
+                    color = if (busy) TgBlue else TgGrey,
                 )
             }
-            ChirpIconButton(
-                icon = Icons.Outlined.MoreVert,
-                contentDescription = "更多",
-                onClick = { actionsOpen = !actionsOpen },
-            )
+            TelegramIconButton(Icons.Outlined.MoreVert, "更多") { actionsOpen = !actionsOpen }
         }
-        ChirpDivider()
+        Box(Modifier.fillMaxWidth().height(1.dp).background(TgDivider))
         if (actionsOpen) {
-            // Chirp 的下拉菜单位置：这里用 Chirp 面板承载聊天操作
-            ChirpPanel(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                cornerRadius = 16.dp,
-            ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ChirpChip("深度思考", settings.deepThink) { onToggleThink() }
+                    TgChip("深度思考", settings.deepThink) { onToggleThink() }
                     Spacer(Modifier.width(6.dp))
-                    ChirpChip("联网", settings.webSearch) { onToggleSearch() }
+                    TgChip("联网", settings.webSearch) { onToggleSearch() }
                     Spacer(Modifier.width(6.dp))
-                    ChirpChip("记忆总结", false, enabled = !summarizing) { onSummarize() }
+                    TgChip("记忆总结", false, enabled = !summarizing) { onSummarize() }
                     Spacer(Modifier.width(6.dp))
-                    ChirpChip("继续", false) { onContinue() }
+                    TgChip("继续", false) { onContinue() }
                     Spacer(Modifier.width(6.dp))
-                    ChirpChip("重新生成", false) { onRegenerate() }
+                    TgChip("重新生成", false) { onRegenerate() }
                     Spacer(Modifier.width(6.dp))
-                    ChirpChip("清空", false) { onClearChat() }
+                    TgChip("清空", false) { onClearChat() }
                     if (open.group != null) {
                         Spacer(Modifier.width(6.dp))
-                        ChirpChip("管理会话", false) { manageOpen = true }
+                        TgChip("管理会话", false) { manageOpen = true }
                         Spacer(Modifier.width(6.dp))
-                        ChirpChip(if (confirmDelete) "确认解散" else "解散群聊", confirmDelete) {
+                        TgChip(if (confirmDelete) "确认解散" else "解散群聊", confirmDelete) {
                             if (confirmDelete) onDeleteGroup() else confirmDelete = true
                         }
                     }
                     if (loreHits.isNotEmpty()) {
                         Spacer(Modifier.width(6.dp))
-                        ChirpChip("设定命中 ${loreHits.size}", showLore) { showLore = !showLore }
+                        TgChip("设定命中 ${loreHits.size}", showLore) { showLore = !showLore }
                     }
                 }
                 if (showLore && loreHits.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "这次请求用到的世界书设定",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.chirp.textSecondary,
-                    )
+                    Spacer(Modifier.height(6.dp))
                     loreHits.forEach {
-                        Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                        Text(it, fontSize = 12.sp, color = TgGrey, modifier = Modifier.padding(vertical = 1.dp))
                     }
                 }
             }
         }
-        // Chirp 的 MessageList：日期胶囊 + 气泡 + 头像
+        // Telegram 的消息列表：头像在左，时间在气泡右下角
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             itemsIndexed(history) { index, msg ->
                 val prev = history.getOrNull(index - 1)
                 val day = fmtDay(msg.ts)
                 val prevDay = prev?.let { fmtDay(it.ts) }.orEmpty()
                 if (day.isNotEmpty() && day != prevDay) {
-                    ChirpDateChip(day)
+                    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(day, fontSize = 12.sp, color = TgGrey)
+                    }
                 }
-                MessageRow(
+                TelegramMessageRow(
                     open = open,
                     msg = msg,
                     index = index,
@@ -885,101 +880,129 @@ private fun ChatPane(
         menuIndex?.let { index ->
             val msg = history.getOrNull(index)
             if (msg != null) {
-                ChirpPanel(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    cornerRadius = 14.dp,
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(TgInputGrey)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        ChirpButton("复制", primary = false, onClick = {
+                    Text(
+                        "复制",
+                        fontSize = 14.sp,
+                        color = TgBlue,
+                        modifier = Modifier.clickable {
                             onCopy(msg.text)
                             menuIndex = null
-                        })
-                        Spacer(Modifier.width(8.dp))
-                        ChirpButton("删除这条", primary = false, onClick = {
+                        }.padding(8.dp),
+                    )
+                    Text(
+                        "删除",
+                        fontSize = 14.sp,
+                        color = Color(0xFFD9534F),
+                        modifier = Modifier.clickable {
                             onDeleteMessage(index)
                             menuIndex = null
-                        })
-                        Spacer(Modifier.weight(1f))
-                        ChirpButton("关闭", primary = false, onClick = { menuIndex = null })
-                    }
+                        }.padding(8.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "关闭",
+                        fontSize = 14.sp,
+                        color = TgGrey,
+                        modifier = Modifier.clickable { menuIndex = null }.padding(8.dp),
+                    )
                 }
             }
         }
         error?.let {
             Text(
                 it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                fontSize = 12.sp,
+                color = Color(0xFFD9534F),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
-        // Chirp 的 MessageBox：底部输入栏 + 右侧发送
+        // Telegram 的底部输入条：灰底 + 白色输入框 + 蓝色发送键
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp, top = 4.dp),
+            Modifier.fillMaxWidth().background(TgInputGrey).padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ChirpTextField(
-                value = input,
-                onValueChange = onInput,
-                modifier = Modifier.weight(1f),
-                placeholder = "发消息…",
-            )
-            Spacer(Modifier.width(8.dp))
-            ChirpButton(text = "发送", onClick = onSend, enabled = !busy)
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicTextField(
+                    value = input,
+                    onValueChange = onInput,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 14.sp, color = Color.Black),
+                    decorationBox = { inner ->
+                        if (input.isEmpty()) {
+                            Text("写点什么…", fontSize = 14.sp, color = TgGrey)
+                        }
+                        inner()
+                    },
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(TgBlue)
+                    .clickable(enabled = !busy) { onSend() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.Send,
+                    contentDescription = "发送",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
 
-/** Chirp 的 DateChip：居中的日期胶囊。 */
-@Composable
-private fun ChirpDateChip(day: String) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-        ) {
-            Text(
-                day,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.chirp.textSecondary,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-    }
-}
+private val TgBlue = Color(0xFF33B6FF)
+private val TgGrey = Color(0xFF8A8A8A)
+private val TgInputGrey = Color(0xFFE6E6E6)
+private val TgDivider = Color(0xFFEDEDED)
+private val TgSelected = Color(0xFFEFF7FF)
 
+/** 一条消息：Telegram 布局——头像在左，浅灰气泡，时间在右下角。 */
 @Composable
-private fun MessageRow(
+private fun TelegramMessageRow(
     open: OpenChat,
     msg: StoredMessage,
     index: Int,
-    showAvatar: Boolean,
     isLast: Boolean,
     busy: Boolean,
+    showAvatar: Boolean,
     onLongPress: () -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
 ) {
     if (msg.role == "narrator") {
         Text(
             msg.text,
-            style = MaterialTheme.typography.bodySmall,
+            fontSize = 13.sp,
             fontStyle = FontStyle.Italic,
             textAlign = TextAlign.Center,
-            color = MaterialTheme.chirp.textSecondary,
+            color = TgGrey,
             modifier = Modifier
                 .fillMaxWidth()
                 .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
-                .padding(horizontal = 24.dp, vertical = 4.dp),
+                .padding(horizontal = 24.dp, vertical = 2.dp),
         )
         return
     }
     val mine = msg.role == "user"
-    val speaker = msg.speaker.ifBlank { open.title }
-    val bubbleColor = if (mine) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        CakeBubbles[((speaker.hashCode() % CakeBubbles.size) + CakeBubbles.size) % CakeBubbles.size]
-    }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
@@ -987,59 +1010,92 @@ private fun MessageRow(
     ) {
         if (!mine) {
             if (showAvatar) {
-                ChirpAvatar(name = open.avatar, color = hexColor(open.avatarColor), size = 34.dp)
+                TelegramAvatar(open.avatar, hexColor(open.avatarColor), 40.dp)
             } else {
-                Spacer(Modifier.width(34.dp))
+                Spacer(Modifier.width(40.dp))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
         }
-        Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-            ChatBubble(
-                text = msg.text,
-                time = fmtClock(msg.ts),
-                sender = if (!mine && open.group != null) msg.speaker.ifBlank { "群友" } else null,
-                mine = mine,
-                color = bubbleColor,
-                contentColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.chirp.textPrimary,
-                onLongPress = onLongPress,
-            )
+        Column(horizontalAlignment = Alignment.End) {
+            Box(
+                Modifier
+                    .widthIn(max = 560.dp)
+                    .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (mine) Color(0xFFEFF7FF) else Color(0xFFF7F4F4))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Column {
+                    if (!mine && open.group != null && msg.speaker.isNotBlank()) {
+                        Text(
+                            msg.speaker,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TgBlue,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            msg.text,
+                            fontSize = 14.sp,
+                            color = Color(0xFF1A1A1A),
+                            modifier = Modifier.weight(1f, fill = false).padding(end = 6.dp),
+                        )
+                        Text(
+                            fmtClock(msg.ts),
+                            fontSize = 10.sp,
+                            color = TgGrey,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+            }
             if (mine && isLast) {
                 Text(
                     if (busy) "发送中…" else "已发送",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.chirp.textSecondary,
-                    modifier = Modifier.padding(top = 4.dp, end = 4.dp),
+                    fontSize = 10.sp,
+                    color = TgGrey,
+                    modifier = Modifier.padding(top = 2.dp, end = 2.dp),
                 )
             }
             if (msg.variants.size > 1) {
-                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "‹",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.chirp.textSecondary,
-                        modifier = Modifier
-                            .clickable { onSelectVariant(index, (msg.variantIndex - 1).coerceAtLeast(0)) }
-                            .padding(horizontal = 8.dp),
+                        fontSize = 14.sp,
+                        color = TgGrey,
+                        modifier = Modifier.clickable {
+                            onSelectVariant(index, (msg.variantIndex - 1).coerceAtLeast(0))
+                        }.padding(horizontal = 6.dp),
                     )
-                    Text(
-                        "${msg.variantIndex + 1}/${msg.variants.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.chirp.textSecondary,
-                    )
+                    Text("${msg.variantIndex + 1}/${msg.variants.size}", fontSize = 10.sp, color = TgGrey)
                     Text(
                         "›",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.chirp.textSecondary,
-                        modifier = Modifier
-                            .clickable {
-                                onSelectVariant(index, (msg.variantIndex + 1).coerceAtMost(msg.variants.size - 1))
-                            }
-                            .padding(horizontal = 8.dp),
+                        fontSize = 14.sp,
+                        color = TgGrey,
+                        modifier = Modifier.clickable {
+                            onSelectVariant(index, (msg.variantIndex + 1).coerceAtMost(msg.variants.size - 1))
+                        }.padding(horizontal = 6.dp),
                     )
                 }
             }
         }
     }
+}
+
+/** Telegram 的圆角操作 chip。 */
+@Composable
+private fun TgChip(text: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Text(
+        text,
+        fontSize = 13.sp,
+        color = if (selected) Color.White else TgBlue,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) TgBlue else Color.White)
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    )
 }
 
 @Composable

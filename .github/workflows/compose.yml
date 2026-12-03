@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.28.0-compose
-          name: 墨线机 v0.28.0（Compose 版，Miuix UI）
+          tag_name: v0.29.0-compose
+          name: 墨线机 v0.29.0（Compose 版，Miuix UI）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -103,6 +103,9 @@ jobs:
             - v0.8.5：重新生成保留旧版本并可左右切换（sweep）；聊天头部「清空」；
               API 页加服务商模板（DeepSeek / OpenAI / 本机 Ollama）
             - v0.9.0：群聊（多角色同场、说话人、建群）；清理死代码（旧聊天页/旧提示词装配）
+            - v0.29.0：聊天页整页按 Telegram Compose 参考重做（删掉原实现级重写）：白色聊天底、
+              左侧圆头像、浅灰气泡（自己的浅蓝）、气泡右下角时间、顶部 64dp 聊天头、
+              灰色搜索条/灰底输入条 + 蓝色圆形发送键
             - v0.28.0：补 Chirp 有而我们缺的两件——消息分页（滚到顶自动多加载一页）、
               自己消息的发送状态（发送中/已发送）；聊天标题栏在生成时显示「对方正在输入…」
             - v0.27.0：聊天页由 Chirp 结构全权接管：ChatListHeader/会话行（选中条+两行预览）、
