@@ -964,86 +964,60 @@ private fun MessageRow(
         return
     }
     val mine = msg.role == "user"
-    val showSpeaker = !mine && open.group != null && msg.speaker.isNotBlank()
+    val speaker = msg.speaker.ifBlank { open.title }
+    val bubbleColor = if (mine) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        CakeBubbles[((speaker.hashCode() % CakeBubbles.size) + CakeBubbles.size) % CakeBubbles.size]
+    }
     Row(
         Modifier.fillMaxWidth().padding(top = topPad),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.Bottom,
     ) {
         if (!mine) {
             if (showAvatar) {
-                Avatar(open.avatar, open.avatarColor, 36.dp)
+                Avatar(open.avatar, open.avatarColor, 34.dp)
             } else {
-                Spacer(Modifier.width(36.dp))
+                Spacer(Modifier.width(34.dp))
             }
             Spacer(Modifier.width(8.dp))
         }
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-            if (showSpeaker) {
-                MiuixText(
-                    msg.speaker,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
-            Card(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) },
-                cornerRadius = 16.dp,
-                colors = CardDefaults.defaultColors(
-                    color = if (mine) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
-                    contentColor = if (mine) {
-                        MiuixTheme.colorScheme.onPrimary
-                    } else {
-                        MiuixTheme.colorScheme.onSurface
-                    },
-                ),
-            ) {
-                MiuixText(
-                    msg.text,
-                    style = MiuixTheme.textStyles.body1,
-                    color = if (mine) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                )
-            }
-            val clock = fmtClock(msg.ts)
-            if (msg.variants.size > 1 || (showTime && clock.isNotEmpty())) {
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (msg.variants.size > 1) {
-                        MiuixText(
-                            "‹",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackgroundVariant,
-                            modifier = Modifier
-                                .clickable { onSelectVariant(index, (msg.variantIndex - 1).coerceAtLeast(0)) }
-                                .padding(horizontal = 8.dp),
-                        )
-                        MiuixText(
-                            "${msg.variantIndex + 1}/${msg.variants.size}",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onBackgroundVariant,
-                        )
-                        MiuixText(
-                            "›",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackgroundVariant,
-                            modifier = Modifier
-                                .clickable {
-                                    onSelectVariant(index, (msg.variantIndex + 1).coerceAtMost(msg.variants.size - 1))
-                                }
-                                .padding(horizontal = 8.dp),
-                        )
-                    }
-                    if (showTime && clock.isNotEmpty()) {
-                        MiuixText(
-                            clock,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onBackgroundVariant,
-                            modifier = Modifier.padding(start = if (msg.variants.size > 1) 6.dp else 0.dp),
-                        )
-                    }
+            ChatBubble(
+                text = msg.text,
+                time = if (showTime) fmtClock(msg.ts) else "",
+                sender = if (!mine && open.group != null) msg.speaker.ifBlank { "群友" } else null,
+                mine = mine,
+                color = bubbleColor,
+                contentColor = if (mine) MiuixTheme.colorScheme.onPrimary else Ink,
+                onLongPress = onLongPress,
+            )
+            if (msg.variants.size > 1) {
+                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MiuixText(
+                        "‹",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        modifier = Modifier
+                            .clickable { onSelectVariant(index, (msg.variantIndex - 1).coerceAtLeast(0)) }
+                            .padding(horizontal = 8.dp),
+                    )
+                    MiuixText(
+                        "${msg.variantIndex + 1}/${msg.variants.size}",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    )
+                    MiuixText(
+                        "›",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        modifier = Modifier
+                            .clickable {
+                                onSelectVariant(index, (msg.variantIndex + 1).coerceAtMost(msg.variants.size - 1))
+                            }
+                            .padding(horizontal = 8.dp),
+                    )
                 }
             }
         }
