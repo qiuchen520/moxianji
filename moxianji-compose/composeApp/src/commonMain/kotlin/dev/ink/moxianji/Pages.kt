@@ -130,9 +130,8 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
     PageScrim {
         Column(Modifier.fillMaxSize()) {
             MxHeader("API", onBack)
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
-                modifier = Modifier.widthIn(max = 760.dp).fillMaxHeight(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -231,7 +230,6 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                 }
                 item { Spacer(Modifier.height(12.dp)) }
             }
-            }
         }
     }
 }
@@ -242,7 +240,7 @@ fun ThemeSettingsPage(settings: AppSettings, onBack: () -> Unit) {
     PageScrim {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             MxHeader("设置", onBack)
-            LazyColumn(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize()) {
                 item {
                     SimpleChoiceGroup(
                         title = "背景",

@@ -629,10 +629,12 @@ private fun ChatPane(
     var renaming by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var actionsOpen by remember { mutableStateOf(false) }
     LaunchedEffect(open.key) {
         showLore = false
         renaming = false
         confirmDelete = false
+        actionsOpen = false
         menuIndex = null
     }
     Column(modifier.fillMaxSize()) {
@@ -649,43 +651,57 @@ private fun ChatPane(
                 if (onBack != null) TextButton(text = "返回", onClick = onBack)
             },
             actions = {
-                MxChip("思考", settings.deepThink) { onToggleThink() }
-                Spacer(Modifier.width(6.dp))
-                MxChip("联网", settings.webSearch) { onToggleSearch() }
-                Spacer(Modifier.width(10.dp))
+                TextButton(
+                    text = "⋯",
+                    onClick = { actionsOpen = !actionsOpen },
+                )
             },
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (loreHits.isNotEmpty()) {
-                MxChip("设定命中 ${loreHits.size}", showLore) { showLore = !showLore }
-                Spacer(Modifier.width(6.dp))
-            }
-            MxChip(if (summarizing) "整理记忆…" else "记忆", false, enabled = !summarizing) { onSummarize() }
-            Spacer(Modifier.width(6.dp))
-            MxChip("继续", false) { onContinue() }
-            Spacer(Modifier.width(6.dp))
-            MxChip("重新生成", false) { onRegenerate() }
-            Spacer(Modifier.width(6.dp))
-            MxChip("清空", false) { onClearChat() }
-            if (open.group != null) {
-                Spacer(Modifier.width(6.dp))
-                if (confirmDelete) {
-                    MxChip("确认解散", true) { onDeleteGroup() }
-                    Spacer(Modifier.width(6.dp))
-                    MxChip("取消", false) { confirmDelete = false }
-                } else {
-                    MxChip("改名", false) {
-                        renameText = open.title
-                        renaming = true
+        // 次要操作收进「⋯」面板：放底部，正文铺满
+        if (actionsOpen) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                cornerRadius = 16.dp,
+                insideMargin = PaddingValues(12.dp),
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MxChip("记忆", false, enabled = !summarizing) { onSummarize() }
+                        Spacer(Modifier.width(6.dp))
+                        MxChip("继续", false) { onContinue() }
+                        Spacer(Modifier.width(6.dp))
+                        MxChip("重新生成", false) { onRegenerate() }
+                        Spacer(Modifier.width(6.dp))
+                        MxChip("清空", false) { onClearChat() }
+                        Spacer(Modifier.width(6.dp))
+                        MxChip("思考", settings.deepThink) { onToggleThink() }
+                        Spacer(Modifier.width(6.dp))
+                        MxChip("联网", settings.webSearch) { onToggleSearch() }
+                        if (loreHits.isNotEmpty()) {
+                            Spacer(Modifier.width(6.dp))
+                            MxChip("设定命中 ${loreHits.size}", showLore) { showLore = !showLore }
+                        }
                     }
-                    Spacer(Modifier.width(6.dp))
-                    MxChip("解散群聊", false) { confirmDelete = true }
+                    if (open.group != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (confirmDelete) {
+                                MxChip("确认解散", true) { onDeleteGroup() }
+                                Spacer(Modifier.width(6.dp))
+                                MxChip("取消", false) { confirmDelete = false }
+                            } else {
+                                MxChip("改名", false) {
+                                    renameText = open.title
+                                    renaming = true
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                MxChip("解散群聊", false) { confirmDelete = true }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -799,6 +815,9 @@ private fun ChatPane(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 参考二的输入条结构：左边「＋」打开功能面板，右边输入 + 发送
+            TextButton(text = "＋", onClick = { actionsOpen = !actionsOpen })
+            Spacer(Modifier.width(4.dp))
             TextField(
                 value = input,
                 onValueChange = onInput,

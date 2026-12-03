@@ -83,10 +83,9 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                 defaultWindowInsetsPadding = false,
                 navigationIcon = { TextButton(text = "返回", onClick = onBack) },
             )
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                LazyColumn(
-                    modifier = Modifier.widthIn(max = 760.dp).fillMaxHeight(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     notice?.let { message ->
@@ -195,7 +194,6 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                     }
                     item { Spacer(Modifier.height(24.dp)) }
                 }
-            }
         }
     }
 }
@@ -244,10 +242,9 @@ private fun DataPage(env: AppEnv, onBack: () -> Unit) {
                 defaultWindowInsetsPadding = false,
                 navigationIcon = { TextButton(text = "返回", onClick = onBack) },
             )
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                LazyColumn(
-                    modifier = Modifier.widthIn(max = 760.dp).fillMaxHeight(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item { SmallTitle("导入导出") }
@@ -329,7 +326,6 @@ private fun DataPage(env: AppEnv, onBack: () -> Unit) {
                     }
                     item { Spacer(Modifier.height(24.dp)) }
                 }
-            }
         }
     }
 }
@@ -344,10 +340,9 @@ private fun AboutPage(onBack: () -> Unit) {
                 defaultWindowInsetsPadding = false,
                 navigationIcon = { TextButton(text = "返回", onClick = onBack) },
             )
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                LazyColumn(
-                    modifier = Modifier.widthIn(max = 760.dp).fillMaxHeight(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
@@ -371,12 +366,11 @@ private fun AboutPage(onBack: () -> Unit) {
                         }
                     }
                 }
-            }
         }
     }
 }
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.12.0"
+    const val VERSION = "0.13.0"
 }
