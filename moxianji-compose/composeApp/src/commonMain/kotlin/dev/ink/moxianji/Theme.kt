@@ -12,42 +12,45 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
  */
 @Composable
 fun MoxTheme(content: @Composable () -> Unit) {
+    // 配色照 Chirp（参考五）的设计系统：青绿 brand + 石板灰文字 + 浅灰底
     MiuixTheme(
         colors = lightColorScheme(
-            // 参考三（糯米机）的柔和靛蓝强调色：HSL(245,25%,65%) 附近
-            primary = Color(0xFF6F76D8),
+            primary = Color(0xFF19BA87),
             onPrimary = Color.White,
-            primaryVariant = Color(0xFF5C63CC),
-            onPrimaryVariant = Color(0xFFDCDEF8),
-            secondaryVariant = Color(0xFFF2F2F2),
-            onSecondaryVariant = Ink,
-            // 页面底改成浅灰、卡片纯白浮起来（比「白底灰卡」干净很多）
-            background = Color(0xFFF4F5F7),
-            onBackground = Ink,
-            onBackgroundVariant = Color(0xFF8A8F98),
-            // 卡片色：Miuix 默认 lightColorScheme 里 surface/surfaceContainer 是纯白，白卡片叠白背景会看不见，
-            // 这里统一改成浅灰，页面留白、卡片浮起来（MIUI 设置页的样子）
+            primaryVariant = Color(0xFF4DDEAB),
+            onPrimaryVariant = Color(0xFF106461),
+            secondary = Color(0xFFF5F7F8),
+            onSecondary = Color(0xFF101C28),
+            secondaryVariant = Color(0xFFF5F7F8),
+            onSecondaryVariant = Color(0xFF101C28),
+            secondaryContainer = Color(0xFFF5F7F8),
+            onSecondaryContainer = Color(0xFF667685),
+            tertiaryContainer = Color(0xFFCEF5E4),
+            onTertiaryContainer = Color(0xFF106461),
+            background = Color(0xFFF5F7F8),
+            onBackground = Color(0xFF101C28),
+            onBackgroundVariant = Color(0xFF667685),
             surface = Color.White,
-            onSurface = Ink,
-            surfaceVariant = Color(0xFFF1F2F4),
+            onSurface = Color(0xFF101C28),
+            surfaceVariant = Color(0xFFF1F4F6),
             surfaceContainer = Color.White,
             surfaceContainerHigh = Color.White,
-            surfaceContainerHighest = Color(0xFFEDEFF2),
-            dividerLine = Color(0xFFE9EBEF),
-            secondaryContainer = Color(0xFFF2F2F2),
-            onSecondaryContainer = Muted,
+            surfaceContainerHighest = Color(0xFFE9EDF1),
+            dividerLine = Color(0x14101C28),
+            error = Color(0xFFDA233E),
+            onError = Color.White,
         ),
         smoothRounding = false,
         content = content,
     )
 }
 
-internal val Ink = Color(0xFF16181B)
-internal val Muted = Color(0xFF7C7C7C)
+internal val Ink = Color(0xFF101C28)
+internal val Muted = Color(0xFF667685)
 
 /** 纯白背景，最多有一点点纸的层次。 */
 internal val Wallpaper = Brush.linearGradient(
-    colors = listOf(Color(0xFFF7F8FA), Color(0xFFEFF1F4), Color(0xFFF5F6F8)),
+    colors = listOf(Color(0xFFF5F7F8), Color(0xFFEDF1F4), Color(0xFFF5F7F8)),
 )
 
 internal fun Color.lightened(amount: Float = 0.22f): Color = Color(
