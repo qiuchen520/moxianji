@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.MaterialTheme
 import dev.ink.moxianji.designsystem.ChirpButton
@@ -66,6 +68,8 @@ import dev.ink.moxianji.chat.ManageChatScreen
 import dev.ink.moxianji.account.AccountStore
 import dev.ink.moxianji.account.ProfileScreen
 import dev.ink.moxianji.designsystem.ChirpAvatar
+import dev.ink.moxianji.designsystem.ChirpDivider
+import dev.ink.moxianji.designsystem.ChirpEmptyState
 import dev.ink.moxianji.designsystem.ChirpPanel
 import dev.ink.moxianji.designsystem.ChirpRow
 import dev.ink.moxianji.designsystem.ChirpTextField
@@ -527,127 +531,133 @@ private fun ConversationPane(
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val env = LocalAppEnv.current
+    val account = remember { AccountStore(env.store) }
     var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     val groups = tavern.groups.toList()
     val characters = tavern.characters.toList()
-    Column(modifier.fillMaxSize()) {
+    val visibleGroups = groups.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
+    val visibleCharacters = characters.filter {
+        query.isBlank() ||
+            it.name.contains(query, ignoreCase = true) ||
+            it.description.contains(query, ignoreCase = true)
+    }
+
+    Column(modifier.fillMaxSize().background(MaterialTheme.chirp.surfaceLower)) {
+        // Chirp 的 ChatListHeader：左边我的头像，中间标题，右边搜索/新建
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(Modifier.clickable { onOpenProfile() }) {
+                ChirpAvatar(
+                    name = account.nickname.ifBlank { env.settings.userName },
+                    color = MaterialTheme.colorScheme.primary,
+                    size = 44.dp,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                if (searchOpen) "搜索会话" else "消息",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             ChirpIconButton(
-                icon = Icons.Outlined.ChevronLeft,
-                contentDescription = "返回",
-                onClick = onBack,
+                icon = Icons.Outlined.Search,
+                contentDescription = "搜索",
+                onClick = {
+                    searchOpen = !searchOpen
+                    if (!searchOpen) query = ""
+                },
                 background = MaterialTheme.colorScheme.surface,
             )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "消息",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
+            Spacer(Modifier.width(8.dp))
             ChirpIconButton(
                 icon = Icons.Outlined.Add,
                 contentDescription = "新建会话",
                 onClick = onNewGroup,
                 background = MaterialTheme.colorScheme.surface,
             )
-            Spacer(Modifier.width(8.dp))
-            val account = remember { AccountStore(LocalAppEnv.current.store) }
-            Box(Modifier.clickable { onOpenProfile() }) {
-                ChirpAvatar(
-                    name = account.nickname.ifBlank { LocalAppEnv.current.settings.userName },
-                    color = MaterialTheme.colorScheme.primary,
-                    size = 36.dp,
-                )
-            }
         }
-        ChirpTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            placeholder = "搜索",
-        )
-        Spacer(Modifier.height(6.dp))
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(groups.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }) { group ->
-                val key = "g:${group.id}"
-                val last = allMessages[key]?.lastOrNull()
-                ConversationRow(
-                    title = group.name,
-                    subtitle = last?.text?.replace('\n', ' ')?.take(60) ?: "群聊",
-                    avatar = "👥",
-                    color = "3A4250",
-                    time = fmtClock(last?.ts ?: 0),
-                    onClick = { onSelect(key) },
-                )
-                RowDivider()
-            }
-            items(
-                characters.filter {
-                    query.isBlank() ||
-                        it.name.contains(query, ignoreCase = true) ||
-                        it.description.contains(query, ignoreCase = true)
-                },
-            ) { card ->
-                val last = allMessages[card.id]?.lastOrNull()
-                ConversationRow(
-                    title = card.name,
-                    subtitle = last?.let { msg ->
-                        (if (msg.role == "user") "我：" else "") + msg.text.replace('\n', ' ')
-                    }?.take(60) ?: card.description.ifBlank { card.personality }.take(60),
-                    avatar = card.avatar,
-                    color = card.avatarColor,
-                    time = fmtClock(last?.ts ?: 0),
-                    onClick = { onSelect(card.id) },
-                )
-                RowDivider()
+        if (searchOpen) {
+            ChirpTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                placeholder = "搜索名字或聊天内容",
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        if (visibleGroups.isEmpty() && visibleCharacters.isEmpty()) {
+            ChirpEmptyState(title = "还没有会话", message = "点右上角「＋」拉一群角色开始聊天。")
+        } else {
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(visibleGroups) { group ->
+                    val key = "g:${group.id}"
+                    val last = allMessages[key]?.lastOrNull()
+                    ChatListItem(
+                        title = group.name,
+                        preview = last?.text?.replace('\n', ' ') ?: "群聊",
+                        time = fmtClock(last?.ts ?: 0),
+                        avatarText = "群",
+                        avatarColor = MaterialTheme.colorScheme.secondary,
+                        selected = key == selectedKey,
+                        onClick = { onSelect(key) },
+                    )
+                }
+                items(visibleCharacters) { card ->
+                    val last = allMessages[card.id]?.lastOrNull()
+                    ChatListItem(
+                        title = card.name,
+                        preview = last?.let { msg ->
+                            (if (msg.role == "user") "我：" else "") + msg.text.replace('\n', ' ')
+                        } ?: card.description.ifBlank { card.personality },
+                        time = fmtClock(last?.ts ?: 0),
+                        avatarText = card.avatar,
+                        avatarColor = hexColor(card.avatarColor),
+                        selected = card.id == selectedKey,
+                        onClick = { onSelect(card.id) },
+                    )
+                }
             }
         }
     }
 }
 
+/** Chirp 的 ChatListItemUi：行底不同、右侧 4dp 选中条、预览两行、16dp 内边距。 */
 @Composable
-private fun RowDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 74.dp)
-            .height(1.dp)
-            .background(MaterialTheme.chirp.surfaceOutline),
-    )
-}
-
-/** QQ 风会话行：头像 48 + 名字/最后一条（单行省略）+ 右上时间，平铺不带卡片。 */
-@Composable
-private fun ConversationRow(
+private fun ChatListItem(
     title: String,
-    subtitle: String,
-    avatar: String,
-    color: String,
+    preview: String,
     time: String,
+    avatarText: String,
+    avatarColor: Color,
+    selected: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.chirp.surfaceLower)
+            .clickable { onClick() },
     ) {
-        Avatar(avatar, color, 48.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(
+            Modifier.weight(1f).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                ChirpAvatar(name = avatarText, color = avatarColor, size = 44.dp)
+                Spacer(Modifier.width(12.dp))
                 Text(
                     title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.weight(1f))
                 if (time.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -657,15 +667,20 @@ private fun ConversationRow(
                     )
                 }
             }
-            Spacer(Modifier.height(2.dp))
             Text(
-                subtitle,
+                preview,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.chirp.textSecondary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Box(
+            Modifier
+                .width(4.dp)
+                .fillMaxHeight()
+                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
+        )
     }
 }
 
@@ -724,6 +739,7 @@ private fun ChatPane(
         renaming = false
         confirmDelete = false
         actionsOpen = false
+        manageOpen = false
         menuIndex = null
     }
     if (manageOpen && open.group != null) {
@@ -737,10 +753,10 @@ private fun ChatPane(
         )
         return
     }
-    Column(modifier.fillMaxSize()) {
-        // 头部：返回 + 头像 + 名字/状态 + 更多
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        // Chirp 的 ChatDetailHeader
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
@@ -748,171 +764,118 @@ private fun ChatPane(
                     icon = Icons.Outlined.ChevronLeft,
                     contentDescription = "返回",
                     onClick = onBack,
-                    background = MaterialTheme.colorScheme.surface,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(4.dp))
             }
-            Avatar(open.avatar, open.avatarColor, 38.dp)
+            ChirpAvatar(name = open.avatar, color = hexColor(open.avatarColor), size = 44.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     open.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (open.group == null) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34C759)))
-                        Spacer(Modifier.width(5.dp))
-                    }
-                    Text(
-                        when {
-                            open.group != null -> "群聊 · ${open.group.memberIds.size} 人"
-                            open.card?.memory?.isNotBlank() == true -> "在线 · 有记忆"
-                            else -> "在线"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.chirp.textSecondary,
-                    )
-                }
+                Text(
+                    when {
+                        busy -> "对方正在输入…"
+                        open.group != null -> "${open.group.memberIds.size} 位成员"
+                        open.card?.memory?.isNotBlank() == true -> "在线 · 有记忆"
+                        else -> "在线"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.chirp.textSecondary,
+                )
             }
             ChirpIconButton(
                 icon = Icons.Outlined.MoreVert,
                 contentDescription = "更多",
                 onClick = { actionsOpen = !actionsOpen },
-                background = MaterialTheme.colorScheme.surface,
             )
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.chirp.surfaceOutline))
-        if (renaming) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ChirpTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = "群名",
-                )
-                Spacer(Modifier.width(8.dp))
-                ChirpButton(
-                    text = "保存",
-                    onClick = {
-                        if (renameText.isNotBlank()) onRenameGroup(renameText.trim())
-                        renaming = false
-                    },
-                )
-            }
-        }
-        if (showLore && loreHits.isNotEmpty()) {
+        ChirpDivider()
+        if (actionsOpen) {
+            // Chirp 的下拉菜单位置：这里用 Chirp 面板承载聊天操作
             ChirpPanel(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                cornerRadius = 14.dp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                cornerRadius = 16.dp,
             ) {
-                Text(
-                    "这次请求用到的世界书设定",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.chirp.textSecondary,
-                )
-                loreHits.forEach {
-                    Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ChirpChip("深度思考", settings.deepThink) { onToggleThink() }
+                    Spacer(Modifier.width(6.dp))
+                    ChirpChip("联网", settings.webSearch) { onToggleSearch() }
+                    Spacer(Modifier.width(6.dp))
+                    ChirpChip("记忆总结", false, enabled = !summarizing) { onSummarize() }
+                    Spacer(Modifier.width(6.dp))
+                    ChirpChip("继续", false) { onContinue() }
+                    Spacer(Modifier.width(6.dp))
+                    ChirpChip("重新生成", false) { onRegenerate() }
+                    Spacer(Modifier.width(6.dp))
+                    ChirpChip("清空", false) { onClearChat() }
+                    if (open.group != null) {
+                        Spacer(Modifier.width(6.dp))
+                        ChirpChip("管理会话", false) { manageOpen = true }
+                        Spacer(Modifier.width(6.dp))
+                        ChirpChip(if (confirmDelete) "确认解散" else "解散群聊", confirmDelete) {
+                            if (confirmDelete) onDeleteGroup() else confirmDelete = true
+                        }
+                    }
+                    if (loreHits.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        ChirpChip("设定命中 ${loreHits.size}", showLore) { showLore = !showLore }
+                    }
+                }
+                if (showLore && loreHits.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "这次请求用到的世界书设定",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.chirp.textSecondary,
+                    )
+                    loreHits.forEach {
+                        Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                    }
                 }
             }
         }
-        // 消息区：同一个人连着发的几条贴在一起，换人/换天才拉开；日期居中胶囊
+        // Chirp 的 MessageList：日期胶囊 + 气泡 + 头像
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(history) { index, msg ->
                 val prev = history.getOrNull(index - 1)
                 val day = fmtDay(msg.ts)
                 val prevDay = prev?.let { fmtDay(it.ts) }.orEmpty()
                 if (day.isNotEmpty() && day != prevDay) {
-                    DayChip(day)
-                }
-                val sameSpeaker = prev != null &&
-                    prev.role == msg.role &&
-                    prev.speaker == msg.speaker &&
-                    msg.ts - prev.ts < 120_000L &&
-                    day == prevDay
-                val topPad = when {
-                    prev == null || day != prevDay -> 0.dp
-                    sameSpeaker -> 3.dp
-                    else -> 12.dp
+                    ChirpDateChip(day)
                 }
                 MessageRow(
                     open = open,
                     msg = msg,
                     index = index,
-                    topPad = topPad,
                     showAvatar = prev == null ||
                         prev.role != msg.role ||
                         prev.speaker != msg.speaker ||
                         day != prevDay,
-                    showTime = !sameSpeaker,
                     onLongPress = { menuIndex = index },
                     onSelectVariant = onSelectVariant,
                 )
-            }
-        }
-        if (actionsOpen) {
-            ChirpPanel(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                cornerRadius = 16.dp,
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ChirpChip("记忆", false, enabled = !summarizing) { onSummarize() }
-                        Spacer(Modifier.width(6.dp))
-                        ChirpChip("继续", false) { onContinue() }
-                        Spacer(Modifier.width(6.dp))
-                        ChirpChip("重新生成", false) { onRegenerate() }
-                        Spacer(Modifier.width(6.dp))
-                        ChirpChip("清空", false) { onClearChat() }
-                        Spacer(Modifier.width(6.dp))
-                        ChirpChip("思考", settings.deepThink) { onToggleThink() }
-                        Spacer(Modifier.width(6.dp))
-                        ChirpChip("联网", settings.webSearch) { onToggleSearch() }
-                        if (loreHits.isNotEmpty()) {
-                            Spacer(Modifier.width(6.dp))
-                            ChirpChip("设定命中 ${loreHits.size}", showLore) { showLore = !showLore }
-                        }
-                    }
-                    if (open.group != null) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ChirpChip("管理会话", false) { manageOpen = true }
-                            Spacer(Modifier.width(6.dp))
-                            if (confirmDelete) {
-                                ChirpChip("确认解散", true) { onDeleteGroup() }
-                                Spacer(Modifier.width(6.dp))
-                                ChirpChip("取消", false) { confirmDelete = false }
-                            } else {
-                                ChirpChip("解散群聊", false) { confirmDelete = true }
-                            }
-                        }
-                    }
-                }
             }
         }
         menuIndex?.let { index ->
             val msg = history.getOrNull(index)
             if (msg != null) {
                 ChirpPanel(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     cornerRadius = 14.dp,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         ChirpButton("复制", primary = false, onClick = {
                             onCopy(msg.text)
                             menuIndex = null
@@ -936,23 +899,16 @@ private fun ChatPane(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
         }
-        // 底部输入条：左「＋」功能、中间输入、右边发送
+        // Chirp 的 MessageBox：底部输入栏 + 右侧发送
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ChirpIconButton(
-                icon = Icons.Outlined.Add,
-                contentDescription = "功能",
-                onClick = { actionsOpen = !actionsOpen },
-                background = MaterialTheme.colorScheme.surface,
-            )
-            Spacer(Modifier.width(8.dp))
             ChirpTextField(
                 value = input,
                 onValueChange = onInput,
                 modifier = Modifier.weight(1f),
-                placeholder = if (open.group != null) "在群里说点什么…" else "发消息…",
+                placeholder = "发消息…",
             )
             Spacer(Modifier.width(8.dp))
             ChirpButton(text = "发送", onClick = onSend, enabled = !busy)
@@ -960,19 +916,19 @@ private fun ChatPane(
     }
 }
 
-/** 聊天里居中的日期胶囊。 */
+/** Chirp 的 DateChip：居中的日期胶囊。 */
 @Composable
-private fun DayChip(day: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+private fun ChirpDateChip(day: String) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         androidx.compose.material3.Surface(
-            shape = RoundedCornerShape(9.dp),
-            color = Color.Black.copy(alpha = 0.05f),
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
             Text(
                 day,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.chirp.textSecondary,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
     }
@@ -983,9 +939,7 @@ private fun MessageRow(
     open: OpenChat,
     msg: StoredMessage,
     index: Int,
-    topPad: Dp,
     showAvatar: Boolean,
-    showTime: Boolean,
     onLongPress: () -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
 ) {
@@ -1011,13 +965,13 @@ private fun MessageRow(
         CakeBubbles[((speaker.hashCode() % CakeBubbles.size) + CakeBubbles.size) % CakeBubbles.size]
     }
     Row(
-        Modifier.fillMaxWidth().padding(top = topPad),
+        Modifier.fillMaxWidth(),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
         if (!mine) {
             if (showAvatar) {
-                Avatar(open.avatar, open.avatarColor, 34.dp)
+                ChirpAvatar(name = open.avatar, color = hexColor(open.avatarColor), size = 34.dp)
             } else {
                 Spacer(Modifier.width(34.dp))
             }
@@ -1026,11 +980,11 @@ private fun MessageRow(
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
             ChatBubble(
                 text = msg.text,
-                time = if (showTime) fmtClock(msg.ts) else "",
+                time = fmtClock(msg.ts),
                 sender = if (!mine && open.group != null) msg.speaker.ifBlank { "群友" } else null,
                 mine = mine,
                 color = bubbleColor,
-                contentColor = if (mine) MaterialTheme.colorScheme.onPrimary else Ink,
+                contentColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.chirp.textPrimary,
                 onLongPress = onLongPress,
             )
             if (msg.variants.size > 1) {
@@ -1167,4 +1121,10 @@ private fun NewGroupDialog(
             }
         }
     }
+}
+
+/** 角色卡里的 avatarColor（hex 字符串）→ Compose Color。 */
+private fun hexColor(hex: String): Color {
+    val value = hex.removePrefix("#").toLongOrNull(16) ?: 0x2A2E34
+    return Color(0xFF000000 or value)
 }
