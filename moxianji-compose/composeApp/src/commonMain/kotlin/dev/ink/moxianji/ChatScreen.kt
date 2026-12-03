@@ -749,14 +749,11 @@ private fun ChatPane(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextField(
+                ChirpTextField(
                     value = renameText,
                     onValueChange = { renameText = it },
                     modifier = Modifier.weight(1f),
-                    label = "群名",
-                    useLabelAsPlaceholder = true,
-                    singleLine = true,
-                    cornerRadius = 16.dp,
+                    placeholder = "群名",
                 )
                 Spacer(Modifier.width(8.dp))
                 ChirpButton(
