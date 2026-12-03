@@ -127,8 +127,13 @@ private fun TavernDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
 
 /** 角色应用：角色卡 / 世界书 / 预设 / 正则（酒馆标准）。 */
 @Composable
-fun TavernScreen(tavern: TavernStore, onBack: () -> Unit) {
-    var tab by remember { mutableStateOf(0) }
+fun TavernScreen(
+    tavern: TavernStore,
+    onBack: () -> Unit,
+    initialTab: Int = 0,
+    lockTab: Boolean = false,
+) {
+    var tab by remember { mutableStateOf(initialTab) }
     var editing by remember { mutableStateOf<CharacterCard?>(null) }
     var editingBook by remember { mutableStateOf<Lorebook?>(null) }
     var editingPreset by remember { mutableStateOf<Preset?>(null) }
@@ -137,7 +142,7 @@ fun TavernScreen(tavern: TavernStore, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Wallpaper)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             SmallTopAppBar(
-                title = "角色",
+                title = if (lockTab) Tabs.getOrNull(tab) ?: "角色" else "角色",
                 color = Color.Transparent,
                 defaultWindowInsetsPadding = false,
                 navigationIcon = { TextButton(text = "返回", onClick = onBack) },

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -129,8 +130,9 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
     PageScrim {
         Column(Modifier.fillMaxSize()) {
             MxHeader("API", onBack)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.widthIn(max = 760.dp).fillMaxHeight(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -228,6 +230,7 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                     }
                 }
                 item { Spacer(Modifier.height(12.dp)) }
+            }
             }
         }
     }
