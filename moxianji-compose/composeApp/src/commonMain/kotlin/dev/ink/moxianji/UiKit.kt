@@ -35,6 +35,7 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 全 App 共用的 Miuix 组件。各页面只从这里拿按钮/卡片/输入框，
@@ -88,6 +89,21 @@ fun MxBackButton(onClick: () -> Unit) {
     }
 }
 
+/** 圆形小按钮：聊天输入条左边的「＋」这类。 */
+@Composable
+fun MxCircleButton(text: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        color = MiuixTheme.colorScheme.secondaryContainer,
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            androidx.compose.material3.Text(text, color = Ink, fontSize = 20.sp)
+        }
+    }
+}
+
 /** 页面顶栏：圆形返回键 + 标题，Miuix 风格。 */
 @Composable
 fun MxHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
@@ -137,12 +153,12 @@ fun MxChip(text: String, selected: Boolean, enabled: Boolean = true, onClick: ()
         minHeight = 36.dp,
         colors = ButtonDefaults.textButtonColors(
             color = if (selected) {
-                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
+                MiuixTheme.colorScheme.primary
             } else {
                 Color.White.copy(alpha = 0.9f)
             },
             textColor = if (selected) {
-                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onPrimary
+                MiuixTheme.colorScheme.onPrimary
             } else {
                 Ink
             },

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,7 +65,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -115,18 +116,15 @@ fun ChatScreen(
         }
     }
 
-    // 切换会话：取消上一个请求、清空输入与错误，杜绝串台
+    // 切换会话：取消上一个请求、清空输入与错误，杜绝串台；空会话补开场白
     LaunchedEffect(selectedKey) {
         job?.cancel()
         busy = false
         error = null
         input = ""
-    }
-    // 恢复历史；空会话补开场白
-    LaunchedEffect(selectedKey) {
         val current = open ?: return@LaunchedEffect
-        chat.messages(current.key)
-        if (historyOf(current.key).isEmpty()) {
+        // 用仓储的同步读取判空：读 allMessages（Compose 状态）会晚一拍，导致每次进会话都再补一条开场白
+        if (chat.messages(current.key).isEmpty()) {
             val greeting = current.card?.firstMes
                 ?: current.group?.greeting
                 ?: current.card?.alternateGreetings?.firstOrNull()
@@ -508,16 +506,19 @@ private fun ConversationPane(
     val groups = tavern.groups.toList()
     val characters = tavern.characters.toList()
     Column(modifier.fillMaxSize()) {
-        SmallTopAppBar(
-            title = "聊天",
-            color = Color.Transparent,
-            defaultWindowInsetsPadding = false,
-            navigationIcon = { MxBackButton(onBack) },
-            actions = {
-                TextButton(text = "＋", onClick = onNewGroup)
-                Spacer(Modifier.width(8.dp))
-            },
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MxBackButton(onBack)
+            Spacer(Modifier.width(12.dp))
+            MiuixText(
+                "消息",
+                style = MiuixTheme.textStyles.title1,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(text = "＋", onClick = onNewGroup)
+        }
         // QQ 顶部搜索条
         TextField(
             value = query,
@@ -527,7 +528,7 @@ private fun ConversationPane(
             useLabelAsPlaceholder = true,
             singleLine = true,
             cornerRadius = 18.dp,
-            backgroundColor = Color.White,
+            backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
         )
         Spacer(Modifier.height(6.dp))
         LazyColumn(Modifier.fillMaxSize()) {
@@ -536,7 +537,7 @@ private fun ConversationPane(
                 val last = allMessages[key]?.lastOrNull()
                 ConversationRow(
                     title = group.name,
-                    subtitle = last?.text?.replace('\n', ' ')?.take(40) ?: "群聊",
+                    subtitle = last?.text?.replace('\n', ' ')?.take(60) ?: "群聊",
                     avatar = "👥",
                     color = "3A4250",
                     time = fmtClock(last?.ts ?: 0),
@@ -556,7 +557,7 @@ private fun ConversationPane(
                     title = card.name,
                     subtitle = last?.let { msg ->
                         (if (msg.role == "user") "我：" else "") + msg.text.replace('\n', ' ')
-                    }?.take(40) ?: card.description.ifBlank { card.personality }.take(40),
+                    }?.take(60) ?: card.description.ifBlank { card.personality }.take(60),
                     avatar = card.avatar,
                     color = card.avatarColor,
                     time = fmtClock(last?.ts ?: 0),
@@ -573,13 +574,13 @@ private fun RowDivider() {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(start = 68.dp)
+            .padding(start = 74.dp)
             .height(1.dp)
-            .background(Color(0xFFEDEFF2)),
+            .background(MiuixTheme.colorScheme.dividerLine),
     )
 }
 
-/** QQ 风会话行：头像 + 名字/最后一条 + 右侧时间，平铺不带卡片。 */
+/** QQ 风会话行：头像 48 + 名字/最后一条（单行省略）+ 右上时间，平铺不带卡片。 */
 @Composable
 private fun ConversationRow(
     title: String,
@@ -589,22 +590,44 @@ private fun ConversationRow(
     time: String,
     onClick: () -> Unit,
 ) {
-    BasicComponent(
-        modifier = Modifier.fillMaxWidth(),
-        startAction = { Avatar(avatar, color, 48.dp) },
-        title = title,
-        summary = subtitle,
-        endActions = {
-            if (time.isNotEmpty()) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(avatar, color, 48.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 MiuixText(
-                    time,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    title,
+                    style = MiuixTheme.textStyles.body1,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                Spacer(Modifier.weight(1f))
+                if (time.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    MiuixText(
+                        time,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    )
+                }
             }
-        },
-        onClick = onClick,
-    )
+            Spacer(Modifier.height(2.dp))
+            MiuixText(
+                subtitle,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable
@@ -663,29 +686,47 @@ private fun ChatPane(
         actionsOpen = false
         menuIndex = null
     }
-    Column(modifier.fillMaxSize()) {
-        SmallTopAppBar(
-            title = open.title,
-            subtitle = when {
-                open.group != null -> "群聊"
-                open.card?.memory?.isNotBlank() == true -> "有记忆"
-                else -> ""
-            },
-            color = Color.Transparent,
-            defaultWindowInsetsPadding = false,
-            navigationIcon = {
-                if (onBack != null) MxBackButton(onBack)
-            },
-            actions = {
-                TextButton(
-                    text = "⋯",
-                    onClick = { actionsOpen = !actionsOpen },
+    Column(modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)) {
+        // 头部：返回 + 头像 + 名字/状态 + 更多
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                MxBackButton(onBack)
+                Spacer(Modifier.width(10.dp))
+            }
+            Avatar(open.avatar, open.avatarColor, 38.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                MiuixText(
+                    open.title,
+                    style = MiuixTheme.textStyles.title2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            },
-        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (open.group == null) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34C759)))
+                        Spacer(Modifier.width(5.dp))
+                    }
+                    MiuixText(
+                        when {
+                            open.group != null -> "群聊 · ${open.group.memberIds.size} 人"
+                            open.card?.memory?.isNotBlank() == true -> "在线 · 有记忆"
+                            else -> "在线"
+                        },
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    )
+                }
+            }
+            TextButton(text = "⋯", onClick = { actionsOpen = !actionsOpen })
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MiuixTheme.colorScheme.dividerLine))
         if (renaming) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextField(
@@ -706,7 +747,7 @@ private fun ChatPane(
         }
         if (showLore && loreHits.isNotEmpty()) {
             Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                 cornerRadius = 14.dp,
             ) {
                 Column(Modifier.padding(14.dp)) {
@@ -721,67 +762,44 @@ private fun ChatPane(
                 }
             }
         }
+        // 消息区：同一个人连着发的几条贴在一起，换人/换天才拉开；日期居中胶囊
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         ) {
             itemsIndexed(history) { index, msg ->
-                val previousDay = history.getOrNull(index - 1)?.let { fmtDay(it.ts) }.orEmpty()
-                val thisDay = fmtDay(msg.ts)
-                Column {
-                    if (thisDay.isNotEmpty() && thisDay != previousDay) {
-                        MiuixText(
-                            thisDay,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onBackgroundVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        )
-                    }
-                    MessageRow(
-                        open = open,
-                        msg = msg,
-                        index = index,
-                        onLongPress = { menuIndex = index },
-                        onSelectVariant = onSelectVariant,
-                    )
+                val prev = history.getOrNull(index - 1)
+                val day = fmtDay(msg.ts)
+                val prevDay = prev?.let { fmtDay(it.ts) }.orEmpty()
+                if (day.isNotEmpty() && day != prevDay) {
+                    DayChip(day)
                 }
+                val sameSpeaker = prev != null &&
+                    prev.role == msg.role &&
+                    prev.speaker == msg.speaker &&
+                    msg.ts - prev.ts < 120_000L &&
+                    day == prevDay
+                val topPad = when {
+                    prev == null || day != prevDay -> 0.dp
+                    sameSpeaker -> 3.dp
+                    else -> 12.dp
+                }
+                MessageRow(
+                    open = open,
+                    msg = msg,
+                    index = index,
+                    topPad = topPad,
+                    showAvatar = prev == null ||
+                        prev.role != msg.role ||
+                        prev.speaker != msg.speaker ||
+                        day != prevDay,
+                    showTime = !sameSpeaker,
+                    onLongPress = { menuIndex = index },
+                    onSelectVariant = onSelectVariant,
+                )
             }
         }
-        menuIndex?.let { index ->
-            val msg = history.getOrNull(index)
-            if (msg != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    cornerRadius = 14.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(text = "复制", onClick = {
-                            onCopy(msg.text)
-                            menuIndex = null
-                        })
-                        TextButton(
-                            text = "删除这条",
-                            colors = ButtonDefaults.textButtonColors(
-                                textColor = MiuixTheme.colorScheme.error,
-                            ),
-                            onClick = {
-                                onDeleteMessage(index)
-                                menuIndex = null
-                            },
-                        )
-                        Spacer(Modifier.weight(1f))
-                        TextButton(text = "关闭", onClick = { menuIndex = null })
-                    }
-                }
-            }
-        }
-        // 次要操作收进「⋯」面板：放底部，正文铺满
         if (actionsOpen) {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -829,6 +847,37 @@ private fun ChatPane(
                 }
             }
         }
+        menuIndex?.let { index ->
+            val msg = history.getOrNull(index)
+            if (msg != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                    cornerRadius = 14.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(text = "复制", onClick = {
+                            onCopy(msg.text)
+                            menuIndex = null
+                        })
+                        TextButton(
+                            text = "删除这条",
+                            colors = ButtonDefaults.textButtonColors(
+                                textColor = MiuixTheme.colorScheme.error,
+                            ),
+                            onClick = {
+                                onDeleteMessage(index)
+                                menuIndex = null
+                            },
+                        )
+                        Spacer(Modifier.weight(1f))
+                        TextButton(text = "关闭", onClick = { menuIndex = null })
+                    }
+                }
+            }
+        }
         error?.let {
             MiuixText(
                 it,
@@ -837,13 +886,13 @@ private fun ChatPane(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
         }
+        // 底部输入条：左「＋」功能、中间输入、右边发送
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 参考二的输入条结构：左边「＋」打开功能面板，右边输入 + 发送
-            TextButton(text = "＋", onClick = { actionsOpen = !actionsOpen })
-            Spacer(Modifier.width(4.dp))
+            MxCircleButton("＋", onClick = { actionsOpen = !actionsOpen })
+            Spacer(Modifier.width(8.dp))
             TextField(
                 value = input,
                 onValueChange = onInput,
@@ -856,6 +905,7 @@ private fun ChatPane(
             Spacer(Modifier.width(10.dp))
             Button(
                 onClick = onSend,
+                enabled = !busy,
                 cornerRadius = 20.dp,
                 minWidth = 72.dp,
                 minHeight = 44.dp,
@@ -867,11 +917,32 @@ private fun ChatPane(
     }
 }
 
+/** 聊天里居中的日期胶囊。 */
+@Composable
+private fun DayChip(day: String) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Surface(
+            shape = RoundedCornerShape(9.dp),
+            color = Color.Black.copy(alpha = 0.05f),
+        ) {
+            MiuixText(
+                day,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun MessageRow(
     open: OpenChat,
     msg: StoredMessage,
     index: Int,
+    topPad: Dp,
+    showAvatar: Boolean,
+    showTime: Boolean,
     onLongPress: () -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
 ) {
@@ -885,19 +956,23 @@ private fun MessageRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
-                .padding(horizontal = 24.dp, vertical = 2.dp),
+                .padding(horizontal = 24.dp, vertical = 4.dp),
         )
         return
     }
     val mine = msg.role == "user"
     val showSpeaker = !mine && open.group != null && msg.speaker.isNotBlank()
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(top = topPad),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Top,
     ) {
-        if (!mine && open.group == null) {
-            Avatar(open.avatar, open.avatarColor, 36.dp)
+        if (!mine) {
+            if (showAvatar) {
+                Avatar(open.avatar, open.avatarColor, 36.dp)
+            } else {
+                Spacer(Modifier.width(36.dp))
+            }
             Spacer(Modifier.width(8.dp))
         }
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
@@ -916,18 +991,22 @@ private fun MessageRow(
                 cornerRadius = 16.dp,
                 colors = CardDefaults.defaultColors(
                     color = if (mine) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
-                    contentColor = if (mine) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+                    contentColor = if (mine) {
+                        MiuixTheme.colorScheme.onPrimary
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
                 ),
             ) {
                 MiuixText(
                     msg.text,
                     style = MiuixTheme.textStyles.body1,
                     color = if (mine) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
             val clock = fmtClock(msg.ts)
-            if (msg.variants.size > 1 || clock.isNotEmpty()) {
+            if (msg.variants.size > 1 || (showTime && clock.isNotEmpty())) {
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (msg.variants.size > 1) {
                         MiuixText(
@@ -954,7 +1033,7 @@ private fun MessageRow(
                                 .padding(horizontal = 8.dp),
                         )
                     }
-                    if (clock.isNotEmpty()) {
+                    if (showTime && clock.isNotEmpty()) {
                         MiuixText(
                             clock,
                             style = MiuixTheme.textStyles.footnote2,
