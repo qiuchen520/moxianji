@@ -54,6 +54,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.MaterialTheme
+import dev.ink.moxianji.designsystem.ChirpButton
+import dev.ink.moxianji.designsystem.ChirpIconButton
+import dev.ink.moxianji.designsystem.ChirpTextField
 import dev.ink.moxianji.domain.ChatRepository
 import dev.ink.moxianji.domain.PromptLayering
 import dev.ink.moxianji.domain.Slice
@@ -513,25 +521,30 @@ private fun ConversationPane(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MxBackButton(onBack)
-            Spacer(Modifier.width(12.dp))
+            ChirpIconButton(
+                icon = Icons.Outlined.ChevronLeft,
+                contentDescription = "返回",
+                onClick = onBack,
+                background = MaterialTheme.colorScheme.surface,
+            )
+            Spacer(Modifier.width(10.dp))
             MiuixText(
                 "消息",
                 style = MiuixTheme.textStyles.title1,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(text = "＋", onClick = onNewGroup)
+            ChirpIconButton(
+                icon = Icons.Outlined.Add,
+                contentDescription = "新建会话",
+                onClick = onNewGroup,
+                background = MaterialTheme.colorScheme.surface,
+            )
         }
-        // QQ 顶部搜索条
-        TextField(
+        ChirpTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            label = "搜索",
-            useLabelAsPlaceholder = true,
-            singleLine = true,
-            cornerRadius = 18.dp,
-            backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
+            placeholder = "搜索",
         )
         Spacer(Modifier.height(6.dp))
         LazyColumn(Modifier.fillMaxSize()) {
@@ -696,8 +709,13 @@ private fun ChatPane(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                MxBackButton(onBack)
-                Spacer(Modifier.width(10.dp))
+                ChirpIconButton(
+                    icon = Icons.Outlined.ChevronLeft,
+                    contentDescription = "返回",
+                    onClick = onBack,
+                    background = MaterialTheme.colorScheme.surface,
+                )
+                Spacer(Modifier.width(8.dp))
             }
             Avatar(open.avatar, open.avatarColor, 38.dp)
             Spacer(Modifier.width(10.dp))
@@ -724,7 +742,12 @@ private fun ChatPane(
                     )
                 }
             }
-            TextButton(text = "⋯", onClick = { actionsOpen = !actionsOpen })
+            ChirpIconButton(
+                icon = Icons.Outlined.MoreVert,
+                contentDescription = "更多",
+                onClick = { actionsOpen = !actionsOpen },
+                background = MaterialTheme.colorScheme.surface,
+            )
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(MiuixTheme.colorScheme.dividerLine))
         if (renaming) {
@@ -894,28 +917,21 @@ private fun ChatPane(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MxCircleButton("＋", onClick = { actionsOpen = !actionsOpen })
+            ChirpIconButton(
+                icon = Icons.Outlined.Add,
+                contentDescription = "功能",
+                onClick = { actionsOpen = !actionsOpen },
+                background = MaterialTheme.colorScheme.surface,
+            )
             Spacer(Modifier.width(8.dp))
-            TextField(
+            ChirpTextField(
                 value = input,
                 onValueChange = onInput,
                 modifier = Modifier.weight(1f),
-                label = if (open.group != null) "在群里说点什么…" else "发消息…",
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                cornerRadius = 22.dp,
+                placeholder = if (open.group != null) "在群里说点什么…" else "发消息…",
             )
-            Spacer(Modifier.width(10.dp))
-            Button(
-                onClick = onSend,
-                enabled = !busy,
-                cornerRadius = 20.dp,
-                minWidth = 72.dp,
-                minHeight = 44.dp,
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                MiuixText("发送", style = MiuixTheme.textStyles.body2)
-            }
+            Spacer(Modifier.width(8.dp))
+            ChirpButton(text = "发送", onClick = onSend, enabled = !busy)
         }
     }
 }

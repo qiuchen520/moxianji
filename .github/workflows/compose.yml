@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.22.0-compose
-          name: 墨线机 v0.22.0（Compose 版，Miuix UI）
+          tag_name: v0.23.0-compose
+          name: 墨线机 v0.23.0（Compose 版，Miuix UI）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -103,6 +103,8 @@ jobs:
             - v0.8.5：重新生成保留旧版本并可左右切换（sweep）；聊天头部「清空」；
               API 页加服务商模板（DeepSeek / OpenAI / 本机 Ollama）
             - v0.9.0：群聊（多角色同场、说话人、建群）；清理死代码（旧聊天页/旧提示词装配）
+            - v0.23.0：搬 Chirp 的设计系统（配色/排版 token）到 designsystem 包；聊天页换成它的
+              Material3 主题：圆头像、圆形图标按钮、白底圆角输入框、Chirp 按钮、空状态组件
             - v0.22.0：修 0.21.0 的编译错误（气泡长按手势少 import）；开始移植参考五 Chirp 的聊天界面
             - v0.21.0：聊天气泡直接搬参考五（Chirp）的 ChatBubbleShape——圆角+三角小尾巴、气泡内带发送者/时间，
               对方气泡用 cake 柔和色系按说话人分配，自己的用青绿

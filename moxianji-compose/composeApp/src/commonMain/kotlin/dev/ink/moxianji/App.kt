@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.ink.moxianji.designsystem.ChirpTheme
 import io.github.nadeemiqbal.liquidglass.liquidGlassSource
 import io.github.nadeemiqbal.liquidglass.rememberLiquidGlassState
 import androidx.compose.ui.Modifier
@@ -50,7 +51,8 @@ fun App(clockText: String, store: LayoutStore) {
             fontScale = baseDensity.fontScale * settings.fontScale,
         ),
     ) {
-        MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) {
+        // Chirp（参考五）的 Material3 主题在外层：聊天页用它，Miuix 组件在里层继续用
+        ChirpTheme {
             MoxTheme {
             CompositionLocalProvider(LocalGlass provides glass) {
             Box(
