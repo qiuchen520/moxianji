@@ -5,7 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,8 +43,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 盖在桌面上的页面必须吃掉所有手指事件，否则会点到背后藏起来的桌面。 */
 @Composable
@@ -119,72 +127,107 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
     }
 
     PageScrim {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
-            PageHeader("API", onBack)
-            Spacer(Modifier.height(18.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 520.dp)) {
-                    Text("服务商模板（只填地址和模型，密钥自己填）", color = Muted, fontSize = 10.5.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((label, base, model) in listOf(
-                            Triple("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
-                            Triple("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
-                            Triple("本机 Ollama", "http://127.0.0.1:11434/v1", "llama3.1"),
-                        )) {
-                            OptionChip(label, settings.apiBase.contains(base.substringAfter("://").substringBefore("/"))) {
-                                settings.apiBase = base
-                                settings.model = model
+        Column(Modifier.fillMaxSize()) {
+            MxHeader("API", onBack)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    SmallTitle("服务商模板")
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 16.dp,
+                        insideMargin = PaddingValues(14.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for ((label, base, model) in listOf(
+                                Triple("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
+                                Triple("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+                                Triple("本机 Ollama", "http://127.0.0.1:11434/v1", "llama3.1"),
+                            )) {
+                                MxChip(
+                                    label,
+                                    settings.apiBase.contains(base.substringAfter("://").substringBefore("/")),
+                                ) {
+                                    settings.apiBase = base
+                                    settings.model = model
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Field("接口地址", settings.apiBase, { settings.apiBase = it })
-                    Field("密钥", settings.apiKey, { settings.apiKey = it }, secret = true)
-                    Field("模型", settings.model, { settings.model = it })
-                    if (models.value.isNotEmpty()) {
-                        Text("可用模型", color = Muted, fontSize = 11.sp)
-                        Spacer(Modifier.height(6.dp))
-                        for (id in models.value) {
-                            Text(
-                                id,
-                                color = if (settings.model == id) Color.White else Ink,
-                                fontSize = 12.sp,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (settings.model == id) Ink else Color.White,
-                                    )
-                                    .border(1.dp, Color(0xFFE4E4E4), RoundedCornerShape(10.dp))
-                                    .clickable { settings.model = id }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                            )
-                            Spacer(Modifier.height(5.dp))
+                }
+                item {
+                    SmallTitle("连接")
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 16.dp,
+                        insideMargin = PaddingValues(14.dp),
+                    ) {
+                        Column {
+                            Field("接口地址", settings.apiBase, { settings.apiBase = it })
+                            Field("密钥", settings.apiKey, { settings.apiKey = it }, secret = true)
+                            Field("模型", settings.model, { settings.model = it })
+                            Field("你的名字", settings.userName, { settings.userName = it })
                         }
-                        Spacer(Modifier.height(6.dp))
                     }
-                    Text(
-                        if (fetching.value) "正在拉取模型…" else "自动拉取可用模型",
-                        color = Muted,
-                        fontSize = 11.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                if (!fetching.value) pull += 1
+                }
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 16.dp,
+                        insideMargin = PaddingValues(0.dp),
+                    ) {
+                        ArrowPreference(
+                            title = "自动拉取可用模型",
+                            summary = when {
+                                fetching.value -> "正在拉取…"
+                                models.value.isNotEmpty() -> "已拉到 ${models.value.size} 个模型"
+                                else -> "从接口 /models 读取模型列表"
+                            },
+                            onClick = { if (!fetching.value) pull += 1 },
+                        )
+                    }
+                }
+                if (models.value.isNotEmpty()) {
+                    item {
+                        SmallTitle("可用模型")
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 16.dp,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            models.value.forEach { id ->
+                                RadioButtonPreference(
+                                    title = id,
+                                    selected = settings.model == id,
+                                    onClick = { settings.model = id },
+                                )
                             }
-                            .padding(vertical = 6.dp),
-                    )
-                    error.value?.let {
-                        Text(it, color = Color(0xFFB3261E), fontSize = 11.sp)
-                        Spacer(Modifier.height(6.dp))
+                        }
                     }
-                    Field("你的名字", settings.userName, { settings.userName = it })
-                    Spacer(Modifier.height(6.dp))
+                }
+                error.value?.let { message ->
+                    item {
+                        MiuixText(
+                            message,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+                item {
                     MxButton("保存") {
                         settings.saveApi()
                         onBack()
                     }
                 }
+                item { Spacer(Modifier.height(12.dp)) }
             }
         }
     }
@@ -287,7 +330,11 @@ private fun SimpleChoiceGroup(
     onSelect: (String) -> Unit,
 ) {
     SmallTitle(title)
-    MxCard {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(0.dp),
+    ) {
         options.forEach { (value, label) ->
             RadioButtonPreference(
                 title = label,
@@ -303,54 +350,66 @@ private fun SimpleChoiceGroup(
 @Composable
 fun StorePage(desk: DeskState, onBack: () -> Unit) {
     PageScrim {
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp)) {
-            PageHeader("应用商场", onBack)
-            Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxSize()) {
+            MxHeader("应用商场", onBack)
             val env = LocalAppEnv.current
             val customApps = env.custom.apps
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                items(customApps) { app ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        PickerIcon(AppInfo("html.${app.id}", app.name, iconForApp(), Ink))
-                        Spacer(Modifier.width(12.dp))
-                        Text(app.name + "（小墨造的）", color = Ink, fontSize = 13.sp)
-                        Spacer(Modifier.weight(1f))
-                        MxChip("删除", false) {
-                            env.custom.removeApp(app.id)
-                            desk.uninstall("html.${app.id}")
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (customApps.isNotEmpty()) {
+                    item { SmallTitle("小墨造的应用") }
+                    items(customApps) { app ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 16.dp,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            BasicComponent(
+                                startAction = { PickerIcon(AppInfo("html.${app.id}", app.name, iconForApp(), Ink)) },
+                                title = app.name,
+                                summary = "小墨造的小应用",
+                                endActions = {
+                                    MxChip("删除", false) {
+                                        env.custom.removeApp(app.id)
+                                        desk.uninstall("html.${app.id}")
+                                    }
+                                },
+                            )
                         }
                     }
                 }
+                item { SmallTitle("内置应用") }
                 items(AppCatalog.filter { app -> !app.isWidget }) { info ->
                     val isXiaomo = info.appId == "chat" || info.appId == "xiaomo"
                     val installed = !desk.hidden.contains(info.appId)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 16.dp,
+                        insideMargin = PaddingValues(0.dp),
                     ) {
-                        PickerIcon(info)
-                        Spacer(Modifier.width(12.dp))
-                        Text(info.name, color = Ink, fontSize = 13.sp)
-                        Spacer(Modifier.weight(1f))
-                        MxChip(
-                            when {
-                                isXiaomo && installed -> "隐藏"
-                                isXiaomo -> "显示"
-                                installed -> "删除"
-                                else -> "安装"
+                        BasicComponent(
+                            startAction = { PickerIcon(info) },
+                            title = info.name,
+                            summary = if (installed) "已显示在桌面" else "已从桌面移除",
+                            endActions = {
+                                MxChip(
+                                    when {
+                                        isXiaomo && installed -> "隐藏"
+                                        isXiaomo -> "显示"
+                                        installed -> "删除"
+                                        else -> "安装"
+                                    },
+                                    false,
+                                ) {
+                                    if (installed) desk.uninstall(info.appId) else desk.install(info.appId)
+                                }
                             },
-                            false,
-                        ) {
-                            if (installed) desk.uninstall(info.appId) else desk.install(info.appId)
-                        }
+                        )
                     }
                 }
-                if (false) Unit
             }
         }
     }
