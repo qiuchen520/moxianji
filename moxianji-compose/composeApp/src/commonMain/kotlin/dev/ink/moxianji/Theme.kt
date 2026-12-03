@@ -23,8 +23,15 @@ fun MoxTheme(content: @Composable () -> Unit) {
             background = Color.White,
             onBackground = Ink,
             onBackgroundVariant = Muted,
+            // 卡片色：Miuix 默认 lightColorScheme 里 surface/surfaceContainer 是纯白，白卡片叠白背景会看不见，
+            // 这里统一改成浅灰，页面留白、卡片浮起来（MIUI 设置页的样子）
             surface = Color(0xFFF7F7F7),
             onSurface = Ink,
+            surfaceVariant = Color(0xFFF2F2F2),
+            surfaceContainer = Color(0xFFF7F7F7),
+            surfaceContainerHigh = Color(0xFFEFEFEF),
+            surfaceContainerHighest = Color(0xFFE9E9E9),
+            dividerLine = Color(0xFFE8E8E8),
             secondaryContainer = Color(0xFFF2F2F2),
             onSecondaryContainer = Muted,
         ),
