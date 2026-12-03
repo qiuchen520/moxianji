@@ -46,8 +46,8 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.18.0-compose
-          name: 墨线机 v0.18.0（Compose 版，Miuix UI）
+          tag_name: v0.19.0-compose
+          name: 墨线机 v0.19.0（Compose 版，Miuix UI）
           body: |
             用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
 
@@ -103,6 +103,8 @@ jobs:
             - v0.8.5：重新生成保留旧版本并可左右切换（sweep）；聊天头部「清空」；
               API 页加服务商模板（DeepSeek / OpenAI / 本机 Ollama）
             - v0.9.0：群聊（多角色同场、说话人、建群）；清理死代码（旧聊天页/旧提示词装配）
+            - v0.19.0：设置里分类重排——「接口配置」独立成页（大模型 / 语音 / 图像生成）；
+              新增「关于墨线机」页（版本/声明），最底下新增「开源致谢」页，列开源依赖、参考项目、特别感谢
             - v0.18.0：聊天页按 QQ 重构——头像+名字+在线状态的头部、消息按发言人分组（同人连发贴一起、
               换人/换天才拉开）、日期居中胶囊、平铺会话行（单行省略+右上时间）、修掉每次进会话重复补开场白的 bug
             - v0.17.0：聊天页按 QQ 结构改——会话列表改成平铺行（头像/名字/最后一条/时间）+ 分隔线 + 顶部搜索，

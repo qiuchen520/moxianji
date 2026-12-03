@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
@@ -54,7 +55,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类照抄参考二（AI Virtual Phone）的设置页——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, About }
+private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -62,14 +63,23 @@ fun SettingsScreen(onBack: () -> Unit) {
     var page by remember { mutableStateOf(SettingsPage.Hub) }
     when (page) {
         SettingsPage.Hub -> SettingsHub(env, onBack) { page = it }
-        SettingsPage.Api -> ApiPage(env.settings) { page = SettingsPage.Hub }
+        SettingsPage.ApiHub -> ApiHubPage(
+            env = env,
+            onBack = { page = SettingsPage.Hub },
+            onOpenApi = { page = SettingsPage.Api },
+        )
+        SettingsPage.Api -> ApiPage(env.settings) { page = SettingsPage.ApiHub }
         SettingsPage.Theme -> ThemeSettingsPage(env.settings) { page = SettingsPage.Hub }
         SettingsPage.Data -> DataPage(env) { page = SettingsPage.Hub }
         SettingsPage.Characters -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 0, true)
         SettingsPage.WorldBook -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 1, true)
         SettingsPage.Presets -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 2, true)
         SettingsPage.Regex -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 3, true)
-        SettingsPage.About -> AboutPage { page = SettingsPage.Hub }
+        SettingsPage.About -> AboutPage(
+            onBack = { page = SettingsPage.Hub },
+            onOpenCredits = { page = SettingsPage.Credits },
+        )
+        SettingsPage.Credits -> CreditsPage { page = SettingsPage.About }
     }
 }
 
@@ -103,18 +113,8 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                     }
                     item { SmallTitle("接口配置") }
                     item {
-                        SettingsRow(Icons.Outlined.Key, "大模型接口", "地址 / 密钥 / 模型 / 拉取模型列表") {
-                            onOpen(SettingsPage.Api)
-                        }
-                    }
-                    item {
-                        SettingsRow(Icons.Outlined.MusicNote, "语音 API", "语音合成 —— 还没接，先占位") {
-                            notice = "语音 API 还没接：需要先定一个 TTS 服务商。"
-                        }
-                    }
-                    item {
-                        SettingsRow(Icons.Outlined.PhotoLibrary, "图像生成 API", "生图模型与提示词 —— 还没接，先占位") {
-                            notice = "图像生成还没接：参考二支持 AI 生图，我们后面补。"
+                        SettingsRow(Icons.Outlined.Key, "接口配置", "大模型接口 / 语音 API / 图像生成 API") {
+                            onOpen(SettingsPage.ApiHub)
                         }
                     }
                     item { SmallTitle("数据与规则") }
@@ -190,8 +190,8 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                     item {
                         SettingsRow(
                             Icons.Outlined.Info,
-                            "关于与声明",
-                            "墨线机 ${MoxianjiVersion.VERSION} · 纯原生 Kotlin / Compose",
+                            "关于墨线机",
+                            "版本 ${MoxianjiVersion.VERSION} · 开源致谢 · 声明",
                         ) { onOpen(SettingsPage.About) }
                     }
                     item { Spacer(Modifier.height(24.dp)) }
@@ -339,46 +339,214 @@ private fun DataPage(env: AppEnv, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AboutPage(onBack: () -> Unit) {
+private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
+    var notice by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize().background(Wallpaper)) {
         Column(Modifier.fillMaxSize()) {
             SmallTopAppBar(
-                title = "关于与声明",
+                title = "接口配置",
+                subtitle = "模型 / 语音 / 图像生成",
                 color = Color.Transparent,
                 defaultWindowInsetsPadding = false,
                 navigationIcon = { MxBackButton(onBack) },
             )
             LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                notice?.let { message ->
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp, insideMargin = PaddingValues(18.dp)) {
-                            Column {
-                                MiuixText("墨线机", style = MiuixTheme.textStyles.subtitle)
-                                Spacer(Modifier.height(4.dp))
-                                MiuixText(
-                                    "版本 ${MoxianjiVersion.VERSION}（纯原生 Kotlin / Compose Multiplatform）",
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onBackgroundVariant,
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                MiuixText(
-                                    "界面按 Miuix（MIUI 风）实现；酒馆（SillyTavern）的解析逻辑全部在 domain 层，" +
-                                        "UI 只负责渲染。除小墨生成的 HTML 小应用外不加载任何网页。",
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onBackgroundVariant,
-                                )
-                            }
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 14.dp, insideMargin = PaddingValues(14.dp)) {
+                            MiuixText(
+                                message,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                            )
                         }
                     }
                 }
+                item { SmallTitle("大模型") }
+                item {
+                    SettingsRow(Icons.Outlined.Key, "大模型接口", "地址 / 密钥 / 模型 / 拉取模型列表") {
+                        onOpenApi()
+                    }
+                }
+                item { SmallTitle("语音与图像") }
+                item {
+                    SettingsRow(Icons.Outlined.MusicNote, "语音 API", "语音合成 —— 还没接，先占位") {
+                        notice = "语音 API 还没接：需要先定一个 TTS 服务商。"
+                    }
+                }
+                item {
+                    SettingsRow(Icons.Outlined.PhotoLibrary, "图像生成 API", "生图模型与提示词 —— 还没接，先占位") {
+                        notice = "图像生成还没接：参考二支持 AI 生图，我们后面补。"
+                    }
+                }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutPage(onBack: () -> Unit, onOpenCredits: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Wallpaper)) {
+        Column(Modifier.fillMaxSize()) {
+            SmallTopAppBar(
+                title = "关于墨线机",
+                color = Color.Transparent,
+                defaultWindowInsetsPadding = false,
+                navigationIcon = { MxBackButton(onBack) },
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(18.dp)) {
+                        Column {
+                            MiuixText("墨线机", style = MiuixTheme.textStyles.title1)
+                            Spacer(Modifier.height(4.dp))
+                            MiuixText(
+                                "版本 ${MoxianjiVersion.VERSION}（纯原生 Kotlin / Compose Multiplatform）",
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            MiuixText(
+                                "酒馆（SillyTavern）的解析逻辑全部在 domain 层，UI 只负责渲染；" +
+                                    "除小墨生成的 HTML 小应用外不加载任何网页。",
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                            )
+                        }
+                    }
+                }
+                item {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(18.dp)) {
+                        Column {
+                            MiuixText("声明", style = MiuixTheme.textStyles.subtitle)
+                            Spacer(Modifier.height(8.dp))
+                            MiuixText(
+                                "本项目仅用于个人学习与自用，模拟的角色对话内容由你所接入的模型生成；" +
+                                    "角色卡、世界书等素材的版权归原作者所有。正式发布前版本号不会到 1.0.0。",
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                            )
+                        }
+                    }
+                }
+                item {
+                    Card(Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
+                        BasicComponent(
+                            startAction = {
+                                Box(
+                                    Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Favorite,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            },
+                            title = "开源致谢",
+                            summary = "用到的开源库与参考过的项目",
+                            onClick = onOpenCredits,
+                        )
+                    }
+                }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
+        }
+    }
+}
+
+private data class Credit(val name: String, val note: String)
+
+@Composable
+private fun CreditsPage(onBack: () -> Unit) {
+    val deps = listOf(
+        Credit("Kotlin", "编程语言 · Apache-2.0"),
+        Credit("Compose Multiplatform", "跨平台 UI · Apache-2.0"),
+        Credit("Miuix", "MIUI 风格组件库 · Apache-2.0"),
+        Credit("liquid-glass", "毛玻璃表面与降级 · Apache-2.0"),
+        Credit("Kotlin Coroutines", "协程与 Flow · Apache-2.0"),
+        Credit("AndroidX / Jetpack", "Android 基础库 · Apache-2.0"),
+        Credit("Material Icons", "图标 · Apache-2.0"),
+    )
+    val refs = listOf(
+        Credit("SillyTavern（酒馆）", "角色卡 V2、世界书、预设分层、正则的规范来源"),
+        Credit("AI Virtual Phone（参考二）", "功能组织与入口分类参考"),
+        Credit("SullyOS·糯米机（参考三）", "配色与页面结构参考"),
+        Credit("Chirp（参考四）", "Kotlin Multiplatform 工程结构参考"),
+    )
+    Box(Modifier.fillMaxSize().background(Wallpaper)) {
+        Column(Modifier.fillMaxSize()) {
+            SmallTopAppBar(
+                title = "开源致谢",
+                color = Color.Transparent,
+                defaultWindowInsetsPadding = false,
+                navigationIcon = { MxBackButton(onBack) },
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item { SmallTitle("开源依赖") }
+                item {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
+                        deps.forEach { credit ->
+                            BasicComponent(
+                                title = credit.name,
+                                summary = credit.note,
+                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
+                item { SmallTitle("参考与致敬") }
+                item {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
+                        refs.forEach { credit ->
+                            BasicComponent(
+                                title = credit.name,
+                                summary = credit.note,
+                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
+                item { SmallTitle("特别感谢") }
+                item {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
+                        BasicComponent(
+                            title = "小墨",
+                            summary = "本机助手：造组件、造小应用、陪聊",
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                        BasicComponent(
+                            title = "你",
+                            summary = "真机测试、逐条反馈，把这个东西一点点骂成形",
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
         }
     }
 }
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.18.0"
+    const val VERSION = "0.19.0"
 }
