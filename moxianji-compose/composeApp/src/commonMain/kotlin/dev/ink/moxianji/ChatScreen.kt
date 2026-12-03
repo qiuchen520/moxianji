@@ -60,8 +60,12 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.MaterialTheme
 import dev.ink.moxianji.designsystem.ChirpButton
+import dev.ink.moxianji.designsystem.ChirpChip
 import dev.ink.moxianji.designsystem.ChirpIconButton
+import dev.ink.moxianji.designsystem.ChirpPanel
+import dev.ink.moxianji.designsystem.ChirpRow
 import dev.ink.moxianji.designsystem.ChirpTextField
+import dev.ink.moxianji.designsystem.chirp
 import dev.ink.moxianji.domain.ChatRepository
 import dev.ink.moxianji.domain.PromptLayering
 import dev.ink.moxianji.domain.Slice
@@ -71,17 +75,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.material3.Text
 
 /** 选中了一个聊天：私聊是某个角色，群聊是某个群。 */
 private data class OpenChat(
@@ -391,10 +385,10 @@ fun ChatScreen(
                     )
                 } else {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        MiuixText(
+                        Text(
                             "左边选一个角色或群聊",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackgroundVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.chirp.textSecondary,
                         )
                     }
                 }
@@ -528,9 +522,9 @@ private fun ConversationPane(
                 background = MaterialTheme.colorScheme.surface,
             )
             Spacer(Modifier.width(10.dp))
-            MiuixText(
+            Text(
                 "消息",
-                style = MiuixTheme.textStyles.title1,
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
             ChirpIconButton(
@@ -592,7 +586,7 @@ private fun RowDivider() {
             .fillMaxWidth()
             .padding(start = 74.dp)
             .height(1.dp)
-            .background(MiuixTheme.colorScheme.dividerLine),
+            .background(MaterialTheme.chirp.surfaceOutline),
     )
 }
 
@@ -617,9 +611,9 @@ private fun ConversationRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MiuixText(
+                Text(
                     title,
-                    style = MiuixTheme.textStyles.body1,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -627,18 +621,18 @@ private fun ConversationRow(
                 Spacer(Modifier.weight(1f))
                 if (time.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
-                    MiuixText(
+                    Text(
                         time,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.chirp.textSecondary,
                     )
                 }
             }
             Spacer(Modifier.height(2.dp))
-            MiuixText(
+            Text(
                 subtitle,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.chirp.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -652,7 +646,7 @@ private fun Avatar(emoji: String, colorHex: String, size: Dp) {
         Modifier.size(size).clip(CircleShape).background(rgbFrom(colorHex)),
         contentAlignment = Alignment.Center,
     ) {
-        MiuixText(emoji.ifBlank { "🌙" }, fontSize = (size.value * 0.42f).sp)
+        Text(emoji.ifBlank { "🌙" }, fontSize = (size.value * 0.42f).sp)
     }
 }
 
@@ -702,7 +696,7 @@ private fun ChatPane(
         actionsOpen = false
         menuIndex = null
     }
-    Column(modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // 头部：返回 + 头像 + 名字/状态 + 更多
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -720,9 +714,9 @@ private fun ChatPane(
             Avatar(open.avatar, open.avatarColor, 38.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                MiuixText(
+                Text(
                     open.title,
-                    style = MiuixTheme.textStyles.title2,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -731,14 +725,14 @@ private fun ChatPane(
                         Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34C759)))
                         Spacer(Modifier.width(5.dp))
                     }
-                    MiuixText(
+                    Text(
                         when {
                             open.group != null -> "群聊 · ${open.group.memberIds.size} 人"
                             open.card?.memory?.isNotBlank() == true -> "在线 · 有记忆"
                             else -> "在线"
                         },
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.chirp.textSecondary,
                     )
                 }
             }
@@ -749,7 +743,7 @@ private fun ChatPane(
                 background = MaterialTheme.colorScheme.surface,
             )
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MiuixTheme.colorScheme.dividerLine))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.chirp.surfaceOutline))
         if (renaming) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
@@ -765,26 +759,27 @@ private fun ChatPane(
                     cornerRadius = 16.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                MxButton("保存") {
-                    if (renameText.isNotBlank()) onRenameGroup(renameText.trim())
-                    renaming = false
-                }
+                ChirpButton(
+                    text = "保存",
+                    onClick = {
+                        if (renameText.isNotBlank()) onRenameGroup(renameText.trim())
+                        renaming = false
+                    },
+                )
             }
         }
         if (showLore && loreHits.isNotEmpty()) {
-            Card(
+            ChirpPanel(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                 cornerRadius = 14.dp,
             ) {
-                Column(Modifier.padding(14.dp)) {
-                    MiuixText(
-                        "这次请求用到的世界书设定",
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onBackgroundVariant,
-                    )
-                    loreHits.forEach {
-                        MiuixText(it, style = MiuixTheme.textStyles.body2, modifier = Modifier.padding(top = 4.dp))
-                    }
+                Text(
+                    "这次请求用到的世界书设定",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.chirp.textSecondary,
+                )
+                loreHits.forEach {
+                    Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -827,46 +822,45 @@ private fun ChatPane(
             }
         }
         if (actionsOpen) {
-            Card(
+            ChirpPanel(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                 cornerRadius = 16.dp,
-                insideMargin = PaddingValues(12.dp),
             ) {
                 Column {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MxChip("记忆", false, enabled = !summarizing) { onSummarize() }
+                        ChirpChip("记忆", false, enabled = !summarizing) { onSummarize() }
                         Spacer(Modifier.width(6.dp))
-                        MxChip("继续", false) { onContinue() }
+                        ChirpChip("继续", false) { onContinue() }
                         Spacer(Modifier.width(6.dp))
-                        MxChip("重新生成", false) { onRegenerate() }
+                        ChirpChip("重新生成", false) { onRegenerate() }
                         Spacer(Modifier.width(6.dp))
-                        MxChip("清空", false) { onClearChat() }
+                        ChirpChip("清空", false) { onClearChat() }
                         Spacer(Modifier.width(6.dp))
-                        MxChip("思考", settings.deepThink) { onToggleThink() }
+                        ChirpChip("思考", settings.deepThink) { onToggleThink() }
                         Spacer(Modifier.width(6.dp))
-                        MxChip("联网", settings.webSearch) { onToggleSearch() }
+                        ChirpChip("联网", settings.webSearch) { onToggleSearch() }
                         if (loreHits.isNotEmpty()) {
                             Spacer(Modifier.width(6.dp))
-                            MxChip("设定命中 ${loreHits.size}", showLore) { showLore = !showLore }
+                            ChirpChip("设定命中 ${loreHits.size}", showLore) { showLore = !showLore }
                         }
                     }
                     if (open.group != null) {
                         Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (confirmDelete) {
-                                MxChip("确认解散", true) { onDeleteGroup() }
+                                ChirpChip("确认解散", true) { onDeleteGroup() }
                                 Spacer(Modifier.width(6.dp))
-                                MxChip("取消", false) { confirmDelete = false }
+                                ChirpChip("取消", false) { confirmDelete = false }
                             } else {
-                                MxChip("改名", false) {
+                                ChirpChip("改名", false) {
                                     renameText = open.title
                                     renaming = true
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                MxChip("解散群聊", false) { confirmDelete = true }
+                                ChirpChip("解散群聊", false) { confirmDelete = true }
                             }
                         }
                     }
@@ -876,39 +870,34 @@ private fun ChatPane(
         menuIndex?.let { index ->
             val msg = history.getOrNull(index)
             if (msg != null) {
-                Card(
+                ChirpPanel(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
                     cornerRadius = 14.dp,
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(text = "复制", onClick = {
+                        ChirpButton("复制", primary = false, onClick = {
                             onCopy(msg.text)
                             menuIndex = null
                         })
-                        TextButton(
-                            text = "删除这条",
-                            colors = ButtonDefaults.textButtonColors(
-                                textColor = MiuixTheme.colorScheme.error,
-                            ),
-                            onClick = {
-                                onDeleteMessage(index)
-                                menuIndex = null
-                            },
-                        )
+                        Spacer(Modifier.width(8.dp))
+                        ChirpButton("删除这条", primary = false, onClick = {
+                            onDeleteMessage(index)
+                            menuIndex = null
+                        })
                         Spacer(Modifier.weight(1f))
-                        TextButton(text = "关闭", onClick = { menuIndex = null })
+                        ChirpButton("关闭", primary = false, onClick = { menuIndex = null })
                     }
                 }
             }
         }
         error?.let {
-            MiuixText(
+            Text(
                 it,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
         }
@@ -940,14 +929,14 @@ private fun ChatPane(
 @Composable
 private fun DayChip(day: String) {
     Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-        Surface(
+        androidx.compose.material3.Surface(
             shape = RoundedCornerShape(9.dp),
             color = Color.Black.copy(alpha = 0.05f),
         ) {
-            MiuixText(
+            Text(
                 day,
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.chirp.textSecondary,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
@@ -966,12 +955,12 @@ private fun MessageRow(
     onSelectVariant: (Int, Int) -> Unit,
 ) {
     if (msg.role == "narrator") {
-        MiuixText(
+        Text(
             msg.text,
-            style = MiuixTheme.textStyles.footnote1,
+            style = MaterialTheme.typography.bodySmall,
             fontStyle = FontStyle.Italic,
             textAlign = TextAlign.Center,
-            color = MiuixTheme.colorScheme.onBackgroundVariant,
+            color = MaterialTheme.chirp.textSecondary,
             modifier = Modifier
                 .fillMaxWidth()
                 .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
@@ -982,7 +971,7 @@ private fun MessageRow(
     val mine = msg.role == "user"
     val speaker = msg.speaker.ifBlank { open.title }
     val bubbleColor = if (mine) {
-        MiuixTheme.colorScheme.primary
+        MaterialTheme.colorScheme.primary
     } else {
         CakeBubbles[((speaker.hashCode() % CakeBubbles.size) + CakeBubbles.size) % CakeBubbles.size]
     }
@@ -1006,28 +995,28 @@ private fun MessageRow(
                 sender = if (!mine && open.group != null) msg.speaker.ifBlank { "群友" } else null,
                 mine = mine,
                 color = bubbleColor,
-                contentColor = if (mine) MiuixTheme.colorScheme.onPrimary else Ink,
+                contentColor = if (mine) MaterialTheme.colorScheme.onPrimary else Ink,
                 onLongPress = onLongPress,
             )
             if (msg.variants.size > 1) {
                 Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MiuixText(
+                    Text(
                         "‹",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.chirp.textSecondary,
                         modifier = Modifier
                             .clickable { onSelectVariant(index, (msg.variantIndex - 1).coerceAtLeast(0)) }
                             .padding(horizontal = 8.dp),
                     )
-                    MiuixText(
+                    Text(
                         "${msg.variantIndex + 1}/${msg.variants.size}",
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.chirp.textSecondary,
                     )
-                    MiuixText(
+                    Text(
                         "›",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.chirp.textSecondary,
                         modifier = Modifier
                             .clickable {
                                 onSelectVariant(index, (msg.variantIndex + 1).coerceAtMost(msg.variants.size - 1))
@@ -1064,7 +1053,7 @@ private fun NewGroupDialog(
             .clickable { onClose() },
         contentAlignment = Alignment.Center,
     ) {
-        Card(
+        ChirpPanel(
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .pointerInput(Unit) {
@@ -1078,51 +1067,44 @@ private fun NewGroupDialog(
                 }
                 .padding(20.dp),
             cornerRadius = 24.dp,
-            insideMargin = PaddingValues(18.dp),
         ) {
-            MiuixText("新建群聊", style = MiuixTheme.textStyles.subtitle)
+            Text("新建群聊", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
-            TextField(
+            ChirpTextField(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = "群名",
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                cornerRadius = 16.dp,
+                placeholder = "群名",
             )
             Spacer(Modifier.height(12.dp))
-            MiuixText(
+            Text(
                 "选成员（至少 2 个）",
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.chirp.textSecondary,
             )
             Spacer(Modifier.height(6.dp))
             Column(Modifier.height(260.dp)) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(characters) { card ->
                         val on = picked.value.contains(card.id)
-                        Card(
+                        ChirpPanel(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = 14.dp,
-                            insideMargin = PaddingValues(0.dp),
-                            colors = CardDefaults.defaultColors(
-                                color = if (on) {
-                                    MiuixTheme.colorScheme.secondaryContainer
-                                } else {
-                                    MiuixTheme.colorScheme.surfaceContainer
-                                },
-                            ),
+                            color = if (on) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
                         ) {
-                            BasicComponent(
-                                startAction = { Avatar(card.avatar, card.avatarColor, 36.dp) },
+                            ChirpRow(
                                 title = card.name,
+                                startAction = { Avatar(card.avatar, card.avatarColor, 36.dp) },
                                 endActions = {
                                     if (on) {
-                                        MiuixText(
+                                        Text(
                                             "已选",
-                                            style = MiuixTheme.textStyles.footnote1,
-                                            color = MiuixTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
                                         )
                                     }
                                 },
@@ -1136,14 +1118,16 @@ private fun NewGroupDialog(
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MxButton("创建", enabled = picked.value.size >= 2) {
-                    onCreate(name, picked.value.toList())
-                }
+                ChirpButton(
+                    text = "创建",
+                    enabled = picked.value.size >= 2,
+                    onClick = { onCreate(name, picked.value.toList()) },
+                )
                 Spacer(Modifier.width(12.dp))
-                MiuixText(
+                Text(
                     if (picked.value.size >= 2) "${picked.value.size} 位成员" else "至少选 2 个角色",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.chirp.textSecondary,
                 )
             }
         }

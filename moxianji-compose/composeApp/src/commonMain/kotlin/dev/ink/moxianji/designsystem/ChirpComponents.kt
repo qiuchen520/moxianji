@@ -161,6 +161,97 @@ fun ChirpEmptyState(
     }
 }
 
+/** 白底圆角面板（聊天里的功能面板 / 菜单 / 弹窗容器）。 */
+@Composable
+fun ChirpPanel(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 16.dp,
+    color: Color = MaterialTheme.colorScheme.surface,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    androidx.compose.material3.Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(cornerRadius),
+        color = color,
+        shadowElevation = 1.dp,
+    ) {
+        Column(Modifier.padding(12.dp), content = content)
+    }
+}
+
+/** 一行可点的内容（头像/图标 + 标题 + 说明），代替 Miuix 的 BasicComponent。 */
+@Composable
+fun ChirpRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    startAction: (@Composable () -> Unit)? = null,
+    endActions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(enabled = onClick != null) { onClick?.invoke() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (startAction != null) {
+            startAction()
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.chirp.textPrimary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            if (!summary.isNullOrBlank()) {
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.chirp.textSecondary,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (endActions != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, content = endActions)
+        }
+    }
+}
+
+/** 小 chip：聊天功能面板里用（选中青绿底）。 */
+@Composable
+fun ChirpChip(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.chirp.textPrimary
+    Box(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .border(1.dp, MaterialTheme.chirp.surfaceOutline, RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled) { onClick() }
+            .padding(PaddingValues(horizontal = 12.dp, vertical = 8.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (enabled) fg else MaterialTheme.chirp.textDisabled,
+        )
+    }
+}
+
 /** 主按钮（ChirpButton 的简化版）。 */
 @Composable
 fun ChirpButton(
