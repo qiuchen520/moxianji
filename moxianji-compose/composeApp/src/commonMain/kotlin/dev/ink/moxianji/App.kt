@@ -18,6 +18,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.ink.moxianji.account.AccountFlow
+import dev.ink.moxianji.account.AccountStore
 import dev.ink.moxianji.designsystem.ChirpTheme
 import io.github.nadeemiqbal.liquidglass.liquidGlassSource
 import io.github.nadeemiqbal.liquidglass.rememberLiquidGlassState
@@ -40,12 +42,15 @@ fun App(clockText: String, store: LayoutStore) {
         )
     }
     var openApp by remember { mutableStateOf<String?>(null) }
+    // 首次启动的账号引导（照 Chirp 的登录/注册流程，纯本地，可跳过）
+    val account = remember { AccountStore(store) }
+    var needOnboarding by remember { mutableStateOf(!account.onboarded) }
     val baseDensity = LocalDensity.current
     // 毛玻璃：由 liquid-glass 自动选档（API 31+ 真模糊，低版本降级成着色+描边）
     val glass = rememberLiquidGlassState()
 
     CompositionLocalProvider(
-        LocalAppEnv provides AppEnv(settings, desk, custom, memory, tavern, chat),
+        LocalAppEnv provides AppEnv(store, settings, desk, custom, memory, tavern, chat),
         LocalDensity provides Density(
             density = baseDensity.density,
             fontScale = baseDensity.fontScale * settings.fontScale,
@@ -61,7 +66,9 @@ fun App(clockText: String, store: LayoutStore) {
                     .background(wallpaperFor(settings.background))
                     .liquidGlassSource(glass),
             ) {
-                if (openApp == null) {
+                if (needOnboarding) {
+                    AccountFlow { needOnboarding = false }
+                } else if (openApp == null) {
                     DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
                 } else {
                     val htmlApp = openApp?.let { id ->

@@ -34,6 +34,7 @@ interface MoXianModule {
 
 /** 模块能用到的内核服务（设置、桌面）。通过 CompositionLocal 注入，模块之间不互相依赖。 */
 data class AppEnv(
+    val store: LayoutStore,
     val settings: AppSettings,
     val desk: DeskState,
     val custom: CustomStore,

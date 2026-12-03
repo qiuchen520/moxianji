@@ -423,6 +423,13 @@ class TavernStore(private val store: LayoutStore) {
         persist()
     }
 
+    fun setGroupMembers(id: String, memberIds: List<String>) {
+        val index = groups.indexOfFirst { it.id == id }
+        if (index < 0) return
+        groups[index] = groups[index].copy(memberIds = memberIds)
+        persist()
+    }
+
     fun removeGroup(id: String) {
         groups.removeAll { it.id == id }
         persist()

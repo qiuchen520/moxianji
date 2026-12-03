@@ -62,6 +62,10 @@ import androidx.compose.material3.MaterialTheme
 import dev.ink.moxianji.designsystem.ChirpButton
 import dev.ink.moxianji.designsystem.ChirpChip
 import dev.ink.moxianji.designsystem.ChirpIconButton
+import dev.ink.moxianji.chat.ManageChatScreen
+import dev.ink.moxianji.account.AccountStore
+import dev.ink.moxianji.account.ProfileScreen
+import dev.ink.moxianji.designsystem.ChirpAvatar
 import dev.ink.moxianji.designsystem.ChirpPanel
 import dev.ink.moxianji.designsystem.ChirpRow
 import dev.ink.moxianji.designsystem.ChirpTextField
@@ -103,6 +107,7 @@ fun ChatScreen(
     var job by remember { mutableStateOf<Job?>(null) }
     var summarizing by remember { mutableStateOf(false) }
     var newGroupOpen by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
     val loreHits = remember { mutableStateMapOf<String, List<String>>() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -329,10 +334,16 @@ fun ChatScreen(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Wallpaper)) {
+    if (showProfile) {
+        ProfileScreen(onBack = { showProfile = false })
+        return
+    }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(MaterialTheme.chirp.surfaceLower),
+    ) {
         val wide = maxWidth > 720.dp
         if (wide) {
-            Row(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().padding(8.dp)) {
                 ConversationPane(
                     tavern = tavern,
                     allMessages = allMessages,
@@ -340,10 +351,16 @@ fun ChatScreen(
                     onBack = onBack,
                     onSelect = { selectedKey = it },
                     onNewGroup = { newGroupOpen = true },
-                    modifier = Modifier.width(300.dp),
+                    onOpenProfile = { showProfile = true },
+                    modifier = Modifier.width(340.dp),
                 )
-                Box(Modifier.width(1.dp).fillMaxSize().background(Color(0xFFEDEDED)))
+                Spacer(Modifier.width(8.dp))
                 if (open != null) {
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.weight(1f).fillMaxSize(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                    ) {
                     ChatPane(
                         open = open,
                         history = historyOf(open.key),
@@ -381,8 +398,9 @@ fun ChatScreen(
                                 selectedKey = null
                             }
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxSize(),
                     )
+                    }
                 } else {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Text(
@@ -401,6 +419,7 @@ fun ChatScreen(
                 onBack = onBack,
                 onSelect = { selectedKey = it },
                 onNewGroup = { newGroupOpen = true },
+                onOpenProfile = { showProfile = true },
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -505,6 +524,7 @@ private fun ConversationPane(
     onBack: () -> Unit,
     onSelect: (String) -> Unit,
     onNewGroup: () -> Unit,
+    onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
@@ -533,6 +553,15 @@ private fun ConversationPane(
                 onClick = onNewGroup,
                 background = MaterialTheme.colorScheme.surface,
             )
+            Spacer(Modifier.width(8.dp))
+            val account = remember { AccountStore(LocalAppEnv.current.store) }
+            Box(Modifier.clickable { onOpenProfile() }) {
+                ChirpAvatar(
+                    name = account.nickname.ifBlank { LocalAppEnv.current.settings.userName },
+                    color = MaterialTheme.colorScheme.primary,
+                    size = 36.dp,
+                )
+            }
         }
         ChirpTextField(
             value = query,
@@ -689,6 +718,7 @@ private fun ChatPane(
     var renameText by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
+    var manageOpen by remember { mutableStateOf(false) }
     LaunchedEffect(open.key) {
         showLore = false
         renaming = false
@@ -696,7 +726,18 @@ private fun ChatPane(
         actionsOpen = false
         menuIndex = null
     }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    if (manageOpen && open.group != null) {
+        ManageChatScreen(
+            groupId = open.group.id,
+            onBack = { manageOpen = false },
+            onDeleted = {
+                manageOpen = false
+                onDeleteGroup()
+            },
+        )
+        return
+    }
+    Column(modifier.fillMaxSize()) {
         // 头部：返回 + 头像 + 名字/状态 + 更多
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -847,16 +888,13 @@ private fun ChatPane(
                     if (open.group != null) {
                         Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            ChirpChip("管理会话", false) { manageOpen = true }
+                            Spacer(Modifier.width(6.dp))
                             if (confirmDelete) {
                                 ChirpChip("确认解散", true) { onDeleteGroup() }
                                 Spacer(Modifier.width(6.dp))
                                 ChirpChip("取消", false) { confirmDelete = false }
                             } else {
-                                ChirpChip("改名", false) {
-                                    renameText = open.title
-                                    renaming = true
-                                }
-                                Spacer(Modifier.width(6.dp))
                                 ChirpChip("解散群聊", false) { confirmDelete = true }
                             }
                         }
