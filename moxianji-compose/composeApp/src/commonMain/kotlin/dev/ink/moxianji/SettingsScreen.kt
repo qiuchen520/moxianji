@@ -483,10 +483,10 @@ private fun CreditsPage(onBack: () -> Unit) {
         Credit("Material Icons", "图标 · Apache-2.0"),
     )
     val refs = listOf(
-        Credit("SillyTavern（酒馆）", "角色卡 V2、世界书、预设分层、正则的规范来源"),
-        Credit("AI Virtual Phone（参考二）", "功能组织与入口分类参考"),
-        Credit("SullyOS·糯米机（参考三）", "配色与页面结构参考"),
-        Credit("Chirp（参考四）", "Kotlin Multiplatform 工程结构参考"),
+        Credit("Chirp", "MIT License · 聊天气泡形状、配色与排版 token、聊天页组件移植自它"),
+        Credit("AI Virtual Phone", "功能组织与入口分类参考"),
+        Credit("SullyOS·糯米机", "配色与页面结构参考"),
+        Credit("酒馆格式规范", "角色卡 V2 / 世界书 / 预设 / 正则按公开格式文档自行用 Kotlin 重写，未复用其代码"),
     )
     Box(Modifier.fillMaxSize().background(Wallpaper)) {
         Column(Modifier.fillMaxSize()) {
@@ -548,5 +548,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.23.0"
+    const val VERSION = "0.24.0"
 }
