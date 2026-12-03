@@ -82,6 +82,7 @@ import dev.ink.moxianji.domain.TextSlicing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.snapshotFlow
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 
@@ -112,6 +113,7 @@ fun ChatScreen(
     var summarizing by remember { mutableStateOf(false) }
     var newGroupOpen by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
+    var visibleCount by remember(selectedKey) { mutableStateOf(PAGE_SIZE) }
     val loreHits = remember { mutableStateMapOf<String, List<String>>() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -150,7 +152,17 @@ fun ChatScreen(
     }
     LaunchedEffect(selectedKey, historyOf(selectedKey).size) {
         val history = historyOf(selectedKey)
-        if (history.isNotEmpty()) listState.animateScrollToItem(history.lastIndex)
+        if (history.isNotEmpty()) {
+            visibleCount = PAGE_SIZE
+            listState.animateScrollToItem((history.size - 1).coerceAtLeast(0))
+        }
+    }
+    // 照 Chirp 的 PaginationScrollListener：滚到顶部附近就多放一页出来
+    LaunchedEffect(listState, selectedKey) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .collect { index ->
+                if (index <= 2) visibleCount = (visibleCount + PAGE_SIZE).coerceAtMost(historyOf(selectedKey).size)
+            }
     }
 
     fun send(regenerate: Boolean = false, continueGen: Boolean = false) {
@@ -367,7 +379,7 @@ fun ChatScreen(
                     ) {
                     ChatPane(
                         open = open,
-                        history = historyOf(open.key),
+                        history = historyOf(open.key).takeLast(visibleCount),
                         input = input,
                         onInput = { input = it },
                         busy = busy,
@@ -429,7 +441,7 @@ fun ChatScreen(
         } else {
             ChatPane(
                 open = open,
-                history = historyOf(open.key),
+                history = historyOf(open.key).takeLast(visibleCount),
                 input = input,
                 onInput = { input = it },
                 busy = busy,
@@ -859,6 +871,8 @@ private fun ChatPane(
                     open = open,
                     msg = msg,
                     index = index,
+                    isLast = index == history.lastIndex,
+                    busy = busy,
                     showAvatar = prev == null ||
                         prev.role != msg.role ||
                         prev.speaker != msg.speaker ||
@@ -940,6 +954,8 @@ private fun MessageRow(
     msg: StoredMessage,
     index: Int,
     showAvatar: Boolean,
+    isLast: Boolean,
+    busy: Boolean,
     onLongPress: () -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
 ) {
@@ -987,6 +1003,14 @@ private fun MessageRow(
                 contentColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.chirp.textPrimary,
                 onLongPress = onLongPress,
             )
+            if (mine && isLast) {
+                Text(
+                    if (busy) "发送中…" else "已发送",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.chirp.textSecondary,
+                    modifier = Modifier.padding(top = 4.dp, end = 4.dp),
+                )
+            }
             if (msg.variants.size > 1) {
                 Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -1124,6 +1148,8 @@ private fun NewGroupDialog(
 }
 
 /** 角色卡里的 avatarColor（hex 字符串）→ Compose Color。 */
+private const val PAGE_SIZE = 80
+
 private fun hexColor(hex: String): Color {
     val value = hex.removePrefix("#").toLongOrNull(16) ?: 0x2A2E34
     return Color(0xFF000000 or value)
