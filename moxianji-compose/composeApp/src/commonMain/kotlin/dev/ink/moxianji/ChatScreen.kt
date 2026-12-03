@@ -509,7 +509,7 @@ private fun ConversationPane(
             title = "聊天",
             color = Color.Transparent,
             defaultWindowInsetsPadding = false,
-            navigationIcon = { TextButton(text = "返回", onClick = onBack) },
+            navigationIcon = { MxBackButton(onBack) },
             actions = {
                 TextButton(text = "＋ 群聊", onClick = onNewGroup)
                 Spacer(Modifier.width(8.dp))
@@ -648,7 +648,7 @@ private fun ChatPane(
             color = Color.Transparent,
             defaultWindowInsetsPadding = false,
             navigationIcon = {
-                if (onBack != null) TextButton(text = "返回", onClick = onBack)
+                if (onBack != null) MxBackButton(onBack)
             },
             actions = {
                 TextButton(
@@ -889,7 +889,7 @@ private fun MessageRow(
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) },
                 cornerRadius = 18.dp,
                 colors = CardDefaults.defaultColors(
-                    color = if (mine) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceVariant,
+                    color = if (mine) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
                     contentColor = if (mine) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
                 ),
             ) {

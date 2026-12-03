@@ -52,8 +52,8 @@ android {
         applicationId = "dev.ink.moxianji"
         minSdk = 28
         targetSdk = 36
-        versionCode = 47
-        versionName = "0.13.0"
+        versionCode = 48
+        versionName = "0.14.0"
     }
 
     signingConfigs {
@@ -70,7 +70,13 @@ android {
 
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            // R8：混淆 + 裁剪，APK 从 45MB 往下压
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             if (System.getenv("KEYSTORE_PATH") != null) {
                 signingConfig = signingConfigs.getByName("release")
             }

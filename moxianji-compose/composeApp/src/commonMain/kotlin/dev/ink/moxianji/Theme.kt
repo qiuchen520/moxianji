@@ -20,18 +20,19 @@ fun MoxTheme(content: @Composable () -> Unit) {
             onPrimaryVariant = Color(0xFFC9C9C9),
             secondaryVariant = Color(0xFFF2F2F2),
             onSecondaryVariant = Ink,
-            background = Color.White,
+            // 页面底改成浅灰、卡片纯白浮起来（比「白底灰卡」干净很多）
+            background = Color(0xFFF4F5F7),
             onBackground = Ink,
-            onBackgroundVariant = Muted,
+            onBackgroundVariant = Color(0xFF8A8F98),
             // 卡片色：Miuix 默认 lightColorScheme 里 surface/surfaceContainer 是纯白，白卡片叠白背景会看不见，
             // 这里统一改成浅灰，页面留白、卡片浮起来（MIUI 设置页的样子）
-            surface = Color(0xFFF7F7F7),
+            surface = Color.White,
             onSurface = Ink,
-            surfaceVariant = Color(0xFFF2F2F2),
-            surfaceContainer = Color(0xFFF7F7F7),
-            surfaceContainerHigh = Color(0xFFEFEFEF),
-            surfaceContainerHighest = Color(0xFFE9E9E9),
-            dividerLine = Color(0xFFE8E8E8),
+            surfaceVariant = Color(0xFFF1F2F4),
+            surfaceContainer = Color.White,
+            surfaceContainerHigh = Color.White,
+            surfaceContainerHighest = Color(0xFFEDEFF2),
+            dividerLine = Color(0xFFE9EBEF),
             secondaryContainer = Color(0xFFF2F2F2),
             onSecondaryContainer = Muted,
         ),
@@ -45,7 +46,7 @@ internal val Muted = Color(0xFF7C7C7C)
 
 /** 纯白背景，最多有一点点纸的层次。 */
 internal val Wallpaper = Brush.linearGradient(
-    colors = listOf(Color.White, Color(0xFFFCFCFC), Color.White),
+    colors = listOf(Color(0xFFF7F8FA), Color(0xFFEFF1F4), Color(0xFFF5F6F8)),
 )
 
 internal fun Color.lightened(amount: Float = 0.22f): Color = Color(

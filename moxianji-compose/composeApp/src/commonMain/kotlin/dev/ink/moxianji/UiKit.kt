@@ -2,12 +2,19 @@ package dev.ink.moxianji
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -24,6 +31,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 
@@ -49,14 +57,34 @@ fun Modifier.glassSurface(
     }
 }
 
-/** 页面顶栏：返回 + 标题，Miuix 风格。 */
+/** 圆形返回键：一个圆圈里一个 ‹，全 App 统一。 */
+@Composable
+fun MxBackButton(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        color = Ink.copy(alpha = 0.06f),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Icon(
+                imageVector = Icons.Outlined.ChevronLeft,
+                contentDescription = "返回",
+                tint = Ink,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+    }
+}
+
+/** 页面顶栏：圆形返回键 + 标题，Miuix 风格。 */
 @Composable
 fun MxHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     SmallTopAppBar(
         title = title,
         color = Color.Transparent,
         defaultWindowInsetsPadding = false,
-        navigationIcon = { TextButton(text = "返回", onClick = onBack) },
+        navigationIcon = { MxBackButton(onBack) },
         actions = actions,
     )
 }

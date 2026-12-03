@@ -81,7 +81,7 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                 subtitle = "接口 · 数据 · 外观 · 运行",
                 color = Color.Transparent,
                 defaultWindowInsetsPadding = false,
-                navigationIcon = { TextButton(text = "返回", onClick = onBack) },
+                navigationIcon = { MxBackButton(onBack) },
             )
             LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -240,7 +240,7 @@ private fun DataPage(env: AppEnv, onBack: () -> Unit) {
                 title = "数据管理",
                 color = Color.Transparent,
                 defaultWindowInsetsPadding = false,
-                navigationIcon = { TextButton(text = "返回", onClick = onBack) },
+                navigationIcon = { MxBackButton(onBack) },
             )
             LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -338,7 +338,7 @@ private fun AboutPage(onBack: () -> Unit) {
                 title = "关于与声明",
                 color = Color.Transparent,
                 defaultWindowInsetsPadding = false,
-                navigationIcon = { TextButton(text = "返回", onClick = onBack) },
+                navigationIcon = { MxBackButton(onBack) },
             )
             LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -372,5 +372,5 @@ private fun AboutPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.13.0"
+    const val VERSION = "0.14.0"
 }

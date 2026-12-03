@@ -145,7 +145,7 @@ fun TavernScreen(
                 title = if (lockTab) Tabs.getOrNull(tab) ?: "角色" else "角色",
                 color = Color.Transparent,
                 defaultWindowInsetsPadding = false,
-                navigationIcon = { TextButton(text = "返回", onClick = onBack) },
+                navigationIcon = { MxBackButton(onBack) },
                 actions = {
                     MxButton("＋ 新建") {
                         when (tab) {
