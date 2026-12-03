@@ -1,5 +1,7 @@
 package dev.ink.moxianji
 
+// 聊天页：Telegram 参考重写（气泡/头像/输入条），逻辑层未动
+
 // 聊天页：结构照 QQ（会话列表/气泡分组/底部输入条），配色照 Chirp 的设计系统
 
 import androidx.compose.ui.graphics.vector.ImageVector
