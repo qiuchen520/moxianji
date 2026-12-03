@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,6 +43,16 @@ import top.yukonga.miuix.kmp.basic.TextField
 
 /** liquid-glass 的共享状态：App 里 rememberLiquidGlassState() 提供，各页面取。null = 不用玻璃。 */
 val LocalGlass = staticCompositionLocalOf<LiquidGlassState?> { null }
+
+/** 卡片统一的柔和投影：浅灰底 + 白卡 + 一点点影子 = 不脏也不平。 */
+fun Modifier.cardShadow(shape: Shape = RoundedCornerShape(20.dp)): Modifier =
+    shadow(
+        elevation = 6.dp,
+        shape = shape,
+        clip = false,
+        ambientColor = Color(0x14000000),
+        spotColor = Color(0x0D000000),
+    )
 
 /** 玻璃表面：能模糊的平台真模糊，API<31 自动降级成着色 + 边缘高光（零离屏分配）。 */
 @Composable
@@ -102,7 +113,8 @@ fun MxButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        cornerRadius = 14.dp,
+        cornerRadius = 18.dp,
+        minHeight = 46.dp,
         colors = if (primary) {
             ButtonDefaults.buttonColorsPrimary()
         } else {
@@ -120,9 +132,9 @@ fun MxChip(text: String, selected: Boolean, enabled: Boolean = true, onClick: ()
         text = text,
         onClick = onClick,
         enabled = enabled,
-        cornerRadius = 12.dp,
+        cornerRadius = 14.dp,
         minWidth = 0.dp,
-        minHeight = 34.dp,
+        minHeight = 36.dp,
         colors = ButtonDefaults.textButtonColors(
             color = if (selected) {
                 top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
@@ -168,9 +180,9 @@ fun MxField(
 @Composable
 fun MxCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
-        modifier = modifier,
-        cornerRadius = 18.dp,
-        insideMargin = PaddingValues(14.dp),
+        modifier = modifier.cardShadow(RoundedCornerShape(20.dp)),
+        cornerRadius = 20.dp,
+        insideMargin = PaddingValues(16.dp),
         content = content,
     )
 }

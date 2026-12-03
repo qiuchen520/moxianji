@@ -559,8 +559,8 @@ private fun ConversationCard(
     onClick: () -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
+        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+        cornerRadius = 18.dp,
         insideMargin = PaddingValues(0.dp),
     ) {
         BasicComponent(
@@ -887,7 +887,7 @@ private fun MessageRow(
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) },
-                cornerRadius = 18.dp,
+                cornerRadius = 20.dp,
                 colors = CardDefaults.defaultColors(
                     color = if (mine) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
                     contentColor = if (mine) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,

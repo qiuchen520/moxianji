@@ -138,8 +138,8 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                 item {
                     SmallTitle("服务商模板")
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 16.dp,
+                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                        cornerRadius = 18.dp,
                         insideMargin = PaddingValues(14.dp),
                     ) {
                         Row(
@@ -165,8 +165,8 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                 item {
                     SmallTitle("连接")
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 16.dp,
+                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                        cornerRadius = 18.dp,
                         insideMargin = PaddingValues(14.dp),
                     ) {
                         Column {
@@ -179,8 +179,8 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                 }
                 item {
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 16.dp,
+                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                        cornerRadius = 18.dp,
                         insideMargin = PaddingValues(0.dp),
                     ) {
                         ArrowPreference(
@@ -332,8 +332,8 @@ private fun SimpleChoiceGroup(
 ) {
     SmallTitle(title)
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
+        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+        cornerRadius = 18.dp,
         insideMargin = PaddingValues(0.dp),
     ) {
         options.forEach { (value, label) ->
@@ -387,8 +387,8 @@ fun StorePage(desk: DeskState, onBack: () -> Unit) {
                     val isXiaomo = info.appId == "chat" || info.appId == "xiaomo"
                     val installed = !desk.hidden.contains(info.appId)
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 16.dp,
+                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                        cornerRadius = 18.dp,
                         insideMargin = PaddingValues(0.dp),
                     ) {
                         BasicComponent(

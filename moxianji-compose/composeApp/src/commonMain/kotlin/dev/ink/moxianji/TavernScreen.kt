@@ -206,8 +206,8 @@ private fun CharactersTab(tavern: TavernStore, onEdit: (CharacterCard) -> Unit) 
                 if (card.builtin) "内置角色" else "未填写人设"
             }
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 16.dp,
+                modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                cornerRadius = 18.dp,
                 insideMargin = PaddingValues(0.dp),
             ) {
                 BasicComponent(
@@ -373,8 +373,8 @@ private fun LoreTab(tavern: TavernStore, onEdit: (Lorebook) -> Unit) {
         item { SmallTitle("世界书") }
         items(tavern.lorebooks.toList()) { book ->
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 16.dp,
+                modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                cornerRadius = 18.dp,
                 insideMargin = PaddingValues(0.dp),
             ) {
                 BasicComponent(
@@ -418,8 +418,8 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
             ) {
                 items(draft.entries.toList()) { entry ->
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 16.dp,
+                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                        cornerRadius = 18.dp,
                         insideMargin = PaddingValues(14.dp),
                     ) {
                         TavernField("关键词（逗号分隔）", entry.keys.joinToString(",")) { text ->
@@ -500,8 +500,8 @@ private fun PresetsTab(tavern: TavernStore, onEdit: (Preset) -> Unit) {
         item { SmallTitle("预设") }
         items(tavern.presets.toList()) { preset ->
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 16.dp,
+                modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                cornerRadius = 18.dp,
                 insideMargin = PaddingValues(0.dp),
             ) {
                 BasicComponent(
@@ -543,8 +543,8 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
                 Spacer(Modifier.height(8.dp))
                 draft.prompts.forEach { block ->
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                        cornerRadius = 16.dp,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).cardShadow(RoundedCornerShape(18.dp)),
+                        cornerRadius = 18.dp,
                         insideMargin = PaddingValues(14.dp),
                     ) {
                         TavernField("块名字", block.name) { text ->
@@ -624,8 +624,8 @@ private fun RegexTab(tavern: TavernStore, onEdit: (RegexRule) -> Unit) {
         item { SmallTitle("正则") }
         items(tavern.regexes.toList()) { rule ->
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 16.dp,
+                modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
+                cornerRadius = 18.dp,
                 insideMargin = PaddingValues(0.dp),
             ) {
                 BasicComponent(
