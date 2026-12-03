@@ -124,8 +124,16 @@ fun MxChip(text: String, selected: Boolean, enabled: Boolean = true, onClick: ()
         minWidth = 0.dp,
         minHeight = 34.dp,
         colors = ButtonDefaults.textButtonColors(
-            color = if (selected) Ink else Color.White,
-            textColor = if (selected) Color.White else Ink,
+            color = if (selected) {
+                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
+            } else {
+                Color.White.copy(alpha = 0.9f)
+            },
+            textColor = if (selected) {
+                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onPrimary
+            } else {
+                Ink
+            },
         ),
         insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     )

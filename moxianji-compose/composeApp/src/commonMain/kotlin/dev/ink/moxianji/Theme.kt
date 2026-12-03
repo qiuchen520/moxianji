@@ -14,10 +14,11 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 fun MoxTheme(content: @Composable () -> Unit) {
     MiuixTheme(
         colors = lightColorScheme(
-            primary = Ink,
+            // 参考三（糯米机）的柔和靛蓝强调色：HSL(245,25%,65%) 附近
+            primary = Color(0xFF6F76D8),
             onPrimary = Color.White,
-            primaryVariant = Ink,
-            onPrimaryVariant = Color(0xFFC9C9C9),
+            primaryVariant = Color(0xFF5C63CC),
+            onPrimaryVariant = Color(0xFFDCDEF8),
             secondaryVariant = Color(0xFFF2F2F2),
             onSecondaryVariant = Ink,
             // 页面底改成浅灰、卡片纯白浮起来（比「白底灰卡」干净很多）
