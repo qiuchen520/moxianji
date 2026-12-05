@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.WbSunny
@@ -106,6 +107,18 @@ private object SettingsModule : MoXianModule {
     }
 }
 
+private object GamesModule : MoXianModule {
+    override val id = "games"
+    override val name = "娱乐"
+    override val icon = Icons.Outlined.SportsEsports
+    override val tint = Color(0xFFE07A8B)
+
+    @Composable
+    override fun Page(onBack: () -> Unit) {
+        GamesScreen(onBack)
+    }
+}
+
 private object StoreModule : MoXianModule {
     override val id = "store"
     override val name = "应用商场"
@@ -124,6 +137,7 @@ object ModuleRegistry {
     val all: List<MoXianModule> = listOf(
         ChatModule,
         XiaomoModule,
+        GamesModule,
         StoreModule,
         SettingsModule,
     )

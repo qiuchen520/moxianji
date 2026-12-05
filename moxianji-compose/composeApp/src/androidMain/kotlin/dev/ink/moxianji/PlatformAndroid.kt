@@ -17,12 +17,52 @@ actual fun HtmlViewer(html: String, modifier: Modifier) {
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
+                // 用系统 WebView（Chromium 内核），把能开的现代特性和性能开关都打开；
+                // 不打包 GeckoView：体积 +40MB，完全不划算。
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.databaseEnabled = true
+                settings.loadsImagesAutomatically = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.setSupportZoom(false)
+                settings.builtInZoomControls = false
+                settings.textZoom = 100
+                settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                if (android.os.Build.VERSION.SDK_INT >= 26) settings.safeBrowsingEnabled = true
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    runCatching {
+                        forcesDarkMode()
+                    }
+                }
+                setBackgroundColor(0xFF111317.toInt())
+                // 站内网页不跳浏览器
+                webViewClient = object : android.webkit.WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: android.webkit.WebResourceRequest?,
+                    ): Boolean = false
+                }
+                webChromeClient = android.webkit.WebChromeClient()
                 loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
             }
         },
     )
+}
+
+private fun WebView.forcesDarkMode() {
+    runCatching {
+        android.webkit.WebSettings::class.java
+        val cls = android.webkit.WebView::class.java
+        val method = android.webkit.WebSettings::class.java.getMethod(
+            "setForceDark",
+            Int::class.javaPrimitiveType,
+        )
+        method.invoke(settings, 2) // 2 = FORCE_DARK_AUTO
+        cls.getMethod("setForceDarkAllowed", Boolean::class.javaPrimitiveType).invoke(this, true)
+    }
 }
 
 actual fun closeApp() {
