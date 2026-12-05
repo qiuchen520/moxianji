@@ -1,5 +1,13 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.designsystem.MoxAccent
+import dev.ink.moxianji.designsystem.MoxBar
+import dev.ink.moxianji.designsystem.MoxBg
+import dev.ink.moxianji.designsystem.MoxGroup
+import dev.ink.moxianji.designsystem.MoxNavRow
+import dev.ink.moxianji.designsystem.MoxNotice
+import dev.ink.moxianji.designsystem.MoxSection
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -86,120 +94,78 @@ fun SettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
     var notice by remember { mutableStateOf<String?>(null) }
-    Box(Modifier.fillMaxSize().background(Wallpaper)) {
-        Column(Modifier.fillMaxSize()) {
-            SmallTopAppBar(
-                title = "设置",
-                subtitle = "接口 · 数据 · 外观 · 运行",
-                color = Color.Transparent,
-                defaultWindowInsetsPadding = false,
-                navigationIcon = { MxBackButton(onBack) },
-            )
-            LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    notice?.let { message ->
-                        item {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = 14.dp, insideMargin = PaddingValues(14.dp)) {
-                                MiuixText(
-                                    message,
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onBackgroundVariant,
-                                )
-                            }
-                        }
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar("设置", "接口 · 数据 · 外观 · 运行", onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            notice?.let { message -> item { MoxNotice(message) } }
+            item { MoxSection("接口配置") }
+            item {
+                MoxGroup {
+                    MoxNavRow(Icons.Outlined.Key, "接口配置", "大模型接口 · 语音 · 图像生成", MoxAccent, showDivider = false) {
+                        onOpen(SettingsPage.ApiHub)
                     }
-                    item { SmallTitle("接口配置") }
-                    item {
-                        SettingsRow(Icons.Outlined.Key, "接口配置", "大模型接口 / 语音 API / 图像生成 API") {
-                            onOpen(SettingsPage.ApiHub)
-                        }
-                    }
-                    item { SmallTitle("数据与规则") }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.PersonOutline,
-                            "角色卡",
-                            "${env.tavern.characters.size} 个角色 · 人设 / 开场白 / 世界书绑定",
-                        ) { onOpen(SettingsPage.Characters) }
-                    }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.MenuBook,
-                            "世界书",
-                            "${env.tavern.lorebooks.size} 本 · 关键词触发 / 常驻 / 概率",
-                        ) { onOpen(SettingsPage.WorldBook) }
-                    }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.Settings,
-                            "预设",
-                            "${env.tavern.presets.size} 个 · 采样参数 + 分层提示块",
-                        ) { onOpen(SettingsPage.Presets) }
-                    }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.Code,
-                            "正则规则",
-                            "${env.tavern.regexes.size} 条 · 回复文本替换",
-                        ) { onOpen(SettingsPage.Regex) }
-                    }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.FolderOpen,
-                            "数据管理",
-                            "导入导出角色卡 / 清空聊天记录",
-                        ) { onOpen(SettingsPage.Data) }
-                    }
-                    item { SmallTitle("外观") }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.WbSunny,
-                            "主题与背景",
-                            "背景、图标风格、字号、聊天气泡",
-                        ) { onOpen(SettingsPage.Theme) }
-                    }
-                    item { SmallTitle("运行设置") }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.Psychology,
-                            "在线状态（线上 / 线下）",
-                            "在线：即时回复；离线推送：需要云端，还没接",
-                        ) {
-                            notice = "线上/线下：离线推送需要云端服务。纯本地版先把在线做好了，" +
-                                "离线推送要接自建云函数，还没接。"
-                        }
-                    }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.Schedule,
-                            "真实时间感知",
-                            "让角色知道现在几点、今天几号 —— 还没接",
-                        ) { notice = "真实时间感知还没接：要把设备时间注入提示词，下一版补。" }
-                    }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.Settings,
-                            "后台保活",
-                            "退到后台也保持连接 —— 还没接",
-                        ) { notice = "后台保活还没接：纯本地版进后台会断流式请求。" }
-                    }
-                    item { SmallTitle("关于") }
-                    item {
-                        SettingsRow(
-                            Icons.Outlined.Info,
-                            "关于墨线机",
-                            "版本 ${MoxianjiVersion.VERSION} · 开源致谢 · 声明",
-                        ) { onOpen(SettingsPage.About) }
-                    }
-                    item { Spacer(Modifier.height(24.dp)) }
                 }
+            }
+            item { MoxSection("数据与规则") }
+            item {
+                MoxGroup {
+                    MoxNavRow(Icons.Outlined.PersonOutline, "角色卡", "${env.tavern.characters.size} 个角色 · 人设 / 开场白 / 世界书绑定", Color(0xFF2F6BFF)) {
+                        onOpen(SettingsPage.Characters)
+                    }
+                    MoxNavRow(Icons.Outlined.MenuBook, "世界书", "${env.tavern.lorebooks.size} 本 · 关键词触发 / 常驻 / 概率", Color(0xFF4FB6A8)) {
+                        onOpen(SettingsPage.WorldBook)
+                    }
+                    MoxNavRow(Icons.Outlined.Settings, "预设", "${env.tavern.presets.size} 个 · 采样参数 + 分层提示块", Color(0xFF9B7BE0)) {
+                        onOpen(SettingsPage.Presets)
+                    }
+                    MoxNavRow(Icons.Outlined.Code, "正则规则", "${env.tavern.regexes.size} 条 · 回复文本替换", Color(0xFFE0A24E)) {
+                        onOpen(SettingsPage.Regex)
+                    }
+                    MoxNavRow(Icons.Outlined.FolderOpen, "数据管理", "导入导出角色卡 / 清空聊天记录", Color(0xFF7FA65A), showDivider = false) {
+                        onOpen(SettingsPage.Data)
+                    }
+                }
+            }
+            item { MoxSection("外观") }
+            item {
+                MoxGroup {
+                    MoxNavRow(Icons.Outlined.WbSunny, "主题与背景", "背景、图标风格、字号", Color(0xFFE07A8B), showDivider = false) {
+                        onOpen(SettingsPage.Theme)
+                    }
+                }
+            }
+            item { MoxSection("运行设置") }
+            item {
+                MoxGroup {
+                    MoxNavRow(Icons.Outlined.Psychology, "在线状态", "在线：即时回复；离线推送需要云端，还没接", Color(0xFF5B8DEF)) {
+                        notice = "离线推送需要云端服务，纯本地版先把在线做好。"
+                    }
+                    MoxNavRow(Icons.Outlined.Schedule, "真实时间感知", "让角色知道现在几点、今天几号 · 还没接", Color(0xFF4FB6A8)) {
+                        notice = "真实时间感知还没接：要把设备时间注入提示词，下一版补。"
+                    }
+                    MoxNavRow(Icons.Outlined.Settings, "后台保活", "退到后台也保持连接 · 还没接", Color(0xFF9B7BE0), showDivider = false) {
+                        notice = "后台保活还没接：纯本地版进后台会断流式请求。"
+                    }
+                }
+            }
+            item { MoxSection("关于") }
+            item {
+                MoxGroup {
+                    MoxNavRow(Icons.Outlined.Info, "关于墨线机", "版本 ${MoxianjiVersion.VERSION} · 开源致谢 · 声明", Color(0xFF8A9099), showDivider = false) {
+                        onOpen(SettingsPage.About)
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(28.dp)) }
         }
     }
 }
 
+/** 单行入口：白卡 + 图标块（子页面继续用）。 */
 @Composable
 private fun SettingsRow(
     icon: ImageVector,
@@ -207,32 +173,8 @@ private fun SettingsRow(
     summary: String,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-        cornerRadius = 18.dp,
-        insideMargin = PaddingValues(0.dp),
-    ) {
-        BasicComponent(
-            startAction = {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            },
-            title = title,
-            summary = summary,
-            onClick = onClick,
-        )
+    MoxGroup {
+        MoxNavRow(icon, title, summary, MoxAccent, showDivider = false, onClick = onClick)
     }
 }
 
@@ -242,7 +184,7 @@ private fun DataPage(env: AppEnv, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     val conversationCount = env.tavern.characters.size + env.tavern.groups.size
-    Box(Modifier.fillMaxSize().background(Wallpaper)) {
+    Box(Modifier.fillMaxSize().background(MoxBg)) {
         Column(Modifier.fillMaxSize()) {
             SmallTopAppBar(
                 title = "数据管理",
@@ -341,7 +283,7 @@ private fun DataPage(env: AppEnv, onBack: () -> Unit) {
 @Composable
 private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
     var notice by remember { mutableStateOf<String?>(null) }
-    Box(Modifier.fillMaxSize().background(Wallpaper)) {
+    Box(Modifier.fillMaxSize().background(MoxBg)) {
         Column(Modifier.fillMaxSize()) {
             SmallTopAppBar(
                 title = "接口配置",
@@ -391,7 +333,7 @@ private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
 
 @Composable
 private fun AboutPage(onBack: () -> Unit, onOpenCredits: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Wallpaper)) {
+    Box(Modifier.fillMaxSize().background(MoxBg)) {
         Column(Modifier.fillMaxSize()) {
             SmallTopAppBar(
                 title = "关于墨线机",
@@ -482,7 +424,7 @@ private fun CreditsPage(onBack: () -> Unit) {
         Credit("AndroidX / Jetpack", "Android 基础库 · Apache-2.0"),
         Credit("Material Icons", "图标 · Apache-2.0"),
     )
-    Box(Modifier.fillMaxSize().background(Wallpaper)) {
+    Box(Modifier.fillMaxSize().background(MoxBg)) {
         Column(Modifier.fillMaxSize()) {
             SmallTopAppBar(
                 title = "开源致谢",
@@ -530,5 +472,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.33.0"
+    const val VERSION = "0.34.0"
 }

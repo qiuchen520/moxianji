@@ -23,9 +23,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +48,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import dev.ink.moxianji.designsystem.MoxBg
+import dev.ink.moxianji.designsystem.MoxChip
+import dev.ink.moxianji.designsystem.MoxField
+import dev.ink.moxianji.designsystem.MoxGroup
+import dev.ink.moxianji.designsystem.MoxHairline
+import dev.ink.moxianji.designsystem.MoxInk
+import dev.ink.moxianji.designsystem.MoxNavRow
+import dev.ink.moxianji.designsystem.MoxNotice
+import dev.ink.moxianji.designsystem.MoxPage
+import dev.ink.moxianji.designsystem.MoxPrimaryButton
+import dev.ink.moxianji.designsystem.MoxAccent
+import dev.ink.moxianji.designsystem.MoxSection
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -100,135 +116,131 @@ fun PlaceholderPage(name: String, onBack: () -> Unit) {
     }
 }
 
-/** API：独立的模型接口配置应用（地址自动补齐、可拉取模型列表）。 */
+/** API：独立的模型接口配置应用（地址自动补齐、可拉取模型列表、拉取即测连通）。 */
 @Composable
 fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
-    val models = remember { mutableStateOf(listOf<String>()) }
-    val fetching = remember { mutableStateOf(false) }
-    val error = remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
+    var models by remember { mutableStateOf(listOf<String>()) }
+    var fetching by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
     var pull by remember { mutableStateOf(0) }
 
     LaunchedEffect(pull) {
         if (pull == 0) return@LaunchedEffect
-        fetching.value = true
-        error.value = null
+        fetching = true
+        message = null
         try {
             val raw = httpGet(
                 modelsUrlFor(settings.apiBase),
                 mapOf("Authorization" to "Bearer ${settings.apiKey}"),
             )
-            models.value = extractModels(raw)
-            if (models.value.isEmpty()) error.value = "没读到模型，检查地址和密钥"
+            models = extractModels(raw)
+            if (models.isEmpty()) {
+                isError = true
+                message = "没读到模型，检查地址和密钥"
+            } else {
+                isError = false
+                message = "连接正常，读到 ${models.size} 个模型，选一个即可"
+                if (models.none { it == settings.model }) settings.model = models.first()
+            }
         } catch (e: Exception) {
-            error.value = e.message ?: "拉取失败"
+            isError = true
+            message = e.message ?: "拉取失败"
         } finally {
-            fetching.value = false
+            fetching = false
         }
     }
 
     PageScrim {
-        Column(Modifier.fillMaxSize()) {
-            MxHeader("API", onBack)
+        MoxPage("大模型接口", "地址 / 密钥 / 模型 · 拉取模型即测连通", onBack) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                item { MoxSection("服务商模板") }
                 item {
-                    SmallTitle("服务商模板")
-                    Card(
-                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(14.dp),
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            for ((label, base, model) in listOf(
-                                Triple("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
-                                Triple("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
-                                Triple("本机 Ollama", "http://127.0.0.1:11434/v1", "llama3.1"),
-                            )) {
-                                MxChip(
-                                    label,
-                                    settings.apiBase.contains(base.substringAfter("://").substringBefore("/")),
+                        for ((label, base, model) in listOf(
+                            Triple("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
+                            Triple("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+                            Triple("本机 Ollama", "http://127.0.0.1:11434/v1", "llama3.1"),
+                        )) {
+                            MoxChip(
+                                label,
+                                selected = settings.apiBase.contains(base.substringAfter("://").substringBefore("/")),
+                            ) {
+                                settings.apiBase = base
+                                settings.model = model
+                            }
+                        }
+                    }
+                }
+                item { MoxSection("连接") }
+                item {
+                    MoxGroup {
+                        MoxField("接口地址", settings.apiBase, { settings.apiBase = it }, placeholder = "https://…/v1/chat/completions")
+                        MoxField("密钥", settings.apiKey, { settings.apiKey = it }, placeholder = "sk-…", secret = true)
+                        MoxField("模型", settings.model, { settings.model = it }, placeholder = "deepseek-chat")
+                        MoxField("你的名字", settings.userName, { settings.userName = it }, placeholder = "我")
+                    }
+                }
+                item { MoxSection("连通性") }
+                item {
+                    MoxGroup {
+                        MoxNavRow(
+                            icon = if (fetching) Icons.Outlined.Sync else Icons.Outlined.Wifi,
+                            title = if (fetching) "正在连接…" else "拉取模型列表（测连通）",
+                            subtitle = if (models.isEmpty()) "从接口 /models 读取" else "已读到 ${models.size} 个模型",
+                            tint = if (isError) Color(0xFFD9534F) else MoxAccent,
+                            showDivider = false,
+                        ) { if (!fetching) pull += 1 }
+                    }
+                }
+                message?.let { text -> item { MoxNotice(text, error = isError) } }
+                if (models.isNotEmpty()) {
+                    item { MoxSection("可用模型") }
+                    item {
+                        MoxGroup {
+                            models.forEachIndexed { index, id ->
+                                val picked = settings.model == id
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { settings.model = id }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    settings.apiBase = base
-                                    settings.model = model
+                                    Column(Modifier.weight(1f)) {
+                                        Text(id, fontSize = 14.sp, color = MoxInk)
+                                        if (picked) Text("当前使用", fontSize = 11.sp, color = MoxAccent)
+                                    }
+                                    Box(
+                                        Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(if (picked) MoxAccent else Color.Transparent)
+                                            .border(1.5.dp, if (picked) MoxAccent else MoxHairline, CircleShape),
+                                    )
+                                }
+                                if (index != models.lastIndex) {
+                                    Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MoxHairline))
                                 }
                             }
                         }
                     }
                 }
+                item { Spacer(Modifier.height(10.dp)) }
                 item {
-                    SmallTitle("连接")
-                    Card(
-                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(14.dp),
-                    ) {
-                        Column {
-                            Field("接口地址", settings.apiBase, { settings.apiBase = it })
-                            Field("密钥", settings.apiKey, { settings.apiKey = it }, secret = true)
-                            Field("模型", settings.model, { settings.model = it })
-                            Field("你的名字", settings.userName, { settings.userName = it })
-                        }
-                    }
-                }
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(0.dp),
-                    ) {
-                        ArrowPreference(
-                            title = "自动拉取可用模型",
-                            summary = when {
-                                fetching.value -> "正在拉取…"
-                                models.value.isNotEmpty() -> "已拉到 ${models.value.size} 个模型"
-                                else -> "从接口 /models 读取模型列表"
-                            },
-                            onClick = { if (!fetching.value) pull += 1 },
-                        )
-                    }
-                }
-                if (models.value.isNotEmpty()) {
-                    item {
-                        SmallTitle("可用模型")
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = 16.dp,
-                            insideMargin = PaddingValues(0.dp),
-                        ) {
-                            models.value.forEach { id ->
-                                RadioButtonPreference(
-                                    title = id,
-                                    selected = settings.model == id,
-                                    onClick = { settings.model = id },
-                                )
-                            }
-                        }
-                    }
-                }
-                error.value?.let { message ->
-                    item {
-                        MiuixText(
-                            message,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
-                    }
-                }
-                item {
-                    MxButton("保存") {
+                    MoxPrimaryButton("保存并返回") {
                         settings.saveApi()
                         onBack()
                     }
                 }
-                item { Spacer(Modifier.height(12.dp)) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
