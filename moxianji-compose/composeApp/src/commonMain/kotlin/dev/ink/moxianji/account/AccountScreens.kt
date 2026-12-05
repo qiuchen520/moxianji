@@ -30,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -212,9 +214,11 @@ fun LoginScreen(account: AccountStore, onRegister: () -> Unit, onDone: () -> Uni
     var password by remember { mutableStateOf("") }
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     AccountPage {
-        AccountHero("登录", "账号只保存在这台设备上，不会上传任何服务器。")
+        AccountHero("登录", "登进墨线机官网账号；注册和登录都走 moxian.cloudzyro.app。")
         MoxGroup {
             MoxField(
                 label = "邮箱",
@@ -227,23 +231,29 @@ fun LoginScreen(account: AccountStore, onRegister: () -> Unit, onDone: () -> Uni
                 label = "密码",
                 value = password,
                 onChange = { password = it; passwordError = null },
-                placeholder = "至少 6 位",
+                placeholder = "至少 8 位",
                 secret = true,
             )
             passwordError?.let { FieldError(it) }
         }
         Spacer(Modifier.height(16.dp))
-        MoxPrimaryButton("登录") {
-            emailError = when {
-                !EmailRegex.matches(email.trim()) -> "邮箱格式不对，检查 @ 和域名"
-                account.email.isNotBlank() && email.trim() != account.email -> "这台设备上只有 ${account.email}"
-                else -> null
-            }
-            passwordError = if (password.length < 6) "密码至少 6 位" else null
+        MoxPrimaryButton(if (busy) "正在登录…" else "登录", enabled = !busy) {
+            emailError = if (!EmailRegex.matches(email.trim())) "邮箱格式不对，检查 @ 和域名" else null
+            passwordError = if (password.length < 8) "密码至少 8 位" else null
             if (emailError == null && passwordError == null) {
-                account.email = email.trim()
-                account.onboarded = true
-                onDone()
+                scope.launch {
+                    busy = true
+                    try {
+                        signInRemote(email.trim(), password)
+                        account.email = email.trim()
+                        account.onboarded = true
+                        onDone()
+                    } catch (e: Exception) {
+                        passwordError = readableAuthError(e)
+                    } finally {
+                        busy = false
+                    }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -267,8 +277,10 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: (String, String) -> Unit) {
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
     var repeatError by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    AccountPage(header = { MoxBar("注册", "昵称和头像之后可在个人资料里改。", onBack = onBack) }) {
+    AccountPage(header = { MoxBar("注册", "账号注册到 moxian.cloudzyro.app，昵称之后可改。", onBack = onBack) }) {
         Spacer(Modifier.height(8.dp))
         MoxGroup {
             MoxField(
@@ -289,7 +301,7 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: (String, String) -> Unit) {
                 label = "密码",
                 value = password,
                 onChange = { password = it; passwordError = null },
-                placeholder = "至少 6 位",
+                placeholder = "至少 8 位",
                 secret = true,
             )
             passwordError?.let { FieldError(it) }
@@ -303,13 +315,23 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: (String, String) -> Unit) {
             repeatError?.let { FieldError(it) }
         }
         Spacer(Modifier.height(16.dp))
-        MoxPrimaryButton("注册") {
+        MoxPrimaryButton(if (busy) "正在注册…" else "创建账号", enabled = !busy) {
             nicknameError = if (nickname.isBlank()) "昵称还没填" else null
             emailError = if (!EmailRegex.matches(email.trim())) "邮箱格式不对，检查 @ 和域名" else null
-            passwordError = if (password.length < 6) "密码至少 6 位" else null
+            passwordError = if (password.length < 8) "密码至少 8 位" else null
             repeatError = if (password != repeat) "两次输入不一致" else null
             if (nicknameError == null && emailError == null && passwordError == null && repeatError == null) {
-                onSuccess(nickname.trim(), email.trim())
+                scope.launch {
+                    busy = true
+                    try {
+                        signUpRemote(nickname.trim(), email.trim(), password)
+                        onSuccess(nickname.trim(), email.trim())
+                    } catch (e: Exception) {
+                        emailError = readableAuthError(e)
+                    } finally {
+                        busy = false
+                    }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
