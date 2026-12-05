@@ -241,12 +241,10 @@ fun MoxAvatar(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            imagePath == "res:xiaomo" -> androidx.compose.foundation.Image(
-                painter = org.jetbrains.compose.resources.painterResource(dev.ink.moxianji.resources.Res.drawable.xiaomo_avatar),
-                contentDescription = null,
-                modifier = Modifier.fillMaxWidth().height(size),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
+            imagePath == "res:xiaomo" -> {
+                val path = androidx.compose.runtime.remember { dev.ink.moxianji.XiaomoAvatar.path() }
+                dev.ink.moxianji.LocalImage(path, Modifier.fillMaxWidth().height(size))
+            }
             !imagePath.isNullOrBlank() -> dev.ink.moxianji.LocalImage(imagePath, Modifier.fillMaxWidth().height(size))
             else -> Text(
                 fallback.take(1).ifBlank { "?" },

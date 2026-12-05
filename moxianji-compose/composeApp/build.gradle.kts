@@ -28,7 +28,6 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)
             implementation(compose.ui)
-            implementation(compose.components.resources)
             // Miuix：主题 + 组件；毛玻璃走 liquid-glass（低版本自动降级，不炸）
             implementation(libs.miuix.ui)
             implementation(libs.miuix.preference)
@@ -43,11 +42,6 @@ kotlin {
             implementation(kotlin("test"))
         }
     }
-}
-
-compose.resources {
-    publicResClass = true
-    packageOfResClass = "dev.ink.moxianji.resources"
 }
 
 android {
