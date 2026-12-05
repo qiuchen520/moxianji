@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.MenuBook
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +73,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, About, Credits }
+private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Notice, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -92,6 +94,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.Presets -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 2, true)
         SettingsPage.Regex -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 3, true)
         SettingsPage.Memory -> MemoryScreen(env.memory) { page = SettingsPage.Hub }
+        SettingsPage.Notice -> NoticePage { page = SettingsPage.Hub }
         SettingsPage.About -> AboutPage(
             onBack = { page = SettingsPage.Hub },
             onOpenCredits = { page = SettingsPage.Credits },
@@ -167,6 +170,9 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
             item { MoxSection("关于") }
             item {
                 MoxGroup {
+                    MoxNavRow(Icons.Outlined.Campaign, "公告与更新", "官网 moxian.cloudzyro.app · 最新版本", Color(0xFF5B8DEF)) {
+                        onOpen(SettingsPage.Notice)
+                    }
                     MoxNavRow(Icons.Outlined.Info, "关于墨线机", "版本 ${MoxianjiVersion.VERSION} · 开源致谢 · 声明", Color(0xFF8A9099), showDivider = false) {
                         onOpen(SettingsPage.About)
                     }
@@ -333,6 +339,66 @@ private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
 }
 
 @Composable
+private fun NoticePage(onBack: () -> Unit) {
+    var notice by remember { mutableStateOf<Notice?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        notice = fetchNotice()
+        loading = false
+    }
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar("公告与更新", "官网 moxian.cloudzyro.app", onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item { MoxSection("版本") }
+            item {
+                MoxGroup {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("当前版本", fontSize = 15.sp, color = MoxInk, modifier = Modifier.weight(1f))
+                        Text(MoxianjiVersion.VERSION, fontSize = 13.sp, color = MoxSub)
+                    }
+                    Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MoxHairline))
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("官网最新", fontSize = 15.sp, color = MoxInk, modifier = Modifier.weight(1f))
+                        Text(
+                            when {
+                                loading -> "读取中…"
+                                notice == null -> "读不到"
+                                notice!!.latest.isBlank() -> "未知"
+                                notice!!.latest == MoxianjiVersion.VERSION -> "已是最新"
+                                else -> "${notice!!.latest} · 可更新"
+                            },
+                            fontSize = 13.sp,
+                            color = if (notice?.latest?.isNotBlank() == true && notice!!.latest != MoxianjiVersion.VERSION) MoxAccent else MoxSub,
+                        )
+                    }
+                }
+            }
+            item { MoxSection("最新公告") }
+            item {
+                MoxGroup {
+                    Text(
+                        when {
+                            loading -> "正在读公告…"
+                            notice == null -> "暂时读不到公告，检查一下网络再来。"
+                            notice!!.text.isBlank() -> "官网还没发公告。"
+                            else -> notice!!.text
+                        },
+                        fontSize = 14.sp,
+                        color = MoxInk,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(28.dp)) }
+        }
+    }
+}
+
+@Composable
 private fun AboutPage(onBack: () -> Unit, onOpenCredits: () -> Unit) {
     Column(Modifier.fillMaxSize().background(MoxBg)) {
         MoxBar("关于墨线机", onBack = onBack)
@@ -455,5 +521,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.42.0"
+    const val VERSION = "0.43.0"
 }
