@@ -85,6 +85,7 @@ import dev.ink.moxianji.designsystem.MxDivider
 import dev.ink.moxianji.designsystem.MxEmptyState
 import dev.ink.moxianji.designsystem.MxPanel
 import dev.ink.moxianji.designsystem.MxRow
+import dev.ink.moxianji.designsystem.MoxBar
 import dev.ink.moxianji.designsystem.MoxTextField
 import dev.ink.moxianji.designsystem.mox
 import dev.ink.moxianji.domain.ChatRepository
@@ -809,6 +810,7 @@ private fun ChatPane(
 ) {
     var menuIndex by remember { mutableStateOf<Int?>(null) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var memoryOpen by remember { mutableStateOf(false) }
     var manageOpen by remember { mutableStateOf(false) }
     val pickImage = rememberImagePicker { bytes ->
         val path = saveImageBytes(bytes)
@@ -816,8 +818,13 @@ private fun ChatPane(
     }
     LaunchedEffect(open.key) {
         settingsOpen = false
+        memoryOpen = false
         manageOpen = false
         menuIndex = null
+    }
+    if (memoryOpen) {
+        MemoryScreen(LocalAppEnv.current.memory) { memoryOpen = false }
+        return
     }
     if (manageOpen && open.group != null) {
         ManageChatScreen(
@@ -845,6 +852,7 @@ private fun ChatPane(
             onClearChat = onClearChat,
             onManage = if (open.group != null) ({ manageOpen = true }) else null,
             onDeleteGroup = if (open.group != null) onDeleteGroup else null,
+            onOpenMemory = { memoryOpen = true },
         )
         return
     }
@@ -1275,18 +1283,12 @@ private fun ChatSettingsPane(
     onClearChat: () -> Unit,
     onManage: (() -> Unit)? = null,
     onDeleteGroup: (() -> Unit)? = null,
+    onOpenMemory: (() -> Unit)? = null,
 ) {
     var showLore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Color(0xFFF5F6F8))) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TgCircleButton(Icons.Outlined.ChevronLeft, "返回", onClick = onBack)
-            Spacer(Modifier.width(10.dp))
-            Text("会话设置", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
+        MoxBar("会话设置", open.title, onBack)
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1316,6 +1318,9 @@ private fun ChatSettingsPane(
                 TgSection("对话") {
                     TgTextRow("深度思考", if (settings.deepThink) "开" else "关", onClick = onToggleThink)
                     TgTextRow("联网", if (settings.webSearch) "开" else "关", onClick = onToggleSearch)
+                    if (onOpenMemory != null) {
+                        TgTextRow("记忆", "候选箱 · 记忆库", onClick = onOpenMemory)
+                    }
                 }
             }
             item {

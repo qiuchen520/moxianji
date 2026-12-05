@@ -1,5 +1,15 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.designsystem.MoxAccent
+import dev.ink.moxianji.designsystem.MoxAccentSoft
+import dev.ink.moxianji.designsystem.MoxBar
+import dev.ink.moxianji.designsystem.MoxBg
+import dev.ink.moxianji.designsystem.MoxChip
+import dev.ink.moxianji.designsystem.MoxField
+import dev.ink.moxianji.designsystem.MoxInk
+import dev.ink.moxianji.designsystem.MoxPrimaryButton
+import dev.ink.moxianji.designsystem.MoxSub
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -46,7 +56,7 @@ private enum class MemoryTab(val label: String) {
     Archive("归档"),
 }
 
-/** 记忆工作台（原生实现）：候选箱 → 记忆库，检索、标签、归档。 */
+/** 记忆工作台：候选箱 / 记忆库 / 归档。现在挂在聊天与设置里，不再是桌面独立应用。 */
 @Composable
 fun MemoryScreen(store: MemoryStore, onBack: () -> Unit) {
     var tab by remember { mutableStateOf(MemoryTab.Inbox) }
@@ -68,59 +78,36 @@ fun MemoryScreen(store: MemoryStore, onBack: () -> Unit) {
         inTab && match
     }
 
-    Box(Modifier.fillMaxSize().background(Wallpaper)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
-            MxHeader("记忆", onBack) {
-                MxButton("＋ 记一条", onClick = { adding = true })
-            }
-            Spacer(Modifier.height(12.dp))
+    Box(Modifier.fillMaxSize().background(MoxBg)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+            MoxBar(
+                "记忆",
+                "候选箱 · 记忆库 · 归档",
+                onBack,
+                trailing = { MoxChip("＋ 记一条", selected = true) { adding = true } },
+            )
             Row(
-                Modifier.horizontalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (option in MemoryTab.entries) {
-                    val count = when (option) {
-                        MemoryTab.Inbox -> all.count { !it.archived }
-                        else -> all.count { it.archived }
-                    }
-                    MxChip(
-                        text = "${option.label} $count",
-                        selected = option == tab,
-                        onClick = { tab = option },
-                    )
+                    val count = if (option == MemoryTab.Inbox) all.count { !it.archived } else all.count { it.archived }
+                    MoxChip("${option.label} $count", selected = option == tab) { tab = option }
                 }
             }
             Spacer(Modifier.height(10.dp))
-            TextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = "搜索记忆或标签",
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                cornerRadius = 14.dp,
-            )
-            Spacer(Modifier.height(10.dp))
+            MoxField("搜索", query, { query = it }, placeholder = "搜记忆或标签")
             if (filtered.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).cardShadow(RoundedCornerShape(18.dp)),
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(18.dp),
-                    ) {
-                        MiuixText(
-                            when {
-                                all.isEmpty() -> "还没有记忆。点右上角「＋ 记一条」开始。"
-                                else -> "这里空着。"
-                            },
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackgroundVariant,
-                        )
-                    }
-                }
+                Text(
+                    if (all.isEmpty()) "还没有记忆，点右上角「＋ 记一条」开始。" else "这里空着。",
+                    fontSize = 13.sp,
+                    color = MoxSub,
+                    modifier = Modifier.padding(16.dp),
+                )
             } else {
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(filtered) { memory ->
@@ -131,6 +118,7 @@ fun MemoryScreen(store: MemoryStore, onBack: () -> Unit) {
                             onDelete = { store.remove(memory.id) },
                         )
                     }
+                    item { Spacer(Modifier.height(16.dp)) }
                 }
             }
         }
@@ -139,72 +127,40 @@ fun MemoryScreen(store: MemoryStore, onBack: () -> Unit) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color(0x2216181B))
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            do {
-                                val event = awaitPointerEvent()
-                                event.changes.forEach { it.consume() }
-                            } while (event.changes.any { it.pressed })
-                        }
-                    }
+                    .background(Color(0x5516181B))
                     .clickable { adding = false },
                 contentAlignment = Alignment.Center,
             ) {
-                MxCard(
+                Column(
                     Modifier
+                        .padding(20.dp)
                         .widthIn(max = 420.dp)
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                do {
-                                    val event = awaitPointerEvent()
-                                    event.changes.forEach { it.consume() }
-                                } while (event.changes.any { it.pressed })
-                            }
-                        },
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White)
+                        .clickable { }
+                        .padding(18.dp),
                 ) {
-                    Text("记一条", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("记一条", color = MoxInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(10.dp))
-                    TextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "记一条记忆…",
-                        useLabelAsPlaceholder = true,
-                        maxLines = 5,
-                        cornerRadius = 14.dp,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    TextField(
-                        value = draftTags,
-                        onValueChange = { draftTags = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "标签，用逗号分隔（可空）",
-                        useLabelAsPlaceholder = true,
-                        singleLine = true,
-                        cornerRadius = 12.dp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        MxButton("取消", onClick = { adding = false }, primary = false)
-                        Spacer(Modifier.widthIn(min = 4.dp))
-                        MxButton(
-                            "存进候选箱",
-                            onClick = {
-                                store.add(
-                                    draft,
-                                    draftTags.split(",", "，").map { it.trim() },
-                                    nowMillis(),
-                                )
-                                draft = ""
-                                draftTags = ""
-                                adding = false
-                                tab = MemoryTab.Inbox
-                            },
-                        )
+                    MoxField("内容", draft, { draft = it }, placeholder = "记一条记忆…")
+                    MoxField("标签", draftTags, { draftTags = it }, placeholder = "用逗号分隔，可空")
+                    Spacer(Modifier.height(8.dp))
+                    MoxPrimaryButton("存进候选箱") {
+                        store.add(draft, draftTags.split(",", "，").map { it.trim() }, nowMillis())
+                        draft = ""
+                        draftTags = ""
+                        adding = false
+                        tab = MemoryTab.Inbox
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "取消",
+                        fontSize = 14.sp,
+                        color = MoxSub,
+                        modifier = Modifier.fillMaxWidth().clickable { adding = false }.padding(vertical = 10.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                 }
             }
         }
@@ -218,38 +174,34 @@ private fun MemoryCard(
     onRestore: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-        cornerRadius = 18.dp,
-        insideMargin = PaddingValues(16.dp),
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White)
+            .padding(16.dp),
     ) {
-        MiuixText(memory.text, style = MiuixTheme.textStyles.body1)
+        Text(memory.text, fontSize = 15.sp, color = MoxInk)
         if (memory.tags.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 memory.tags.forEach { tag ->
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MiuixTheme.colorScheme.secondaryContainer,
-                    ) {
-                        MiuixText(
-                            "#$tag",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
+                    Text(
+                        "#$tag",
+                        fontSize = 11.sp,
+                        color = MoxAccent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MoxAccentSoft)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (memory.archived) {
-                MxChip("回到候选箱", false) { onRestore() }
-            } else {
-                MxChip("归档", false) { onArchive() }
-            }
-            MxChip("删除", false) { onDelete() }
+            if (memory.archived) MoxChip("回到候选箱") { onRestore() } else MoxChip("归档") { onArchive() }
+            MoxChip("删除") { onDelete() }
         }
     }
 }

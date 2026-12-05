@@ -4,6 +4,9 @@ import dev.ink.moxianji.designsystem.MoxAccent
 import dev.ink.moxianji.designsystem.MoxBar
 import dev.ink.moxianji.designsystem.MoxBg
 import dev.ink.moxianji.designsystem.MoxGroup
+import dev.ink.moxianji.designsystem.MoxHairline
+import dev.ink.moxianji.designsystem.MoxInk
+import dev.ink.moxianji.designsystem.MoxSub
 import dev.ink.moxianji.designsystem.MoxNavRow
 import dev.ink.moxianji.designsystem.MoxNotice
 import dev.ink.moxianji.designsystem.MoxSection
@@ -63,7 +66,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, About, Credits }
+private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -83,6 +86,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.WorldBook -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 1, true)
         SettingsPage.Presets -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 2, true)
         SettingsPage.Regex -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 3, true)
+        SettingsPage.Memory -> MemoryScreen(env.memory) { page = SettingsPage.Hub }
         SettingsPage.About -> AboutPage(
             onBack = { page = SettingsPage.Hub },
             onOpenCredits = { page = SettingsPage.Credits },
@@ -124,6 +128,9 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                     }
                     MoxNavRow(Icons.Outlined.Code, "正则规则", "${env.tavern.regexes.size} 条 · 回复文本替换", Color(0xFFE0A24E)) {
                         onOpen(SettingsPage.Regex)
+                    }
+                    MoxNavRow(Icons.Outlined.Psychology, "记忆", "${env.memory.items.size} 条 · 候选箱 / 记忆库 / 归档", Color(0xFF4FB6A8)) {
+                        onOpen(SettingsPage.Memory)
                     }
                     MoxNavRow(Icons.Outlined.FolderOpen, "数据管理", "导入导出角色卡 / 清空聊天记录", Color(0xFF7FA65A), showDivider = false) {
                         onOpen(SettingsPage.Data)
@@ -186,12 +193,7 @@ private fun DataPage(env: AppEnv, onBack: () -> Unit) {
     val conversationCount = env.tavern.characters.size + env.tavern.groups.size
     Box(Modifier.fillMaxSize().background(MoxBg)) {
         Column(Modifier.fillMaxSize()) {
-            SmallTopAppBar(
-                title = "数据管理",
-                color = Color.Transparent,
-                defaultWindowInsetsPadding = false,
-                navigationIcon = { MxBackButton(onBack) },
-            )
+            MoxBar("数据管理", onBack = onBack)
             LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -285,13 +287,7 @@ private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
     var notice by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize().background(MoxBg)) {
         Column(Modifier.fillMaxSize()) {
-            SmallTopAppBar(
-                title = "接口配置",
-                subtitle = "模型 / 语音 / 图像生成",
-                color = Color.Transparent,
-                defaultWindowInsetsPadding = false,
-                navigationIcon = { MxBackButton(onBack) },
-            )
+            MoxBar("接口配置", "模型 / 语音 / 图像生成", onBack)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -333,80 +329,68 @@ private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
 
 @Composable
 private fun AboutPage(onBack: () -> Unit, onOpenCredits: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(MoxBg)) {
-        Column(Modifier.fillMaxSize()) {
-            SmallTopAppBar(
-                title = "关于墨线机",
-                color = Color.Transparent,
-                defaultWindowInsetsPadding = false,
-                navigationIcon = { MxBackButton(onBack) },
-            )
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                item {
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(18.dp)) {
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar("关于墨线机", onBack = onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item {
+                MoxGroup {
+                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(MoxAccentSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("墨", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = MoxAccent)
+                        }
+                        Spacer(Modifier.width(14.dp))
                         Column {
-                            MiuixText("墨线机", style = MiuixTheme.textStyles.title1)
-                            Spacer(Modifier.height(4.dp))
-                            MiuixText(
-                                "版本 ${MoxianjiVersion.VERSION}（纯原生 Kotlin / Compose Multiplatform）",
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            MiuixText(
-                                "酒馆（SillyTavern）的解析逻辑全部在 domain 层，UI 只负责渲染；" +
-                                    "除小墨生成的 HTML 小应用外不加载任何网页。",
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                            )
+                            Text("墨线机", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = MoxInk)
+                            Spacer(Modifier.height(2.dp))
+                            Text("版本 ${MoxianjiVersion.VERSION} · 纯原生 Kotlin / Compose", fontSize = 12.sp, color = MoxSub)
                         }
                     }
                 }
-                item {
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(18.dp)) {
-                        Column {
-                            MiuixText("声明", style = MiuixTheme.textStyles.subtitle)
-                            Spacer(Modifier.height(8.dp))
-                            MiuixText(
-                                "本项目仅用于个人学习与自用，模拟的角色对话内容由你所接入的模型生成；" +
-                                    "角色卡、世界书等素材的版权归原作者所有。正式发布前版本号不会到 1.0.0。",
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                            )
-                        }
-                    }
-                }
-                item {
-                    Card(Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
-                        BasicComponent(
-                            startAction = {
-                                Box(
-                                    Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(13.dp))
-                                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Favorite,
-                                        contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            },
-                            title = "开源致谢",
-                            summary = "用到的开源库与参考过的项目",
-                            onClick = onOpenCredits,
-                        )
-                    }
-                }
-                item { Spacer(Modifier.height(24.dp)) }
             }
+            item { MoxSection("它是什么") }
+            item {
+                MoxGroup {
+                    Text(
+                        "酒馆（SillyTavern）的解析逻辑全部在 domain 层，UI 只负责渲染；" +
+                            "除小墨生成的 HTML 小应用外，不加载任何网页。",
+                        fontSize = 14.sp,
+                        color = MoxInk,
+                        modifier = Modifier.padding(18.dp),
+                    )
+                }
+            }
+            item { MoxSection("声明") }
+            item {
+                MoxGroup {
+                    Text(
+                        "本项目仅用于个人学习与自用；角色对话内容由你接入的模型生成，" +
+                            "角色卡、世界书等素材版权归原作者所有。正式发布前版本号不会到 1.0.0。",
+                        fontSize = 14.sp,
+                        color = MoxInk,
+                        modifier = Modifier.padding(18.dp),
+                    )
+                }
+            }
+            item { MoxSection("更多") }
+            item {
+                MoxGroup {
+                    MoxNavRow(
+                        Icons.Outlined.Favorite,
+                        "开源致谢",
+                        "用到的开源库与特别感谢",
+                        Color(0xFFE07A8B),
+                        showDivider = false,
+                    ) { onOpenCredits() }
+                }
+            }
+            item { Spacer(Modifier.height(28.dp)) }
         }
     }
 }
@@ -424,53 +408,47 @@ private fun CreditsPage(onBack: () -> Unit) {
         Credit("AndroidX / Jetpack", "Android 基础库 · Apache-2.0"),
         Credit("Material Icons", "图标 · Apache-2.0"),
     )
-    Box(Modifier.fillMaxSize().background(MoxBg)) {
-        Column(Modifier.fillMaxSize()) {
-            SmallTopAppBar(
-                title = "开源致谢",
-                color = Color.Transparent,
-                defaultWindowInsetsPadding = false,
-                navigationIcon = { MxBackButton(onBack) },
-            )
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                item { SmallTitle("开源依赖") }
-                item {
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
-                        deps.forEach { credit ->
-                            BasicComponent(
-                                title = credit.name,
-                                summary = credit.note,
-                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                            )
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar("开源致谢", onBack = onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item { MoxSection("开源依赖") }
+            item {
+                MoxGroup {
+                    deps.forEachIndexed { index, credit ->
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Text(credit.name, fontSize = 15.sp, color = MoxInk)
+                            Text(credit.note, fontSize = 12.sp, color = MoxSub)
+                        }
+                        if (index != deps.lastIndex) {
+                            Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MoxHairline))
                         }
                     }
                 }
-                item { SmallTitle("特别感谢") }
-                item {
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
-                        BasicComponent(
-                            title = "小墨",
-                            summary = "本机助手：造组件、造小应用、陪聊",
-                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        )
-                        BasicComponent(
-                            title = "你",
-                            summary = "真机测试、逐条反馈，把这个东西一点点骂成形",
-                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        )
+            }
+            item { MoxSection("特别感谢") }
+            item {
+                MoxGroup {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text("小墨", fontSize = 15.sp, color = MoxInk)
+                        Text("本机助手：造组件、造小应用、陪聊", fontSize = 12.sp, color = MoxSub)
+                    }
+                    Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MoxHairline))
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text("你", fontSize = 15.sp, color = MoxInk)
+                        Text("真机测试、逐条反馈，把它一点点骂成形", fontSize = 12.sp, color = MoxSub)
                     }
                 }
-                item { Spacer(Modifier.height(24.dp)) }
             }
+            item { Spacer(Modifier.height(28.dp)) }
         }
     }
 }
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.35.0"
+    const val VERSION = "0.36.0"
 }

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import dev.ink.moxianji.designsystem.MoxBg
+import dev.ink.moxianji.designsystem.MoxSub
 import dev.ink.moxianji.designsystem.MoxChip
 import dev.ink.moxianji.designsystem.MoxField
 import dev.ink.moxianji.designsystem.MoxGroup
@@ -251,113 +252,118 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
 @Composable
 fun ThemeSettingsPage(settings: AppSettings, onBack: () -> Unit) {
     PageScrim {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            MxHeader("设置", onBack)
-            LazyColumn(Modifier.fillMaxSize()) {
+        MoxPage("外观", "背景 · 图标 · 字号 · 气泡节奏", onBack) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                item { MoxSection("背景") }
                 item {
-                    SimpleChoiceGroup(
-                        title = "背景",
-                        options = listOf(
-                            "white" to "纯白",
-                            "cream" to "米白",
-                            "gray" to "浅灰",
-                            "blush" to "暖粉",
-                        ),
-                        selected = settings.background,
-                        onSelect = {
+                    MoxGroup {
+                        ChoiceRows(
+                            options = listOf("white" to "纯白", "cream" to "米白", "gray" to "浅灰", "blush" to "暖粉"),
+                            selected = settings.background,
+                        ) {
                             settings.background = it
                             settings.saveTheme()
-                        },
-                    )
+                        }
+                    }
                 }
+                item { MoxSection("图标风格") }
                 item {
-                    SimpleChoiceGroup(
-                        title = "图标风格",
-                        options = listOf("line" to "白底黑线", "solid" to "黑底白线"),
-                        selected = settings.iconStyle,
-                        onSelect = {
+                    MoxGroup {
+                        ChoiceRows(
+                            options = listOf("line" to "白底黑线", "solid" to "黑底白线"),
+                            selected = settings.iconStyle,
+                        ) {
                             settings.iconStyle = it
                             settings.saveTheme()
-                        },
-                    )
+                        }
+                    }
                 }
+                item { MoxSection("字号") }
                 item {
-                    SimpleChoiceGroup(
-                        title = "字号",
-                        options = listOf(
-                            "0.9" to "小",
-                            "1.0" to "标准",
-                            "1.15" to "大",
-                            "1.3" to "特大",
-                        ),
-                        selected = settings.fontScale.toString(),
-                        onSelect = {
+                    MoxGroup {
+                        ChoiceRows(
+                            options = listOf("0.9" to "小", "1.0" to "标准", "1.15" to "大", "1.3" to "特大"),
+                            selected = settings.fontScale.toString(),
+                        ) {
                             settings.fontScale = it.toFloatOrNull() ?: 1f
                             settings.saveTheme()
-                        },
-                    )
+                        }
+                    }
                 }
+                item { MoxSection("聊天节奏") }
                 item {
-                    SimpleChoiceGroup(
-                        title = "聊天：一条回复拆成几条短消息",
-                        options = listOf("1" to "1 条", "2" to "2 条", "3" to "3 条", "4" to "4 条"),
-                        selected = settings.bubbleCount.toString(),
-                        onSelect = {
+                    MoxGroup {
+                        Text(
+                            "一条回复拆成几条短消息",
+                            fontSize = 13.sp,
+                            color = MoxSub,
+                            modifier = Modifier.padding(start = 16.dp, top = 14.dp),
+                        )
+                        ChoiceRows(
+                            options = listOf("1" to "1 条", "2" to "2 条", "3" to "3 条", "4" to "4 条"),
+                            selected = settings.bubbleCount.toString(),
+                        ) {
                             settings.bubbleCount = it.toIntOrNull() ?: 1
                             settings.saveChatFlags()
-                        },
-                    )
-                }
-                item {
-                    SimpleChoiceGroup(
-                        title = "聊天：每条之间的间隔",
-                        options = listOf("200" to "200ms", "420" to "420ms", "700" to "700ms", "1000" to "1000ms"),
-                        selected = settings.bubbleDelay.toString(),
-                        onSelect = {
+                        }
+                        Text(
+                            "每条之间的间隔",
+                            fontSize = 13.sp,
+                            color = MoxSub,
+                            modifier = Modifier.padding(start = 16.dp, top = 14.dp),
+                        )
+                        ChoiceRows(
+                            options = listOf("200" to "200ms", "420" to "420ms", "700" to "700ms", "1000" to "1000ms"),
+                            selected = settings.bubbleDelay.toString(),
+                        ) {
                             settings.bubbleDelay = it.toIntOrNull() ?: 420
                             settings.saveChatFlags()
-                        },
-                    )
+                        }
+                    }
                 }
+                item { MoxSection("图标包") }
                 item {
-                    SmallTitle("图标包")
-                    MxCard {
+                    MoxGroup {
                         Text(
                             "第三方图标包还没做导入（需要系统文件选择器），现在是内置的两套风格。",
-                            color = Muted,
-                            fontSize = 11.5.sp,
+                            fontSize = 13.sp,
+                            color = MoxSub,
+                            modifier = Modifier.padding(16.dp),
                         )
                     }
-                    Spacer(Modifier.height(20.dp))
                 }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
 }
 
-/** 一组单选设置：Miuix 的卡片 + RadioButtonPreference。 */
+/** 单选行：点一下选中，右侧圆点。 */
 @Composable
-private fun SimpleChoiceGroup(
-    title: String,
-    options: List<Pair<String, String>>,
-    selected: String,
-    onSelect: (String) -> Unit,
-) {
-    SmallTitle(title)
-    Card(
-        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-        cornerRadius = 18.dp,
-        insideMargin = PaddingValues(0.dp),
-    ) {
-        options.forEach { (value, label) ->
-            RadioButtonPreference(
-                title = label,
-                selected = selected == value,
-                onClick = { onSelect(value) },
+private fun ChoiceRows(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    options.forEachIndexed { index, (value, label) ->
+        val picked = selected == value
+        Row(
+            Modifier.fillMaxWidth().clickable { onSelect(value) }.padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, fontSize = 15.sp, color = MoxInk, modifier = Modifier.weight(1f))
+            Box(
+                Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(if (picked) MoxAccent else Color.Transparent)
+                    .border(1.5.dp, if (picked) MoxAccent else MoxHairline, CircleShape),
             )
         }
+        if (index != options.lastIndex) {
+            Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MoxHairline))
+        }
     }
-    Spacer(Modifier.height(14.dp))
 }
 
 /** 应用商场：内置应用的管理（安装 = 放回桌面，删除 = 从桌面撤掉）。 */
