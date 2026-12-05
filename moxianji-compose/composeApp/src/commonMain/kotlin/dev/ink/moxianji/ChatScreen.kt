@@ -86,7 +86,7 @@ import dev.ink.moxianji.domain.TextSlicing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.snapshotFlow
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 
@@ -161,7 +161,7 @@ fun ChatScreen(
             listState.animateScrollToItem((history.size - 1).coerceAtLeast(0))
         }
     }
-        LaunchedEffect(listState, selectedKey) {
+    LaunchedEffect(listState, selectedKey) {
         snapshotFlow { listState.firstVisibleItemIndex }
             .collect { index ->
                 if (index <= 2) visibleCount = (visibleCount + PAGE_SIZE).coerceAtMost(historyOf(selectedKey).size)
@@ -1167,7 +1167,7 @@ private fun NewGroupDialog(
                         ) {
                             MxRow(
                                 title = card.name,
-                                startAction = { Avatar(card.avatar, card.avatarColor, 36.dp) },
+                                startAction = { TelegramAvatar(card.avatar, hexColor(card.avatarColor), 36.dp) },
                                 endActions = {
                                     if (on) {
                                         Text(
