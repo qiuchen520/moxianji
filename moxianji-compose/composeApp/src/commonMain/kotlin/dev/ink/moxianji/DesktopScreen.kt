@@ -753,7 +753,13 @@ fun DesktopContent(
             else -> openedEntry?.let { dockFolderChildren(it) } ?: emptyList()
         }
         val openedTitle = openedItem?.title ?: openSnapshot?.title ?: "文件夹"
-        if (openSnapshot != null && openedKids != null) {
+        // 文件夹被解散/拖空后，别在原地留一个空壳弹窗
+        val folderGone = openSnapshot != null &&
+            ((openSnapshot.itemId != null && openedItem == null) ||
+                (openSnapshot.itemId == null && openedEntry == null) ||
+                openedKids.isNullOrEmpty())
+        LaunchedEffect(folderGone) { if (folderGone) openFolder.value = null }
+        if (openSnapshot != null && openedKids != null && !folderGone) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -816,7 +822,14 @@ fun DesktopContent(
                                             )
                                         },
                                     ) {
-                                        AppIcon(info, size = 54.dp)
+                                        AppIcon(
+                                            info,
+                                            size = 54.dp,
+                                            modifier = Modifier.clickable {
+                                                openFolder.value = null
+                                                onOpenApp(appId)
+                                            },
+                                        )
                                     }
                                 } else {
                                     Spacer(Modifier.size(54.dp))

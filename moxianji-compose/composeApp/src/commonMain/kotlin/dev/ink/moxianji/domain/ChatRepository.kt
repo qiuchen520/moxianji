@@ -177,6 +177,18 @@ class ChatRepository(private val persistence: ChatPersistence) {
         flush(conversationId)
     }
 
+    /** 改一条已经发出去的消息（正文 + 当前版本一起改）。 */
+    fun editAt(conversationId: String, index: Int, text: String) {
+        val list = list(conversationId)
+        if (index !in list.indices) return
+        val old = list[index]
+        val variants = old.variants.toMutableList()
+        if (variants.isEmpty()) variants.add(text) else variants[old.variantIndex] = text
+        list[index] = old.copy(text = text, variants = variants)
+        publish()
+        flush(conversationId)
+    }
+
     fun removeAt(conversationId: String, index: Int) {
         val items = list(conversationId)
         if (index !in items.indices) return

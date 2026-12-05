@@ -137,6 +137,8 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                 mapOf("Authorization" to "Bearer ${settings.apiKey}"),
             )
             models = extractModels(raw)
+            settings.models = models.joinToString(",")
+            settings.saveApi()
             if (models.isEmpty()) {
                 isError = true
                 message = "没读到模型，检查地址和密钥"

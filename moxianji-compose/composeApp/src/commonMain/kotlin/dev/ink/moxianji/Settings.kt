@@ -13,6 +13,8 @@ class AppSettings(private val store: LayoutStore) {
     var apiKey by mutableStateOf(store.get("api.key") ?: "")
     var model by mutableStateOf(store.get("api.model") ?: "deepseek-chat")
     var userName by mutableStateOf(store.get("user.name") ?: "我")
+    /** 上次从接口拉到的模型列表（逗号分隔），聊天里切模型直接用。 */
+    var models by mutableStateOf(store.get("api.models") ?: "")
     var systemPrompt by mutableStateOf(
         store.get("chat.system") ?: "你是墨线机里的 AI 助手，说话温和、简洁，用中文。",
     )
@@ -37,6 +39,7 @@ class AppSettings(private val store: LayoutStore) {
         store.put("api.base", apiBase)
         store.put("api.key", apiKey)
         store.put("api.model", model)
+        store.put("api.models", models)
         store.put("user.name", userName)
         store.put("chat.system", systemPrompt)
     }

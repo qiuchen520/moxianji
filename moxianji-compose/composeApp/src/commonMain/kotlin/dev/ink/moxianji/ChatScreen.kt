@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,6 +89,9 @@ import dev.ink.moxianji.designsystem.MxPanel
 import dev.ink.moxianji.designsystem.MxRow
 import dev.ink.moxianji.designsystem.MoxBar
 import dev.ink.moxianji.designsystem.MoxTextField
+import dev.ink.moxianji.designsystem.MoxChip
+import dev.ink.moxianji.designsystem.MoxPrimaryButton
+import dev.ink.moxianji.designsystem.MoxField
 import dev.ink.moxianji.designsystem.mox
 import dev.ink.moxianji.domain.ChatRepository
 import dev.ink.moxianji.domain.PromptLayering
@@ -426,6 +430,8 @@ fun ChatScreen(
                         settings = settings,
                         onSend = { send() },
                         onSendImage = { path -> open?.let { chat.append(it.key, StoredMessage("user", "", imagePath = path)) } },
+                onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
+                        onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
                         onRegenerate = { send(regenerate = true) },
                         onContinue = { send(continueGen = true) },
                         onSummarize = { summarizeMemory() },
@@ -807,6 +813,7 @@ private fun ChatPane(
     settings: AppSettings,
     onSend: () -> Unit,
     onSendImage: (String) -> Unit,
+    onEditMessage: (Int, String) -> Unit,
     onRegenerate: () -> Unit,
     onContinue: () -> Unit,
     onSummarize: () -> Unit,
@@ -824,6 +831,9 @@ private fun ChatPane(
     onBack: (() -> Unit)? = null,
 ) {
     var menuIndex by remember { mutableStateOf<Int?>(null) }
+    var editIndex by remember { mutableStateOf<Int?>(null) }
+    var editText by remember { mutableStateOf("") }
+    var modelPicker by remember { mutableStateOf(false) }
     var inputField by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(input)) }
     val inputFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(input) {
@@ -878,6 +888,7 @@ private fun ChatPane(
             onManage = if (open.group != null) ({ manageOpen = true }) else null,
             onDeleteGroup = if (open.group != null) onDeleteGroup else null,
             onOpenMemory = { memoryOpen = true },
+            onSwitchModel = { modelPicker = true },
         )
         return
     }
@@ -922,16 +933,8 @@ private fun ChatPane(
                 val day = fmtDay(msg.ts)
                 val prevDay = prev?.let { fmtDay(it.ts) }.orEmpty()
                 if (day.isNotEmpty() && day != prevDay) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            day,
-                            fontSize = 11.sp,
-                            color = TgGrey,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(TgPill)
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        )
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(day, fontSize = 11.sp, color = TgGrey)
                     }
                 }
                 TelegramMessageRow(
@@ -957,6 +960,89 @@ private fun ChatPane(
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.White))),
             )
         }
+        editIndex?.let { index ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0x5516181B))
+                    .clickable { editIndex = null }
+                    .imePadding(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    Modifier
+                        .padding(20.dp)
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color.White)
+                        .clickable { }
+                        .padding(16.dp),
+                ) {
+                    Text("编辑这条消息", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(10.dp))
+                    MoxField("内容", editText, { editText = it }, multiline = true)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MoxPrimaryButton("保存") {
+                            val text = editText.trim()
+                            if (text.isNotEmpty()) onEditMessage(index, text)
+                            editIndex = null
+                        }
+                        MoxChip("取消") { editIndex = null }
+                    }
+                }
+            }
+        }
+        if (modelPicker) {
+            val cached = settings.models.split(",").filter { it.isNotBlank() }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0x5516181B))
+                    .clickable { modelPicker = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    Modifier
+                        .padding(20.dp)
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color.White)
+                        .clickable { }
+                        .padding(16.dp),
+                ) {
+                    Text("切换模型", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("只影响这个会话的下一句", fontSize = 12.sp, color = TgGrey)
+                    Spacer(Modifier.height(10.dp))
+                    if (cached.isEmpty()) {
+                        Text("还没拉过模型列表。去「设置 → 接口配置」点一次「拉取模型列表」。", fontSize = 13.sp, color = TgGrey)
+                    } else {
+                        LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                            items(cached) { id ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            settings.model = id
+                                            settings.saveApi()
+                                            modelPicker = false
+                                        }
+                                        .padding(vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(id, fontSize = 14.sp, color = Color(0xFF1A1A1A), modifier = Modifier.weight(1f))
+                                    if (settings.model == id) Text("使用中", fontSize = 11.sp, color = TgBlue)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    MoxChip("关闭") { modelPicker = false }
+                }
+            }
+        }
         menuIndex?.let { index ->
             val msg = history.getOrNull(index)
             if (msg != null) {
@@ -967,6 +1053,16 @@ private fun ChatPane(
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Text(
+                        "编辑",
+                        fontSize = 14.sp,
+                        color = TgBlue,
+                        modifier = Modifier.clickable {
+                            editText = msg.text
+                            editIndex = index
+                            menuIndex = null
+                        }.padding(8.dp),
+                    )
                     Text(
                         "复制",
                         fontSize = 14.sp,
@@ -1117,6 +1213,7 @@ private fun TelegramMessageRow(
         return
     }
     val mine = msg.role == "user"
+    val bubbleShape = RoundedCornerShape(24.dp)
     Row(
         Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
@@ -1137,7 +1234,7 @@ private fun TelegramMessageRow(
                 Modifier
                     .widthIn(max = 520.dp)
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(bubbleShape)
                     .background(if (mine) TgMineBubble else TgBubble)
                     .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
             ) {
@@ -1154,6 +1251,21 @@ private fun TelegramMessageRow(
                 }
                 if (msg.text.isNotBlank()) {
                     Text(msg.text, fontSize = 15.sp, color = if (mine) TgMineText else Color(0xFF1A1A1A))
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (mine && isLast) {
+                        Text(
+                            if (busy) "发送中" else "已发送",
+                            fontSize = 10.sp,
+                            color = TgGrey,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                    }
+                    Text(fmtClock(msg.ts), fontSize = 10.sp, color = TgGrey)
                 }
             }
             if (msg.variants.size > 1) {
@@ -1176,26 +1288,6 @@ private fun TelegramMessageRow(
                         }.padding(horizontal = 6.dp),
                     )
                 }
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (mine && isLast) {
-                    Text(
-                        if (busy) "发送中" else "已发送",
-                        fontSize = 10.sp,
-                        color = TgGrey,
-                        modifier = Modifier.padding(end = 6.dp),
-                    )
-                }
-                Text(
-                    fmtClock(msg.ts),
-                    fontSize = 11.sp,
-                    color = TgGrey,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(TgPill)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
             }
         }
         if (mine) {
@@ -1314,6 +1406,7 @@ private fun ChatSettingsPane(
     onManage: (() -> Unit)? = null,
     onDeleteGroup: (() -> Unit)? = null,
     onOpenMemory: (() -> Unit)? = null,
+    onSwitchModel: (() -> Unit)? = null,
 ) {
     var showLore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -1350,6 +1443,9 @@ private fun ChatSettingsPane(
                     TgTextRow("联网", if (settings.webSearch) "开" else "关", onClick = onToggleSearch)
                     if (onOpenMemory != null) {
                         TgTextRow("记忆", "候选箱 · 记忆库", onClick = onOpenMemory)
+                    }
+                    if (onSwitchModel != null) {
+                        TgTextRow("模型", settings.model.ifBlank { "未设置" }, onClick = onSwitchModel)
                     }
                 }
             }
