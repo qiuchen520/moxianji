@@ -346,7 +346,7 @@ fun DesktopContent(
             if (info.target == null) {
                 val under = itemAtWindow(info.pos, info.targetPage)
                 val canCombine = info.appId != FOLDER && !isDockFolder(info.appId)
-                if (under != null && under.id != info.itemId && canCombine) {
+                if (under != null && under.id != info.itemId && canCombine && appInfo(under.appId) != null) {
                     desk.combine(under.id, info.appId, info.itemId)
                 } else if (info.itemId == null) {
                     // dock 里的文件夹落到桌面空位

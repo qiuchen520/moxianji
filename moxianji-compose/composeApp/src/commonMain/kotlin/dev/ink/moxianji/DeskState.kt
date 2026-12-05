@@ -51,6 +51,51 @@ class DeskState(private val store: LayoutStore) {
     }
 
     /**
+     * 清洗掉「应用已经不存在」的残留：模块被删、占位应用下线之后，
+     * 桌面上会留下看不见却占格子的幽灵图标，一拖就莫名合成文件夹。
+     * 文件夹里只剩 1 个成员时直接摊平，不再留一个空壳。
+     */
+    fun sanitize() {
+        val known = { id: String -> id == FOLDER || appInfo(id) != null }
+        val kept = mutableListOf<DeskItem>()
+        for (item in items) {
+            when {
+                item.appId == FOLDER -> {
+                    val kids = item.children.filter { known(it) }.distinct()
+                    when {
+                        kids.isEmpty() -> Unit
+                        kids.size == 1 -> kept.add(item.copy(appId = kids.first(), children = emptyList()))
+                        else -> kept.add(item.copy(children = kids))
+                    }
+                }
+                known(item.appId) -> kept.add(item)
+                else -> Unit
+            }
+        }
+        val changed = kept.size != items.size || kept != items
+        if (changed) {
+            items.clear()
+            items.addAll(kept)
+        }
+        val dockClean = dock.mapNotNull { entry ->
+            if (isDockFolder(entry)) {
+                val kids = dockFolderChildren(entry).filter { known(it) }.distinct()
+                when {
+                    kids.isEmpty() -> null
+                    kids.size == 1 -> kids.first()
+                    else -> dockFolderEntry(kids)
+                }
+            } else if (known(entry)) entry else null
+        }.distinct()
+        if (dockClean != dock) {
+            dock.clear()
+            dock.addAll(dockClean)
+        }
+        if (changed || dockClean !== dock) persist()
+        trimEmptyPages()
+    }
+
+    /**
      * 屏幕尺寸变了只换网格大小，不动已保存的摆位：
      * 在手机上摆好的桌面，横竖屏来回转也不会被重排丢掉。
      */
@@ -364,6 +409,7 @@ class DeskState(private val store: LayoutStore) {
         if (targetIndex < 0) return false
         val target = items[targetIndex]
         if (target.spanX != 1 || target.spanY != 1) return false
+        if (appInfo(target.appId) == null) return false
         if (appInfo(appId)?.isWidget == true) return false
         val merged = if (target.appId == FOLDER) {
             (target.children + appId).distinct()
@@ -383,7 +429,11 @@ class DeskState(private val store: LayoutStore) {
         if (index < 0) return
         val folder = items[index]
         val rest = folder.children.filter { it != appId }
-        if (rest.isEmpty()) items.removeAt(index) else items[index] = folder.copy(children = rest)
+        when {
+            rest.isEmpty() -> items.removeAt(index)
+            rest.size == 1 -> items[index] = folder.copy(appId = rest.first(), children = emptyList())
+            else -> items[index] = folder.copy(children = rest)
+        }
         // 桌面上已经有这个应用的话就只从文件夹里拿掉，绝不再复制一份
         val exists = items.any { it.appId == appId && it.appId != FOLDER } || dock.contains(appId)
         if (!exists) {
@@ -402,7 +452,11 @@ class DeskState(private val store: LayoutStore) {
         val children = dockFolderChildren(entry).filter { it != appId }
         val index = dock.indexOf(entry)
         if (index >= 0) {
-            if (children.isEmpty()) dock.removeAt(index) else dock[index] = dockFolderEntry(children)
+            when {
+                children.isEmpty() -> dock.removeAt(index)
+                children.size == 1 -> dock[index] = children.first()
+                else -> dock[index] = dockFolderEntry(children)
+            }
         }
         val exists = items.any { it.appId == appId && it.appId != FOLDER } || dock.contains(appId)
         if (!exists) {

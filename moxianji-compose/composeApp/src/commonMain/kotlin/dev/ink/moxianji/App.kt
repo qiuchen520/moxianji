@@ -34,6 +34,8 @@ fun App(clockText: String, store: LayoutStore) {
     val settings = remember { AppSettings(store) }
     val desk = remember { DeskState(store) }
     val custom = remember { CustomStore(store) }
+    // 模块删掉/改名后，桌面上会留下看不见的幽灵图标，这里清一次
+    remember(desk, custom) { desk.sanitize() }
     val memory = remember { MemoryStore(store) }
     val tavern = remember { TavernStore(store) }
     val chat = remember {
