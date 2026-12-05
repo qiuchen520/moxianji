@@ -1,15 +1,22 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.designsystem.MoxAccent
 import dev.ink.moxianji.designsystem.MoxAvatar
-
 import dev.ink.moxianji.designsystem.MoxBar
 import dev.ink.moxianji.designsystem.MoxBg
 import dev.ink.moxianji.designsystem.MoxChip
+import dev.ink.moxianji.designsystem.MoxField
+import dev.ink.moxianji.designsystem.MoxGroup
+import dev.ink.moxianji.designsystem.MoxHairline
+import dev.ink.moxianji.designsystem.MoxInk
+import dev.ink.moxianji.designsystem.MoxNavRow
+import dev.ink.moxianji.designsystem.MoxNotice
+import dev.ink.moxianji.designsystem.MoxPrimaryButton
+import dev.ink.moxianji.designsystem.MoxSection
+import dev.ink.moxianji.designsystem.MoxSub
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +27,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,8 +36,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,90 +52,129 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val Tabs = listOf("角色", "世界书", "预设", "正则")
 
-/** 列表头像：上传的图片优先，其次首字 + 底色。 */
-@Composable
-private fun TavernAvatar(image: String, name: String, colorHex: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
-    MoxAvatar(imagePath = image, fallback = name, color = tavernColor(colorHex), size = size)
-}
+private val DialogShape = RoundedCornerShape(20.dp)
 
+/** 头像底色：用户填的 hex，填错就用强调色。 */
 private fun tavernColor(hex: String): Color {
     val clean = hex.removePrefix("#")
-    val value = clean.toLongOrNull(16) ?: 0x2A2E34
+    val value = clean.toLongOrNull(16) ?: return MoxAccent
     return Color(0xFF000000 or value)
 }
 
-/** 弹窗里的输入框：单行或多行。 */
+/** 分组卡里带头像的一行（其余列表行走 MoxNavRow）。 */
 @Composable
-private fun TavernField(
-    label: String,
-    value: String,
-    multiline: Boolean = false,
-    onChange: (String) -> Unit,
+private fun TavernAvatarRow(
+    avatarImage: String,
+    name: String,
+    colorHex: String,
+    subtitle: String?,
+    showDivider: Boolean,
+    onClick: () -> Unit,
 ) {
-    TextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        label = label,
-        useLabelAsPlaceholder = true,
-        singleLine = !multiline,
-        minLines = if (multiline) 3 else 1,
-        maxLines = if (multiline) 8 else 1,
-        cornerRadius = 14.dp,
-    )
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MoxAvatar(imagePath = avatarImage, fallback = name, color = tavernColor(colorHex), size = 44.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                fontSize = 15.sp,
+                color = MoxInk,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, fontSize = 12.sp, color = MoxSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Icon(
+            Icons.Outlined.ChevronRight,
+            contentDescription = null,
+            tint = MoxHairline,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+    if (showDivider) {
+        Box(Modifier.fillMaxWidth().padding(start = 70.dp).height(1.dp).background(MoxHairline))
+    }
 }
 
-/** 全屏半透明遮罩 + 点外部关闭 + 居中卡片，弹窗统一走这里。 */
+/** 编辑器弹窗：遮罩 + 白底 20dp 圆角浮层，标题行统一。 */
 @Composable
-private fun TavernDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
+private fun TavernDialog(
+    title: String,
+    onClose: () -> Unit,
+    subtitle: String? = null,
+    content: @Composable () -> Unit,
+) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0x3316181B))
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    do {
-                        val event = awaitPointerEvent()
-                        event.changes.forEach { it.consume() }
-                    } while (event.changes.any { it.pressed })
-                }
-            }
-            .clickable { onClose() },
+            .background(Color(0x5516181B))
+            .clickable(onClick = onClose)
+            .imePadding()
+            .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Card(
-            modifier = Modifier
-                .widthIn(max = 560.dp)
-                .padding(20.dp)
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        do {
-                            val event = awaitPointerEvent()
-                            event.changes.forEach { it.consume() }
-                        } while (event.changes.any { it.pressed })
-                    }
-                },
-            cornerRadius = 24.dp,
-            insideMargin = PaddingValues(18.dp),
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .shadow(8.dp, DialogShape, clip = false)
+                .clip(DialogShape)
+                .background(Color.White)
+                .clickable { }
+                .padding(16.dp),
         ) {
+            Text(
+                title,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MoxInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(subtitle, fontSize = 12.sp, color = MoxSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(12.dp))
             content()
+        }
+    }
+}
+
+/** 弹窗底部：主按钮 + 取消/删除胶囊。 */
+@Composable
+private fun TavernFooter(
+    onSave: () -> Unit,
+    onClose: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+        MoxPrimaryButton("保存", onClick = onSave)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            if (onDelete != null) {
+                MoxChip("删除") { onDelete() }
+            }
+            MoxChip("取消") { onClose() }
         }
     }
 }
@@ -139,38 +193,43 @@ fun TavernScreen(
     var editingPreset by remember { mutableStateOf<Preset?>(null) }
     var editingRegex by remember { mutableStateOf<RegexRule?>(null) }
 
-    Box(Modifier.fillMaxSize().background(MoxBg)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
-            MoxBar(
-                title = if (lockTab) Tabs.getOrNull(tab) ?: "角色" else "角色卡",
-                subtitle = "人设 · 世界书 · 预设 · 正则",
-                onBack = onBack,
-                trailing = {
-                    MoxChip("＋ 新建", selected = true) {
-                        when (tab) {
-                            0 -> editing = CharacterCard(id = "", name = "新角色")
-                            1 -> tavern.addLorebook("新世界书")
-                            2 -> tavern.addPreset()
-                            else -> tavern.addRegex()
-                        }
+    val subtitle = when (tab) {
+        0 -> "${tavern.characters.size} 个角色"
+        1 -> "${tavern.lorebooks.size} 本世界书"
+        2 -> "${tavern.presets.size} 个预设"
+        else -> "${tavern.regexes.size} 条正则"
+    }
+
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar(
+            title = if (lockTab) Tabs.getOrNull(tab) ?: "角色" else "角色卡",
+            subtitle = subtitle,
+            onBack = onBack,
+            trailing = {
+                MoxChip("新建", selected = true) {
+                    when (tab) {
+                        0 -> editing = CharacterCard(id = "", name = "新角色")
+                        1 -> tavern.addLorebook("新世界书")
+                        2 -> tavern.addPreset()
+                        else -> tavern.addRegex()
                     }
-                },
-            )
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Tabs.forEachIndexed { index, label ->
-                    MoxChip(label, tab == index) { tab = index }
                 }
+            },
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Tabs.forEachIndexed { index, label ->
+                MoxChip(label, selected = tab == index) { tab = index }
             }
-            Spacer(Modifier.height(8.dp))
-            when (tab) {
-                0 -> CharactersTab(tavern, onEdit = { editing = it })
-                1 -> LoreTab(tavern, onEdit = { editingBook = it })
-                2 -> PresetsTab(tavern, onEdit = { editingPreset = it })
-                else -> RegexTab(tavern, onEdit = { editingRegex = it })
-            }
+        }
+        Spacer(Modifier.height(8.dp))
+        when (tab) {
+            0 -> CharactersTab(tavern, onEdit = { editing = it })
+            1 -> LoreTab(tavern, onEdit = { editingBook = it })
+            2 -> PresetsTab(tavern, onEdit = { editingPreset = it })
+            else -> RegexTab(tavern, onEdit = { editingRegex = it })
         }
     }
 
@@ -194,38 +253,36 @@ fun TavernScreen(
 
 @Composable
 private fun CharactersTab(tavern: TavernStore, onEdit: (CharacterCard) -> Unit) {
+    val list = tavern.characters.toList()
     LazyColumn(
         Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SmallTitle("全部角色") }
-        items(tavern.characters.toList()) { card ->
-            val summary = card.description.take(40).ifBlank {
-                if (card.builtin) "内置角色" else "未填写人设"
-            }
-            Card(
-                modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-                cornerRadius = 18.dp,
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                BasicComponent(
-                    title = card.name,
-                    summary = summary,
-                    startAction = { TavernAvatar(card.avatarImage, card.name, card.avatarColor) },
-                    endActions = {
-                        if (card.builtin) {
-                            MiuixText(
-                                "内置",
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                            )
-                        }
-                    },
-                    onClick = { onEdit(card) },
-                )
+        item { MoxSection("全部角色") }
+        if (list.isEmpty()) {
+            item { MoxNotice("还没有角色，点右上角新建。") }
+        } else {
+            item {
+                MoxGroup {
+                    list.forEachIndexed { index, card ->
+                        val summary = listOfNotNull(
+                            if (card.builtin) "内置" else null,
+                            card.description.take(40).ifBlank { "未填写人设" },
+                        ).joinToString(" · ")
+                        TavernAvatarRow(
+                            avatarImage = card.avatarImage,
+                            name = card.name,
+                            colorHex = card.avatarColor,
+                            subtitle = summary,
+                            showDivider = index != list.lastIndex,
+                            onClick = { onEdit(card) },
+                        )
+                    }
+                }
             }
         }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -236,130 +293,127 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
         val path = saveImageBytes(bytes)
         if (path.isNotBlank()) draft = draft.copy(avatarImage = path)
     }
-    TavernDialog(onClose = onClose) {
-        LazyColumn(Modifier.height(520.dp)) {
+    TavernDialog(
+        title = if (card.id.isBlank()) "新建角色" else "编辑角色",
+        onClose = onClose,
+    ) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
             item {
-                MiuixText(
-                    if (card.id.isBlank()) "新建角色" else "编辑角色",
-                    style = MiuixTheme.textStyles.subtitle,
-                )
-                Spacer(Modifier.height(10.dp))
-                TavernField("名字", draft.name) { draft = draft.copy(name = it) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TavernAvatar(draft.avatarImage, draft.name, draft.avatarColor, 56.dp)
-                    Spacer(Modifier.width(12.dp))
-                    MxChip("上传头像", selected = false) { pickAvatar() }
-                }
-                Spacer(Modifier.height(8.dp))
-                TavernField("头像底色 #hex", draft.avatarColor) {
-                    draft = draft.copy(avatarColor = it)
-                }
-                TavernField("人设 description", draft.description, multiline = true) {
-                    draft = draft.copy(description = it)
-                }
-                TavernField("性格 personality", draft.personality) {
-                    draft = draft.copy(personality = it)
-                }
-                TavernField("场景 scenario", draft.scenario) { draft = draft.copy(scenario = it) }
-                TavernField("开场白 first_mes", draft.firstMes, multiline = true) {
-                    draft = draft.copy(firstMes = it)
-                }
-                TavernField("对话示例 mes_example", draft.mesExample, multiline = true) {
-                    draft = draft.copy(mesExample = it)
-                }
-                TavernField("角色系统提示 system_prompt", draft.systemPrompt, multiline = true) {
-                    draft = draft.copy(systemPrompt = it)
-                }
-                TavernField("后置指令 post_history", draft.postHistory, multiline = true) {
-                    draft = draft.copy(postHistory = it)
-                }
-                TavernField(
-                    "更多开场白（每行一条）",
-                    draft.alternateGreetings.joinToString("\n"),
-                    multiline = true,
-                ) { draft = draft.copy(alternateGreetings = it.split("\n").filter { l -> l.isNotBlank() }) }
-                TavernField("标签（逗号分隔）", draft.tags.joinToString(",")) {
-                    draft = draft.copy(
-                        tags = it.split(",", "，").map { t -> t.trim() }.filter { t -> t.isNotBlank() },
-                    )
-                }
-                TavernField("长期记忆（可手改，聊天里点「记忆」自动总结）", draft.memory, multiline = true) {
-                    draft = draft.copy(memory = it)
-                }
-                TavernField("模型（留空用全局）", draft.model) { draft = draft.copy(model = it) }
-                MiuixText(
-                    "关联世界书",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
-                )
-                Spacer(Modifier.height(6.dp))
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MoxAvatar(draft.avatarImage, draft.name, tavernColor(draft.avatarColor), 56.dp)
+                    Spacer(Modifier.width(12.dp))
+                    MoxChip("更换头像") { pickAvatar() }
+                }
+                MoxField("名字", draft.name, { draft = draft.copy(name = it) }, placeholder = "角色名字")
+                MoxField("头像底色", draft.avatarColor, { draft = draft.copy(avatarColor = it) }, placeholder = "例如 2F63C8")
+                MoxField(
+                    "人设",
+                    draft.description,
+                    { draft = draft.copy(description = it) },
+                    placeholder = "这个角色是谁、怎么说话",
+                    multiline = true,
+                )
+                MoxField("性格", draft.personality, { draft = draft.copy(personality = it) }, placeholder = "可空")
+                MoxField("场景", draft.scenario, { draft = draft.copy(scenario = it) }, placeholder = "可空")
+                MoxField("开场白", draft.firstMes, { draft = draft.copy(firstMes = it) }, multiline = true)
+                MoxField("对话示例", draft.mesExample, { draft = draft.copy(mesExample = it) }, multiline = true)
+                MoxField("系统提示", draft.systemPrompt, { draft = draft.copy(systemPrompt = it) }, multiline = true)
+                MoxField("末尾提醒", draft.postHistory, { draft = draft.copy(postHistory = it) }, multiline = true)
+                MoxField(
+                    "备选开场白",
+                    draft.alternateGreetings.joinToString("\n"),
+                    { draft = draft.copy(alternateGreetings = it.split("\n").filter { l -> l.isNotBlank() }) },
+                    placeholder = "每行一条，可空",
+                    multiline = true,
+                )
+                MoxField(
+                    "标签",
+                    draft.tags.joinToString(","),
+                    {
+                        draft = draft.copy(
+                            tags = it.split(",", "，").map { t -> t.trim() }.filter { t -> t.isNotBlank() },
+                        )
+                    },
+                    placeholder = "用逗号分隔，可空",
+                )
+                MoxField(
+                    "长期记忆",
+                    draft.memory,
+                    { draft = draft.copy(memory = it) },
+                    placeholder = "聊天里点「记忆」会自动总结",
+                    multiline = true,
+                )
+                MoxField("模型", draft.model, { draft = draft.copy(model = it) }, placeholder = "留空用全局模型")
+                Text(
+                    "关联世界书",
+                    fontSize = 12.sp,
+                    color = MoxSub,
+                    modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
+                )
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    MxChip("不关联", draft.lorebookId.isBlank()) { draft = draft.copy(lorebookId = "") }
+                    MoxChip("不关联", selected = draft.lorebookId.isBlank()) {
+                        draft = draft.copy(lorebookId = "")
+                    }
                     tavern.lorebooks.forEach { book ->
-                        MxChip(book.name, draft.lorebookId == book.id) {
+                        MoxChip(book.name, selected = draft.lorebookId == book.id) {
                             draft = draft.copy(lorebookId = book.id)
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                MiuixText(
+                Text(
                     "关联预设",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    fontSize = 12.sp,
+                    color = MoxSub,
+                    modifier = Modifier.padding(start = 14.dp, bottom = 8.dp),
                 )
-                Spacer(Modifier.height(6.dp))
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     tavern.presets.forEach { preset ->
-                        MxChip(preset.name, draft.presetId == preset.id) {
+                        MoxChip(preset.name, selected = draft.presetId == preset.id) {
                             draft = draft.copy(presetId = preset.id)
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    MxChip("导出 JSON（复制）", false) {
-                        copyToClipboard(CharacterJson.export(draft))
-                    }
-                    MxChip("从剪贴板导入", false) {
+                    MoxChip("导出 JSON") { copyToClipboard(CharacterJson.export(draft)) }
+                    MoxChip("从剪贴板导入") {
                         CharacterJson.import(clipboardText(), draft.id.ifBlank { "c${tavern.characters.size + 1}" })
                             ?.let { draft = it.copy(id = draft.id) }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MxButton(
-                        "保存",
-                        onClick = {
-                            if (card.id.isBlank()) {
-                                tavern.addCharacter(draft.copy(firstMes = draft.firstMes))
-                            } else {
-                                tavern.updateCharacter(draft)
-                            }
+                TavernFooter(
+                    onSave = {
+                        if (card.id.isBlank()) {
+                            tavern.addCharacter(draft.copy(firstMes = draft.firstMes))
+                        } else {
+                            tavern.updateCharacter(draft)
+                        }
+                        onClose()
+                    },
+                    onClose = onClose,
+                    onDelete = if (!card.builtin && card.id.isNotBlank()) {
+                        {
+                            tavern.removeCharacter(card.id)
                             onClose()
-                        },
-                    )
-                    if (!card.builtin && card.id.isNotBlank()) {
-                        MxButton(
-                            "删除",
-                            primary = false,
-                            onClick = {
-                                tavern.removeCharacter(card.id)
-                                onClose()
-                            },
-                        )
-                    }
-                    MxButton("取消", primary = false) { onClose() }
-                }
-                Spacer(Modifier.height(10.dp))
+                        }
+                    } else {
+                        null
+                    },
+                )
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -367,64 +421,57 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
 
 @Composable
 private fun LoreTab(tavern: TavernStore, onEdit: (Lorebook) -> Unit) {
+    val list = tavern.lorebooks.toList()
     LazyColumn(
         Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SmallTitle("世界书") }
-        items(tavern.lorebooks.toList()) { book ->
-            Card(
-                modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-                cornerRadius = 18.dp,
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                BasicComponent(
-                    title = book.name,
-                    summary = "${book.entries.size} 条设定",
-                    onClick = { onEdit(book) },
-                )
+        item { MoxSection("世界书") }
+        if (list.isEmpty()) {
+            item { MoxNotice("还没有世界书，点右上角新建。") }
+        } else {
+            item {
+                MoxGroup {
+                    list.forEachIndexed { index, book ->
+                        MoxNavRow(
+                            icon = Icons.Outlined.MenuBook,
+                            title = book.name,
+                            subtitle = "${book.entries.size} 条设定",
+                            showDivider = index != list.lastIndex,
+                        ) { onEdit(book) }
+                    }
+                }
             }
         }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
 @Composable
 private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> Unit) {
     var draft by remember { mutableStateOf(book) }
-    TavernDialog(onClose = onClose) {
-        Column(Modifier.height(520.dp)) {
-            MiuixText(draft.name, style = MiuixTheme.textStyles.subtitle)
-            Spacer(Modifier.height(8.dp))
-            MiuixText(
-                "${draft.entries.size} 条设定",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            MxChip("＋ 加一条设定", false) {
-                draft = draft.copy(
-                    entries = draft.entries + LoreEntry(
-                        id = "e${draft.entries.size + 1}",
-                        keys = emptyList(),
-                        content = "",
-                        order = draft.entries.size * 10,
-                    ),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            LazyColumn(
-                Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 4.dp),
-            ) {
-                items(draft.entries.toList()) { entry ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(14.dp),
-                    ) {
-                        TavernField("关键词（逗号分隔）", entry.keys.joinToString(",")) { text ->
+    TavernDialog(
+        title = draft.name,
+        subtitle = "${draft.entries.size} 条设定",
+        onClose = onClose,
+    ) {
+        LazyColumn(
+            Modifier.fillMaxWidth().heightIn(max = 520.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(draft.entries.toList()) { entry ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MoxBg)
+                        .padding(8.dp),
+                ) {
+                    MoxField(
+                        "关键词",
+                        entry.keys.joinToString(","),
+                        { text ->
                             draft = draft.copy(
                                 entries = draft.entries.map {
                                     if (it.id == entry.id) {
@@ -432,61 +479,101 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
                                             keys = text.split(",", "，").map { k -> k.trim() }
                                                 .filter { k -> k.isNotBlank() },
                                         )
-                                    } else it
+                                    } else {
+                                        it
+                                    }
                                 },
                             )
-                        }
-                        TavernField("内容", entry.content, multiline = true) { text ->
+                        },
+                        placeholder = "用逗号分隔",
+                    )
+                    MoxField(
+                        "内容",
+                        entry.content,
+                        { text ->
                             draft = draft.copy(
                                 entries = draft.entries.map {
                                     if (it.id == entry.id) it.copy(content = text) else it
                                 },
                             )
+                        },
+                        multiline = true,
+                    )
+                    Row(Modifier.fillMaxWidth()) {
+                        Box(Modifier.weight(1f)) {
+                            MoxField(
+                                "插入深度",
+                                entry.depth.toString(),
+                                { text ->
+                                    val depth = text.toIntOrNull() ?: 0
+                                    draft = draft.copy(
+                                        entries = draft.entries.map {
+                                            if (it.id == entry.id) it.copy(depth = depth) else it
+                                        },
+                                    )
+                                },
+                                placeholder = "0 表示末尾",
+                            )
                         }
-                        TavernField("插入深度（0=末尾，N=倒数第 N 条之前）", entry.depth.toString()) { text ->
-                            val depth = text.toIntOrNull() ?: 0
+                        Box(Modifier.weight(1f)) {
+                            MoxField(
+                                "触发概率",
+                                entry.probability.toString(),
+                                { text ->
+                                    val probability = text.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
+                                    draft = draft.copy(
+                                        entries = draft.entries.map {
+                                            if (it.id == entry.id) it.copy(probability = probability) else it
+                                        },
+                                    )
+                                },
+                                placeholder = "0 到 1",
+                            )
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MoxChip(if (entry.enabled) "已启用" else "已停用", selected = entry.enabled) {
                             draft = draft.copy(
                                 entries = draft.entries.map {
-                                    if (it.id == entry.id) it.copy(depth = depth) else it
+                                    if (it.id == entry.id) it.copy(enabled = !it.enabled) else it
                                 },
                             )
                         }
-                        TavernField("触发概率 0~1", entry.probability.toString()) { text ->
-                            val probability = text.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
+                        MoxChip(if (entry.constant) "常驻" else "关键词触发", selected = entry.constant) {
                             draft = draft.copy(
                                 entries = draft.entries.map {
-                                    if (it.id == entry.id) it.copy(probability = probability) else it
+                                    if (it.id == entry.id) it.copy(constant = !it.constant) else it
                                 },
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MxChip(if (entry.enabled) "启用" else "停用", entry.enabled) {
-                                draft = draft.copy(
-                                    entries = draft.entries.map {
-                                        if (it.id == entry.id) it.copy(enabled = !it.enabled) else it
-                                    },
-                                )
-                            }
-                            MxChip(if (entry.constant) "常驻" else "关键词触发", entry.constant) {
-                                draft = draft.copy(
-                                    entries = draft.entries.map {
-                                        if (it.id == entry.id) it.copy(constant = !it.constant) else it
-                                    },
-                                )
-                            }
-                            MxChip("删除", false) {
-                                draft = draft.copy(
-                                    entries = draft.entries.filter { it.id != entry.id },
-                                )
-                            }
+                        MoxChip("删除") {
+                            draft = draft.copy(entries = draft.entries.filter { it.id != entry.id })
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MxButton("保存") { tavern.updateLorebook(draft); onClose() }
-                MxButton("取消", primary = false) { onClose() }
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    MoxChip("添加一条设定") {
+                        draft = draft.copy(
+                            entries = draft.entries + LoreEntry(
+                                id = "e${draft.entries.size + 1}",
+                                keys = emptyList(),
+                                content = "",
+                                order = draft.entries.size * 10,
+                            ),
+                        )
+                    }
+                }
+            }
+            item {
+                TavernFooter(
+                    onSave = { tavern.updateLorebook(draft); onClose() },
+                    onClose = onClose,
+                )
             }
         }
     }
@@ -494,123 +581,167 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
 
 @Composable
 private fun PresetsTab(tavern: TavernStore, onEdit: (Preset) -> Unit) {
+    val list = tavern.presets.toList()
     LazyColumn(
         Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SmallTitle("预设") }
-        items(tavern.presets.toList()) { preset ->
-            Card(
-                modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-                cornerRadius = 18.dp,
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                BasicComponent(
-                    title = preset.name,
-                    summary = "T=${preset.temperature} · 最大 ${preset.maxTokens} tokens",
-                    onClick = { onEdit(preset) },
-                )
+        item { MoxSection("预设") }
+        if (list.isEmpty()) {
+            item { MoxNotice("还没有预设，点右上角新建。") }
+        } else {
+            item {
+                MoxGroup {
+                    list.forEachIndexed { index, preset ->
+                        val summary = listOfNotNull(
+                            if (preset.builtin) "内置" else null,
+                            "温度 ${preset.temperature}",
+                            "最多 ${preset.maxTokens} tokens",
+                        ).joinToString(" · ")
+                        MoxNavRow(
+                            icon = Icons.Outlined.Settings,
+                            title = preset.name,
+                            subtitle = summary,
+                            showDivider = index != list.lastIndex,
+                        ) { onEdit(preset) }
+                    }
+                }
             }
         }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
 @Composable
 private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Unit) {
     var draft by remember { mutableStateOf(preset) }
-    TavernDialog(onClose = onClose) {
-        LazyColumn(Modifier.height(520.dp)) {
+    TavernDialog(
+        title = "编辑预设",
+        subtitle = draft.name,
+        onClose = onClose,
+    ) {
+        LazyColumn(
+            Modifier.fillMaxWidth().heightIn(max = 520.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             item {
-                MiuixText("预设：${draft.name}", style = MiuixTheme.textStyles.subtitle)
-                Spacer(Modifier.height(10.dp))
-                TavernField("名字", draft.name) { draft = draft.copy(name = it) }
-                TavernField("温度 temperature", draft.temperature.toString()) {
+                MoxField("名字", draft.name, { draft = draft.copy(name = it) })
+                MoxField("温度", draft.temperature.toString(), {
                     draft = draft.copy(temperature = it.toFloatOrNull() ?: draft.temperature)
-                }
-                TavernField("top_p", draft.topP.toString()) {
+                })
+                MoxField("top_p", draft.topP.toString(), {
                     draft = draft.copy(topP = it.toFloatOrNull() ?: draft.topP)
-                }
-                TavernField("最大回复 tokens", draft.maxTokens.toString()) {
+                })
+                MoxField("最大回复 tokens", draft.maxTokens.toString(), {
                     draft = draft.copy(maxTokens = it.toIntOrNull() ?: draft.maxTokens)
-                }
-                TavernField("系统提示", draft.systemPrompt, multiline = true) {
-                    draft = draft.copy(systemPrompt = it)
-                }
-                MiuixText(
-                    "分层提示块（depth 越大越靠前，同 depth 按 order）",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                })
+                MoxField("系统提示", draft.systemPrompt, { draft = draft.copy(systemPrompt = it) }, multiline = true)
+                Text(
+                    "提示块",
+                    fontSize = 12.sp,
+                    color = MoxSub,
+                    modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
                 )
-                Spacer(Modifier.height(8.dp))
-                draft.prompts.forEach { block ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).cardShadow(RoundedCornerShape(18.dp)),
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(14.dp),
-                    ) {
-                        TavernField("块名字", block.name) { text ->
-                            draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(name = text) else it })
-                        }
-                        TavernField("内容（可用 {{char}} {{user}}）", block.content, multiline = true) { text ->
-                            draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(content = text) else it })
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(1f)) {
-                                TavernField("depth", block.depth.toString()) { text ->
-                                    val depth = text.toIntOrNull() ?: block.depth
-                                    draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(depth = depth) else it })
-                                }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                TavernField("order", block.order.toString()) { text ->
-                                    val order = text.toIntOrNull() ?: block.order
-                                    draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(order = order) else it })
-                                }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                TavernField("角色", block.role) { text ->
-                                    draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(role = text) else it })
-                                }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MxChip(if (block.enabled) "启用" else "停用", block.enabled) {
-                                draft = draft.copy(prompts = draft.prompts.map { if (it.id == block.id) it.copy(enabled = !it.enabled) else it })
-                            }
-                            MxChip("删除", false) {
-                                draft = draft.copy(prompts = draft.prompts.filter { it.id != block.id })
-                            }
-                        }
-                    }
-                }
-                MxChip("＋ 加提示块", false) {
-                    draft = draft.copy(
-                        prompts = draft.prompts + PromptBlock(
-                            id = "b${draft.prompts.size + 1}",
-                            name = "新提示块",
-                            content = "",
-                            depth = 999,
-                            order = draft.prompts.size,
-                        ),
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MxButton("保存") { tavern.updatePreset(draft); onClose() }
-                    if (!preset.builtin) {
-                        MxButton(
-                            "删除",
-                            primary = false,
-                            onClick = {
-                                tavern.removePreset(preset.id)
-                                onClose()
+            }
+            items(draft.prompts.toList()) { block ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MoxBg)
+                        .padding(8.dp),
+                ) {
+                    MoxField("块名字", block.name, { text ->
+                        draft = draft.copy(
+                            prompts = draft.prompts.map {
+                                if (it.id == block.id) it.copy(name = text) else it
                             },
                         )
+                    })
+                    MoxField("内容", block.content, { text ->
+                        draft = draft.copy(
+                            prompts = draft.prompts.map {
+                                if (it.id == block.id) it.copy(content = text) else it
+                            },
+                        )
+                    }, placeholder = "可用 {{char}} {{user}}", multiline = true)
+                    Row(Modifier.fillMaxWidth()) {
+                        Box(Modifier.weight(1f)) {
+                            MoxField("depth", block.depth.toString(), { text ->
+                                val depth = text.toIntOrNull() ?: block.depth
+                                draft = draft.copy(
+                                    prompts = draft.prompts.map {
+                                        if (it.id == block.id) it.copy(depth = depth) else it
+                                    },
+                                )
+                            })
+                        }
+                        Box(Modifier.weight(1f)) {
+                            MoxField("order", block.order.toString(), { text ->
+                                val order = text.toIntOrNull() ?: block.order
+                                draft = draft.copy(
+                                    prompts = draft.prompts.map {
+                                        if (it.id == block.id) it.copy(order = order) else it
+                                    },
+                                )
+                            })
+                        }
+                        Box(Modifier.weight(1f)) {
+                            MoxField("角色", block.role, { text ->
+                                draft = draft.copy(
+                                    prompts = draft.prompts.map {
+                                        if (it.id == block.id) it.copy(role = text) else it
+                                    },
+                                )
+                            })
+                        }
                     }
-                    MxButton("取消", primary = false) { onClose() }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MoxChip(if (block.enabled) "已启用" else "已停用", selected = block.enabled) {
+                            draft = draft.copy(
+                                prompts = draft.prompts.map {
+                                    if (it.id == block.id) it.copy(enabled = !it.enabled) else it
+                                },
+                            )
+                        }
+                        MoxChip("删除") {
+                            draft = draft.copy(prompts = draft.prompts.filter { it.id != block.id })
+                        }
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
+            }
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    MoxChip("添加提示块") {
+                        draft = draft.copy(
+                            prompts = draft.prompts + PromptBlock(
+                                id = "b${draft.prompts.size + 1}",
+                                name = "新提示块",
+                                content = "",
+                                depth = 999,
+                                order = draft.prompts.size,
+                            ),
+                        )
+                    }
+                }
+            }
+            item {
+                TavernFooter(
+                    onSave = { tavern.updatePreset(draft); onClose() },
+                    onClose = onClose,
+                    onDelete = if (!preset.builtin) {
+                        {
+                            tavern.removePreset(preset.id)
+                            onClose()
+                        }
+                    } else {
+                        null
+                    },
+                )
             }
         }
     }
@@ -618,64 +749,62 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
 
 @Composable
 private fun RegexTab(tavern: TavernStore, onEdit: (RegexRule) -> Unit) {
+    val list = tavern.regexes.toList()
     LazyColumn(
         Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SmallTitle("正则") }
-        items(tavern.regexes.toList()) { rule ->
-            Card(
-                modifier = Modifier.fillMaxWidth().cardShadow(RoundedCornerShape(18.dp)),
-                cornerRadius = 18.dp,
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                BasicComponent(
-                    title = rule.name,
-                    summary = "${rule.find} → ${rule.replace}",
-                    endActions = {
-                        MiuixText(
-                            if (rule.enabled) "开" else "关",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = if (rule.enabled) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.onBackgroundVariant
-                            },
-                        )
-                    },
-                    onClick = { onEdit(rule) },
-                )
+        item { MoxSection("正则") }
+        if (list.isEmpty()) {
+            item { MoxNotice("还没有正则规则，点右上角新建。") }
+        } else {
+            item {
+                MoxGroup {
+                    list.forEachIndexed { index, rule ->
+                        val summary = listOfNotNull(
+                            if (rule.enabled) "已启用" else "已停用",
+                            if (rule.find.isBlank()) null else rule.find,
+                            if (rule.replace.isBlank()) null else "替换成 ${rule.replace}",
+                        ).joinToString(" · ")
+                        MoxNavRow(
+                            icon = Icons.Outlined.Code,
+                            title = rule.name,
+                            subtitle = summary,
+                            showDivider = index != list.lastIndex,
+                        ) { onEdit(rule) }
+                    }
+                }
             }
         }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
 @Composable
 private fun RegexEditor(rule: RegexRule, tavern: TavernStore, onClose: () -> Unit) {
     var draft by remember { mutableStateOf(rule) }
-    TavernDialog(onClose = onClose) {
-        Column {
-            MiuixText("正则规则", style = MiuixTheme.textStyles.subtitle)
-            Spacer(Modifier.height(10.dp))
-            TavernField("名字", draft.name) { draft = draft.copy(name = it) }
-            TavernField("查找（正则）", draft.find) { draft = draft.copy(find = it) }
-            TavernField("替换成", draft.replace) { draft = draft.copy(replace = it) }
-            MxChip(if (draft.enabled) "启用" else "停用", draft.enabled) {
-                draft = draft.copy(enabled = !draft.enabled)
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MxButton("保存") { tavern.updateRegex(draft); onClose() }
-                MxButton(
-                    "删除",
-                    primary = false,
-                    onClick = {
+    TavernDialog(title = "正则规则", onClose = onClose) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+            item {
+                MoxField("名字", draft.name, { draft = draft.copy(name = it) })
+                MoxField("查找", draft.find, { draft = draft.copy(find = it) }, placeholder = "正则表达式")
+                MoxField("替换成", draft.replace, { draft = draft.copy(replace = it) }, placeholder = "可空")
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                ) {
+                    MoxChip(if (draft.enabled) "已启用" else "已停用", selected = draft.enabled) {
+                        draft = draft.copy(enabled = !draft.enabled)
+                    }
+                }
+                TavernFooter(
+                    onSave = { tavern.updateRegex(draft); onClose() },
+                    onClose = onClose,
+                    onDelete = {
                         tavern.removeRegex(rule.id)
                         onClose()
                     },
                 )
-                MxButton("取消", primary = false) { onClose() }
             }
         }
     }
