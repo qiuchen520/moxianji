@@ -2,7 +2,6 @@ package dev.ink.moxianji
 
 // 聊天页：Telegram 参考重写（气泡/头像/输入条），逻辑层未动
 
-// 聊天页：结构照 QQ（会话列表/气泡分组/底部输入条），配色照 Chirp 的设计系统
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
@@ -66,19 +65,19 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.MaterialTheme
-import dev.ink.moxianji.designsystem.ChirpButton
-import dev.ink.moxianji.designsystem.ChirpChip
-import dev.ink.moxianji.designsystem.ChirpIconButton
+import dev.ink.moxianji.designsystem.MxAction
+import dev.ink.moxianji.designsystem.MxTag
+import dev.ink.moxianji.designsystem.MxIconButton
 import dev.ink.moxianji.chat.ManageChatScreen
 import dev.ink.moxianji.account.AccountStore
 import dev.ink.moxianji.account.ProfileScreen
-import dev.ink.moxianji.designsystem.ChirpAvatar
-import dev.ink.moxianji.designsystem.ChirpDivider
-import dev.ink.moxianji.designsystem.ChirpEmptyState
-import dev.ink.moxianji.designsystem.ChirpPanel
-import dev.ink.moxianji.designsystem.ChirpRow
-import dev.ink.moxianji.designsystem.ChirpTextField
-import dev.ink.moxianji.designsystem.chirp
+import dev.ink.moxianji.designsystem.MxAvatarCircle
+import dev.ink.moxianji.designsystem.MxDivider
+import dev.ink.moxianji.designsystem.MxEmptyState
+import dev.ink.moxianji.designsystem.MxPanel
+import dev.ink.moxianji.designsystem.MxRow
+import dev.ink.moxianji.designsystem.MoxTextField
+import dev.ink.moxianji.designsystem.mox
 import dev.ink.moxianji.domain.ChatRepository
 import dev.ink.moxianji.domain.PromptLayering
 import dev.ink.moxianji.domain.Slice
@@ -162,8 +161,7 @@ fun ChatScreen(
             listState.animateScrollToItem((history.size - 1).coerceAtLeast(0))
         }
     }
-    // 照 Chirp 的 PaginationScrollListener：滚到顶部附近就多放一页出来
-    LaunchedEffect(listState, selectedKey) {
+        LaunchedEffect(listState, selectedKey) {
         snapshotFlow { listState.firstVisibleItemIndex }
             .collect { index ->
                 if (index <= 2) visibleCount = (visibleCount + PAGE_SIZE).coerceAtMost(historyOf(selectedKey).size)
@@ -425,7 +423,7 @@ fun ChatScreen(
                         Text(
                             "左边选一个角色或群聊",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.chirp.textSecondary,
+                            color = MaterialTheme.mox.textSecondary,
                         )
                     }
                 }
@@ -1124,7 +1122,7 @@ private fun NewGroupDialog(
             .clickable { onClose() },
         contentAlignment = Alignment.Center,
     ) {
-        ChirpPanel(
+        MxPanel(
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .pointerInput(Unit) {
@@ -1141,7 +1139,7 @@ private fun NewGroupDialog(
         ) {
             Text("新建群聊", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
-            ChirpTextField(
+            MoxTextField(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -1151,14 +1149,14 @@ private fun NewGroupDialog(
             Text(
                 "选成员（至少 2 个）",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.chirp.textSecondary,
+                color = MaterialTheme.mox.textSecondary,
             )
             Spacer(Modifier.height(6.dp))
             Column(Modifier.height(260.dp)) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(characters) { card ->
                         val on = picked.value.contains(card.id)
-                        ChirpPanel(
+                        MxPanel(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = 14.dp,
                             color = if (on) {
@@ -1167,7 +1165,7 @@ private fun NewGroupDialog(
                                 MaterialTheme.colorScheme.surface
                             },
                         ) {
-                            ChirpRow(
+                            MxRow(
                                 title = card.name,
                                 startAction = { Avatar(card.avatar, card.avatarColor, 36.dp) },
                                 endActions = {
@@ -1189,7 +1187,7 @@ private fun NewGroupDialog(
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ChirpButton(
+                MxAction(
                     text = "创建",
                     enabled = picked.value.size >= 2,
                     onClick = { onCreate(name, picked.value.toList()) },
@@ -1198,7 +1196,7 @@ private fun NewGroupDialog(
                 Text(
                     if (picked.value.size >= 2) "${picked.value.size} 位成员" else "至少选 2 个角色",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.chirp.textSecondary,
+                    color = MaterialTheme.mox.textSecondary,
                 )
             }
         }

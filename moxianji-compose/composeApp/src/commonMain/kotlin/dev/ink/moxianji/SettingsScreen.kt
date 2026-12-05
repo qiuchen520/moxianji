@@ -52,7 +52,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 设置：入口分类照抄参考二（AI Virtual Phone）的设置页——
+ * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
 private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, About, Credits }
@@ -168,7 +168,7 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                             "在线状态（线上 / 线下）",
                             "在线：即时回复；离线推送：需要云端，还没接",
                         ) {
-                            notice = "线上/线下：参考二靠云端在你离线时继续生成消息再推送。我们的纯本地版先把在线做好了，" +
+                            notice = "线上/线下：离线推送需要云端服务。纯本地版先把在线做好了，" +
                                 "离线推送要接自建云函数，还没接。"
                         }
                     }
@@ -380,7 +380,7 @@ private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
                 }
                 item {
                     SettingsRow(Icons.Outlined.PhotoLibrary, "图像生成 API", "生图模型与提示词 —— 还没接，先占位") {
-                        notice = "图像生成还没接：参考二支持 AI 生图，我们后面补。"
+                        notice = "图像生成还没接：后面补。"
                     }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
@@ -482,12 +482,6 @@ private fun CreditsPage(onBack: () -> Unit) {
         Credit("AndroidX / Jetpack", "Android 基础库 · Apache-2.0"),
         Credit("Material Icons", "图标 · Apache-2.0"),
     )
-    val refs = listOf(
-        Credit("Chirp", "MIT License · 聊天气泡形状、配色与排版 token、聊天页组件移植自它"),
-        Credit("AI Virtual Phone", "功能组织与入口分类参考"),
-        Credit("SullyOS·糯米机", "配色与页面结构参考"),
-        Credit("酒馆格式规范", "角色卡 V2 / 世界书 / 预设 / 正则按公开格式文档自行用 Kotlin 重写，未复用其代码"),
-    )
     Box(Modifier.fillMaxSize().background(Wallpaper)) {
         Column(Modifier.fillMaxSize()) {
             SmallTopAppBar(
@@ -505,18 +499,6 @@ private fun CreditsPage(onBack: () -> Unit) {
                 item {
                     Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
                         deps.forEach { credit ->
-                            BasicComponent(
-                                title = credit.name,
-                                summary = credit.note,
-                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                            )
-                        }
-                    }
-                }
-                item { SmallTitle("参考与致敬") }
-                item {
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
-                        refs.forEach { credit ->
                             BasicComponent(
                                 title = credit.name,
                                 summary = credit.note,

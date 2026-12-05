@@ -12,8 +12,7 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
  */
 @Composable
 fun MoxTheme(content: @Composable () -> Unit) {
-    // 配色照 Chirp（参考五）的设计系统：青绿 brand + 石板灰文字 + 浅灰底
-    MiuixTheme(
+        MiuixTheme(
         colors = lightColorScheme(
             primary = Color(0xFF19BA87),
             onPrimary = Color.White,

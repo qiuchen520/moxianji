@@ -3,8 +3,7 @@ package dev.ink.moxianji.account
 import dev.ink.moxianji.LayoutStore
 
 /**
- * 本机账号（照 Chirp 的账号流程搬过来，但没有后端：所有校验都在本地做，
- * 密码不落盘，注册只是把昵称/邮箱写进本地）。
+  * 密码不落盘，注册只是把昵称/邮箱写进本地）。
  */
 class AccountStore(private val store: LayoutStore) {
     var nickname: String

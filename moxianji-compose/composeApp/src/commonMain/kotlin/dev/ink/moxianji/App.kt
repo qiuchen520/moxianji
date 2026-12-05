@@ -20,7 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.ink.moxianji.account.AccountFlow
 import dev.ink.moxianji.account.AccountStore
-import dev.ink.moxianji.designsystem.ChirpTheme
+import dev.ink.moxianji.designsystem.MoxMaterialTheme
 import io.github.nadeemiqbal.liquidglass.liquidGlassSource
 import io.github.nadeemiqbal.liquidglass.rememberLiquidGlassState
 import androidx.compose.ui.Modifier
@@ -42,8 +42,7 @@ fun App(clockText: String, store: LayoutStore) {
         )
     }
     var openApp by remember { mutableStateOf<String?>(null) }
-    // 首次启动的账号引导（照 Chirp 的登录/注册流程，纯本地，可跳过）
-    val account = remember { AccountStore(store) }
+        val account = remember { AccountStore(store) }
     var needOnboarding by remember { mutableStateOf(!account.onboarded) }
     val baseDensity = LocalDensity.current
     // 毛玻璃：由 liquid-glass 自动选档（API 31+ 真模糊，低版本降级成着色+描边）
@@ -56,8 +55,7 @@ fun App(clockText: String, store: LayoutStore) {
             fontScale = baseDensity.fontScale * settings.fontScale,
         ),
     ) {
-        // Chirp（参考五）的 Material3 主题在外层：聊天页用它，Miuix 组件在里层继续用
-        ChirpTheme {
+                MoxMaterialTheme {
             MoxTheme {
             CompositionLocalProvider(LocalGlass provides glass) {
             Box(

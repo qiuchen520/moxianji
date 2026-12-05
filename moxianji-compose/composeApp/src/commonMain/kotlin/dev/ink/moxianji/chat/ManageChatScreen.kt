@@ -29,16 +29,15 @@ import androidx.compose.ui.unit.dp
 import dev.ink.moxianji.GroupChat
 import dev.ink.moxianji.LocalAppEnv
 import dev.ink.moxianji.TavernStore
-import dev.ink.moxianji.designsystem.ChirpAvatar
-import dev.ink.moxianji.designsystem.ChirpButton
-import dev.ink.moxianji.designsystem.ChirpChip
-import dev.ink.moxianji.designsystem.ChirpRow
-import dev.ink.moxianji.designsystem.ChirpTextField
-import dev.ink.moxianji.designsystem.chirp
+import dev.ink.moxianji.designsystem.MxAvatarCircle
+import dev.ink.moxianji.designsystem.MxAction
+import dev.ink.moxianji.designsystem.MxTag
+import dev.ink.moxianji.designsystem.MxRow
+import dev.ink.moxianji.designsystem.MoxTextField
+import dev.ink.moxianji.designsystem.mox
 
 /**
- * 管理会话（照 Chirp 的 ManageChatScreen）：改名、加/减成员、解散。
- * 数据只动 TavernStore + ChatRepository，不联网。
+  * 数据只动 TavernStore + ChatRepository，不联网。
  */
 @Composable
 fun ManageChatScreen(groupId: String, onBack: () -> Unit, onDeleted: () -> Unit) {
@@ -49,7 +48,7 @@ fun ManageChatScreen(groupId: String, onBack: () -> Unit, onDeleted: () -> Unit)
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Text("这个群已经不在了", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(16.dp))
-            ChirpButton(text = "返回", onClick = onBack)
+            MxAction(text = "返回", onClick = onBack)
         }
         return
     }
@@ -63,7 +62,7 @@ fun ManageChatScreen(groupId: String, onBack: () -> Unit, onDeleted: () -> Unit)
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ChirpButton(text = "返回", primary = false, onClick = onBack)
+            MxAction(text = "返回", primary = false, onClick = onBack)
             Spacer(Modifier.width(12.dp))
             Text("管理会话", style = MaterialTheme.typography.titleMedium)
         }
@@ -74,14 +73,14 @@ fun ManageChatScreen(groupId: String, onBack: () -> Unit, onDeleted: () -> Unit)
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Text("群名", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.chirp.textSecondary)
+            Text("群名", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.mox.textSecondary)
             Spacer(Modifier.height(6.dp))
-            ChirpTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "群名")
+            MoxTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "群名")
             Spacer(Modifier.height(20.dp))
             Text(
                 "成员（${members.size}）",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.chirp.textSecondary,
+                color = MaterialTheme.mox.textSecondary,
             )
             Spacer(Modifier.height(8.dp))
             allCharacters.forEach { card ->
@@ -101,7 +100,7 @@ fun ManageChatScreen(groupId: String, onBack: () -> Unit, onDeleted: () -> Unit)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ChirpAvatar(card.name, hexColor(card.avatarColor), 34.dp)
+                    MxAvatarCircle(card.name, hexColor(card.avatarColor), 34.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(card.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     if (on) {
@@ -110,7 +109,7 @@ fun ManageChatScreen(groupId: String, onBack: () -> Unit, onDeleted: () -> Unit)
                 }
             }
             Spacer(Modifier.height(20.dp))
-            ChirpButton(
+            MxAction(
                 text = "保存修改",
                 onClick = {
                     tavern.renameGroup(group.id, name.trim().ifBlank { group.name })
@@ -127,7 +126,7 @@ fun ManageChatScreen(groupId: String, onBack: () -> Unit, onDeleted: () -> Unit)
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ChirpButton(
+                    MxAction(
                         text = "确认解散",
                         onClick = {
                             env.chat.clear("g:${group.id}")
@@ -135,10 +134,10 @@ fun ManageChatScreen(groupId: String, onBack: () -> Unit, onDeleted: () -> Unit)
                             onDeleted()
                         },
                     )
-                    ChirpButton(text = "取消", primary = false, onClick = { confirmDelete = false })
+                    MxAction(text = "取消", primary = false, onClick = { confirmDelete = false })
                 }
             } else {
-                ChirpButton(text = "解散群聊", primary = false, onClick = { confirmDelete = true })
+                MxAction(text = "解散群聊", primary = false, onClick = { confirmDelete = true })
             }
             Spacer(Modifier.height(24.dp))
         }
