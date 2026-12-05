@@ -811,6 +811,16 @@ private fun ChatPane(
     onBack: (() -> Unit)? = null,
 ) {
     var menuIndex by remember { mutableStateOf<Int?>(null) }
+    var inputField by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(input)) }
+    val inputFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(input) {
+        if (inputField.text != input) {
+            inputField = androidx.compose.ui.text.input.TextFieldValue(
+                input,
+                androidx.compose.ui.text.TextRange(input.length),
+            )
+        }
+    }
     var settingsOpen by remember { mutableStateOf(false) }
     var memoryOpen by remember { mutableStateOf(false) }
     var manageOpen by remember { mutableStateOf(false) }
@@ -991,6 +1001,7 @@ private fun ChatPane(
                     .height(56.dp)
                     .clip(fieldShape)
                     .border(1.dp, TgBorder, fieldShape)
+                    .clickable { inputFocus.requestFocus() }
                     .padding(start = 6.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1001,13 +1012,19 @@ private fun ChatPane(
                     Icon(Icons.Outlined.Add, contentDescription = "发图片", tint = TgIcon, modifier = Modifier.size(22.dp))
                 }
                 BasicTextField(
-                    value = input,
-                    onValueChange = onInput,
-                    modifier = Modifier.weight(1f),
+                    value = inputField,
+                    onValueChange = {
+                        inputField = it
+                        onInput(it.text)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(inputFocus),
                     singleLine = true,
-                    textStyle = TextStyle(fontSize = 14.sp, color = Color.Black),
+                    textStyle = TextStyle(fontSize = 15.sp, color = Color(0xFF1A1A1A)),
+                    cursorBrush = SolidColor(TgBlue),
                     decorationBox = { inner ->
-                        if (input.isEmpty()) Text("说点什么…", fontSize = 14.sp, color = TgGrey)
+                        if (inputField.text.isEmpty()) Text("说点什么…", fontSize = 15.sp, color = TgGrey)
                         inner()
                     },
                 )

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.milliseconds
@@ -74,6 +75,7 @@ fun App(clockText: String, store: LayoutStore) {
                     .fillMaxSize()
                     .background(wallpaperFor(settings.background))
                     .liquidGlassSource(glass)
+                    .imePadding()
                     // 左缘右滑：单划回桌面，1.8 秒内再划一次直接退出应用。
                     // 用 Initial 阶段观察，不抢子组件的手势。
                     .pointerInput(Unit) {
