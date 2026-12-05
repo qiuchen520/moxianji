@@ -114,6 +114,8 @@ private data class OpenChat(
     val avatar: String,
     val avatarColor: String,
     val avatarImage: String = "",
+    /** 群聊里「说话人 → 头像图」；私聊为空。 */
+    val memberImages: Map<String, String> = emptyMap(),
     val group: GroupChat?, // null = 私聊
     val card: CharacterCard?,
 )
@@ -148,7 +150,17 @@ fun ChatScreen(
         val key = selectedKey ?: return@remember null
         if (key.startsWith("g:")) {
             val group = tavern.groups.firstOrNull { "g:${it.id}" == key } ?: return@remember null
-            OpenChat(key, group.name, "", "3A4250", firstMemberAvatar(tavern, group), group, null)
+            OpenChat(
+                key,
+                group.name,
+                "",
+                "3A4250",
+                firstMemberAvatar(tavern, group),
+                group,
+                null,
+                group.memberIds.mapNotNull { id -> tavern.characters.firstOrNull { it.id == id } }
+                    .associate { it.name to it.avatarImage },
+            )
         } else {
             val card = tavern.characters.firstOrNull { it.id == key } ?: return@remember null
             OpenChat(key, card.name, card.avatar, card.avatarColor, card.avatarImage, null, card)
@@ -892,6 +904,7 @@ private fun ChatPane(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 200.dp),
                 )
             }
             TgThinMenu(Modifier.align(Alignment.CenterEnd)) { settingsOpen = true }
@@ -1110,8 +1123,10 @@ private fun TelegramMessageRow(
         verticalAlignment = Alignment.Bottom,
     ) {
         if (!mine) {
+            val speaker = msg.speaker.ifBlank { open.title }
+            val speakerImage = if (open.group != null) open.memberImages[speaker].orEmpty() else open.avatarImage
             if (showAvatar) {
-                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 40.dp, image = open.avatarImage)
+                TelegramAvatar(speaker.take(1), avatarColorFor(speaker), 40.dp, image = speakerImage)
             } else {
                 Spacer(Modifier.width(40.dp))
             }

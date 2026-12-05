@@ -54,11 +54,25 @@ fun App(clockText: String, store: LayoutStore) {
     var openApp by remember { mutableStateOf<String?>(null) }
     // 单划：回桌面；紧接着再划一次：退出应用（进系统桌面）
     var lastSwipeBack by remember { mutableStateOf(0L) }
+    var lastBackAt by remember { mutableStateOf(0L) }
         val account = remember { AccountStore(store) }
     var needOnboarding by remember { mutableStateOf(!account.onboarded) }
     val baseDensity = LocalDensity.current
     // 毛玻璃：由 liquid-glass 自动选档（API 31+ 真模糊，低版本降级成着色+描边）
     val glass = rememberLiquidGlassState()
+
+    // 系统返回手势：在应用页 → 回桌面；在桌面连按两次（2 秒内）→ 退出应用
+    SystemBackHandler(enabled = !needOnboarding) {
+        val now = nowMillis()
+        if (openApp != null) {
+            openApp = null
+            lastBackAt = 0L
+        } else if (now - lastBackAt <= 2000) {
+            closeApp()
+        } else {
+            lastBackAt = now
+        }
+    }
 
     CompositionLocalProvider(
         LocalAppEnv provides AppEnv(store, settings, desk, custom, memory, tavern, chat),

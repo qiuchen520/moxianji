@@ -67,3 +67,6 @@ actual fun setKeepAliveEnabled(enabled: Boolean) = Unit
 actual fun requestBatteryWhitelist() = Unit
 
 actual fun openAppSettings() = Unit
+
+@Composable
+actual fun SystemBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit

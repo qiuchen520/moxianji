@@ -216,3 +216,8 @@ actual fun openAppSettings() {
         )
     }
 }
+
+@Composable
+actual fun SystemBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(enabled = enabled, onBack = onBack)
+}

@@ -44,3 +44,7 @@ expect fun requestBatteryWhitelist()
 
 /** 打开本应用在系统里的设置页（各家 ROM 的自启动开关都在里面）。 */
 expect fun openAppSettings()
+
+/** 系统返回键/返回手势：安卓交给 BackHandler，iOS 不处理。 */
+@Composable
+expect fun SystemBackHandler(enabled: Boolean, onBack: () -> Unit)

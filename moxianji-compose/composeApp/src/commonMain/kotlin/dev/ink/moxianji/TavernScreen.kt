@@ -112,46 +112,22 @@ private fun TavernAvatarRow(
     }
 }
 
-/** 编辑器弹窗：遮罩 + 白底 20dp 圆角浮层，标题行统一。 */
+/** 编辑器：整页滑道（和列表页同一套顶栏），不再用弹窗。 */
 @Composable
 private fun TavernDialog(
     title: String,
     onClose: () -> Unit,
     subtitle: String? = null,
-    content: @Composable () -> Unit,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x5516181B))
-            .clickable(onClick = onClose)
-            .imePadding()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar(title, subtitle, onClose)
         Column(
             Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .widthIn(max = 520.dp)
-                .shadow(8.dp, DialogShape, clip = false)
-                .clip(DialogShape)
-                .background(Color.White)
-                .clickable { }
-                .padding(16.dp),
+                .padding(horizontal = 10.dp),
         ) {
-            Text(
-                title,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MoxInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(subtitle, fontSize = 12.sp, color = MoxSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(12.dp))
             content()
         }
     }
@@ -297,7 +273,7 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
         title = if (card.id.isBlank()) "新建角色" else "编辑角色",
         onClose = onClose,
     ) {
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
@@ -457,15 +433,15 @@ private fun LorebookEditor(book: Lorebook, tavern: TavernStore, onClose: () -> U
         onClose = onClose,
     ) {
         LazyColumn(
-            Modifier.fillMaxWidth().heightIn(max = 520.dp),
+            Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(draft.entries.toList()) { entry ->
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MoxBg)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
                         .padding(8.dp),
                 ) {
                     MoxField(
@@ -622,7 +598,7 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
         onClose = onClose,
     ) {
         LazyColumn(
-            Modifier.fillMaxWidth().heightIn(max = 520.dp),
+            Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
@@ -648,8 +624,8 @@ private fun PresetEditor(preset: Preset, tavern: TavernStore, onClose: () -> Uni
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MoxBg)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
                         .padding(8.dp),
                 ) {
                     MoxField("块名字", block.name, { text ->
@@ -785,7 +761,7 @@ private fun RegexTab(tavern: TavernStore, onEdit: (RegexRule) -> Unit) {
 private fun RegexEditor(rule: RegexRule, tavern: TavernStore, onClose: () -> Unit) {
     var draft by remember { mutableStateOf(rule) }
     TavernDialog(title = "正则规则", onClose = onClose) {
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item {
                 MoxField("名字", draft.name, { draft = draft.copy(name = it) })
                 MoxField("查找", draft.find, { draft = draft.copy(find = it) }, placeholder = "正则表达式")
