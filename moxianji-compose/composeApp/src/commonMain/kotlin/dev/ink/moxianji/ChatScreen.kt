@@ -67,6 +67,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.MaterialTheme
 import dev.ink.moxianji.designsystem.MxAction
@@ -567,12 +568,9 @@ private fun ConversationPane(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TelegramAvatar(
-                text = account.nickname.ifBlank { env.settings.userName },
-                color = TgBlue,
-                size = 44.dp,
-                onClick = onOpenProfile,
-            )
+            TgCircleButton(Icons.Outlined.ChevronLeft, "退出聊天", onClick = onBack)
+            Spacer(Modifier.width(8.dp))
+            TgUserAvatar(size = 40.dp, onClick = onOpenProfile)
             Spacer(Modifier.width(10.dp))
             Text(
                 "聊天",
@@ -635,37 +633,40 @@ private fun TelegramChatRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(if (selected) TgSelected else Color.White)
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TelegramAvatar(avatarText, avatarColor, 48.dp)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) TgSelected else Color.White)
+                .clickable { onClick() }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TelegramAvatar(avatarText, avatarColor, 46.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(time, fontSize = 11.sp, color = TgGrey)
+                }
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    preview,
+                    fontSize = 13.sp,
+                    color = TgGrey,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(time, fontSize = 11.sp, color = TgGrey)
             }
-            Spacer(Modifier.height(2.dp))
-            Text(
-                preview,
-                fontSize = 13.sp,
-                color = TgGrey,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -808,20 +809,18 @@ private fun ChatPane(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) {
-                TgCircleButton(Icons.Outlined.ChevronLeft, "返回", onBack)
-                Spacer(Modifier.width(8.dp))
-            }
+            TgCircleButton(Icons.Outlined.ChevronLeft, "退出聊天", onClick = onBack ?: {})
+            Spacer(Modifier.width(8.dp))
             val nameShape = RoundedCornerShape(22.dp)
             Row(
                 Modifier
-                    .shadow(3.dp, nameShape, clip = false)
+                    .shadow(4.dp, nameShape, clip = false)
                     .background(Color.White, nameShape)
                     .border(1.dp, TgHairline, nameShape)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TelegramAvatar(open.avatar, hexColor(open.avatarColor), 28.dp)
+                TgMiniAvatar(26.dp)
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
@@ -844,7 +843,7 @@ private fun ChatPane(
                 }
             }
             Spacer(Modifier.weight(1f))
-            TgCircleButton(Icons.Outlined.Menu, "会话设置") { settingsOpen = true }
+            TgCircleButton(Icons.Outlined.Menu, "会话设置", bare = true) { settingsOpen = true }
         }
         // 消息列表：底部渐隐，滑到输入条附近就淡出被挡住
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -882,10 +881,8 @@ private fun ChatPane(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .background(
-                        Brush.verticalGradient(listOf(Color.Transparent, Color.White, Color.White)),
-                    ),
+                    .height(40.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.White))),
             )
         }
         menuIndex?.let { index ->
@@ -939,14 +936,14 @@ private fun ChatPane(
             Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val pill = RoundedCornerShape(28.dp)
+            val pill = RoundedCornerShape(50)
             Row(
                 Modifier
                     .weight(1f)
                     .shadow(2.dp, pill, clip = false)
                     .background(TgPillBg, pill)
                     .border(1.dp, TgHairline, pill)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -978,7 +975,7 @@ private fun ChatPane(
                 )
                 Box(
                     Modifier
-                        .size(38.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .background(if (busy) TgSendIdle else TgBlue)
                         .clickable(enabled = !busy) { onSend() },
@@ -1000,7 +997,7 @@ private val TgBlue = Color(0xFF33B6FF)
 private val TgSendIdle = Color(0xFFB8DFFF)
 private val TgHairline = Color(0xFFE9ECEF)
 private val TgIcon = Color(0xFF3F4650)
-private val TgPillBg = Color(0xFFF2F4F7)
+private val TgPillBg = Color(0xFFF0F2F5)
 private val TgGrey = Color(0xFF8A8A8A)
 private val TgInputGrey = Color(0xFFE6E6E6)
 private val TgDivider = Color(0xFFEDEDED)
@@ -1047,13 +1044,18 @@ private fun TelegramMessageRow(
             Spacer(Modifier.width(6.dp))
         }
         Column(horizontalAlignment = Alignment.End) {
+            val bubbleShape = if (mine) {
+                RoundedCornerShape(20.dp)
+            } else {
+                RoundedCornerShape(topStart = 4.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+            }
             Box(
                 Modifier
                     .widthIn(max = 560.dp)
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (mine) Color(0xFFEFF7FF) else Color(0xFFF7F4F4))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .clip(bubbleShape)
+                    .background(if (mine) Color(0xFFEFF7FF) else Color(0xFFF2F2F4))
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
             ) {
                 Column {
                     if (!mine && open.group != null && msg.speaker.isNotBlank()) {
@@ -1074,20 +1076,13 @@ private fun TelegramMessageRow(
                         )
                         Spacer(Modifier.height(4.dp))
                     }
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        if (msg.text.isNotBlank()) Text(
-                            msg.text,
-                            fontSize = 14.sp,
-                            color = Color(0xFF1A1A1A),
-                            modifier = Modifier.weight(1f, fill = false).padding(end = 6.dp),
-                        )
-                        Text(
-                            fmtClock(msg.ts),
-                            fontSize = 10.sp,
-                            color = TgGrey,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
+                    if (msg.text.isNotBlank()) Text(msg.text, fontSize = 14.sp, color = Color(0xFF1A1A1A))
+                    Text(
+                        fmtClock(msg.ts),
+                        fontSize = 10.sp,
+                        color = TgGrey,
+                        modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
+                    )
                 }
             }
             if (mine && isLast) {
@@ -1123,19 +1118,60 @@ private fun TelegramMessageRow(
     }
 }
 
-/** 白色圆形浮起按钮（返回 / 菜单）。 */
+/** 圆形图标按钮：默认白圈浮起，bare=true 时只剩极简黑色线条。 */
 @Composable
-private fun TgCircleButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun TgCircleButton(icon: ImageVector, label: String, bare: Boolean = false, onClick: () -> Unit) {
+    val base = Modifier.size(38.dp).clip(CircleShape)
     Box(
-        Modifier
-            .size(38.dp)
+        if (bare) base.clickable(onClick = onClick)
+        else base
             .shadow(3.dp, CircleShape, clip = false)
             .background(Color.White, CircleShape)
             .border(1.dp, TgHairline, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = TgIcon, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = label, tint = Color(0xFF16181C), modifier = Modifier.size(21.dp))
+    }
+}
+
+/** 默认用户头像：浅灰圆 + 黑线人像。 */
+@Composable
+private fun TgUserAvatar(size: Dp, onClick: (() -> Unit)? = null) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color(0xFFEDEFF3), CircleShape)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Outlined.Person,
+            contentDescription = "我",
+            tint = Color(0xFF5B6470),
+            modifier = Modifier.size(size * 0.55f),
+        )
+    }
+}
+
+/** 胶囊里的小头像：白底细描边 + 黑色线条，和右边的三杠统一。 */
+@Composable
+private fun TgMiniAvatar(size: Dp) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.White, CircleShape)
+            .border(1.dp, TgHairline, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Outlined.Person,
+            contentDescription = null,
+            tint = Color(0xFF16181C),
+            modifier = Modifier.size(size * 0.55f),
+        )
     }
 }
 
@@ -1163,7 +1199,7 @@ private fun ChatSettingsPane(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TgCircleButton(Icons.Outlined.ChevronLeft, "返回", onBack)
+            TgCircleButton(Icons.Outlined.ChevronLeft, "返回", onClick = onBack)
             Spacer(Modifier.width(10.dp))
             Text("会话设置", fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }

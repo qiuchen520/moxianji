@@ -42,6 +42,8 @@ fun App(clockText: String, store: LayoutStore) {
         )
     }
     var openApp by remember { mutableStateOf<String?>(null) }
+    // 单划：回桌面；紧接着再划一次：退出应用（进系统桌面）
+    var lastSwipeBack by remember { mutableStateOf(0L) }
         val account = remember { AccountStore(store) }
     var needOnboarding by remember { mutableStateOf(!account.onboarded) }
     val baseDensity = LocalDensity.current
@@ -67,7 +69,24 @@ fun App(clockText: String, store: LayoutStore) {
                 if (needOnboarding) {
                     AccountFlow { needOnboarding = false }
                 } else if (openApp == null) {
-                    DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
+                    Box(
+                        Modifier.fillMaxSize().pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (down.position.x > 48.dp.toPx()) return@awaitEachGesture
+                                var dx = 0f
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    dx += change.position.x - change.previousPosition.x
+                                    if (!change.pressed) break
+                                }
+                                if (dx > 90.dp.toPx() && nowMillis() - lastSwipeBack < 900) closeApp()
+                            }
+                        },
+                    ) {
+                        DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
+                    }
                 } else {
                     val htmlApp = openApp?.let { id ->
                         if (id.startsWith("html.")) {
@@ -77,7 +96,10 @@ fun App(clockText: String, store: LayoutStore) {
                         }
                     }
                     val module = openApp?.let { ModuleRegistry.byId(it) }
-                    val close = { openApp = null }
+                    val close = {
+                        lastSwipeBack = nowMillis()
+                        openApp = null
+                    }
                     Box(
                         Modifier.fillMaxSize().pointerInput(openApp) {
                             awaitEachGesture {
