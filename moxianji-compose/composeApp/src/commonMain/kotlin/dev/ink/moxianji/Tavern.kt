@@ -11,8 +11,9 @@ import androidx.compose.runtime.mutableStateListOf
 data class CharacterCard(
     val id: String,
     val name: String,
-    val avatar: String = "🌙",          // emoji 头像
+    val avatar: String = "",            // 旧字段：表情头像（已不用）
     val avatarColor: String = "2F63C8", // 头像底色（hex）
+    val avatarImage: String = "",       // 上传的头像图片路径（空 = 用首字）
     val description: String = "",       // 人设
     val personality: String = "",
     val scenario: String = "",
@@ -115,8 +116,9 @@ class TavernStore(private val store: LayoutStore) {
             CharacterCard(
                 id = "xiaomo",
                 name = "小墨",
-                avatar = "🖋",
+                avatar = "",
                 avatarColor = "2A2E34",
+                avatarImage = "res:xiaomo",
                 description = "墨线机里的助手。安静、靠谱，会帮用户做桌面组件和小应用。",
                 personality = "温和、简洁、少废话",
                 firstMes = "我是小墨。想要个组件、小应用，或者随便聊聊，都行。",
@@ -180,7 +182,7 @@ class TavernStore(private val store: LayoutStore) {
                     esc(c.systemPrompt), esc(c.postHistory),
                     esc(joinList(c.alternateGreetings)), esc(joinList(c.tags)),
                     esc(c.model), c.lorebookId, c.presetId, if (c.builtin) "1" else "0",
-                    esc(c.memory),
+                    esc(c.memory), esc(c.avatarImage),
                 ).joinToString("|")
             },
         )
@@ -248,6 +250,7 @@ class TavernStore(private val store: LayoutStore) {
                         tags = splitList(unesc(f[12])).map { unesc(it) },
                         model = unesc(f[13]), lorebookId = f[14], presetId = f[15], builtin = f[16] == "1",
                         memory = if (f.size > 17) unesc(f[17]) else "",
+                        avatarImage = if (f.size > 18) unesc(f[18]) else "",
                     ),
                 )
             }
@@ -337,7 +340,7 @@ class TavernStore(private val store: LayoutStore) {
             }
         }
         if (characters.isEmpty()) characters.add(
-            CharacterCard("xiaomo", "小墨", "🖋", "2A2E34", builtin = true, presetId = "default"),
+            CharacterCard("xiaomo", "小墨", "", "2A2E34", builtin = true, presetId = "default", avatarImage = "res:xiaomo"),
         )
         if (presets.isEmpty()) presets.add(Preset("default", "默认", builtin = true))
         if (lorebooks.isEmpty()) lorebooks.add(Lorebook("empty", "空世界书"))

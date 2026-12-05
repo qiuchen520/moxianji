@@ -90,30 +90,8 @@ private object XiaomoModule : MoXianModule {
     }
 }
 
-private object CharactersModule : MoXianModule {
-    override val id = "characters"
-    override val name = "角色"
-    override val icon = Icons.Outlined.PersonOutline
-    override val tint = Color(0xFFD07A28)
-
-    @Composable
-    override fun Page(onBack: () -> Unit) {
-        TavernScreen(LocalAppEnv.current.tavern, onBack)
-    }
-}
 
 
-private object ApiModule : MoXianModule {
-    override val id = "api"
-    override val name = "API"
-    override val icon = Icons.Outlined.Key
-    override val tint = Color(0xFF7A5CC0)
-
-    @Composable
-    override fun Page(onBack: () -> Unit) {
-        ApiPage(LocalAppEnv.current.settings, onBack)
-    }
-}
 
 private object SettingsModule : MoXianModule {
     override val id = "settings"
@@ -142,20 +120,11 @@ private object StoreModule : MoXianModule {
 
 /** 注册表：桌面上能看到哪些应用，全看这里。 */
 object ModuleRegistry {
+    // 桌面只留必要入口：聊天（含角色/世界书/预设/正则/记忆/设置）与小墨、设置、应用商场
     val all: List<MoXianModule> = listOf(
         ChatModule,
         XiaomoModule,
-        CharactersModule,
-        placeholder("gallery", "相册", Icons.Outlined.PhotoLibrary, Color(0xFF6A4CC0)),
-        placeholder("diary", "日记", Icons.Outlined.MenuBook, Color(0xFF2C8555)),
-        placeholder("weather", "天气", Icons.Outlined.WbSunny, Color(0xFFD9A441)),
-        placeholder("music", "音乐", Icons.Outlined.MusicNote, Color(0xFF8B5CD6)),
-        placeholder("camera", "相机", Icons.Outlined.PhotoCamera, Color(0xFF4A4F57)),
-        placeholder("calculator", "计算器", Icons.Outlined.Calculate, Color(0xFF2F7D6E)),
-        placeholder("notes", "便签", Icons.Outlined.StickyNote2, Color(0xFFC08A2E)),
-        placeholder("files", "文件", Icons.Outlined.FolderOpen, Color(0xFF5B6B8C)),
         StoreModule,
-        ApiModule,
         SettingsModule,
     )
 

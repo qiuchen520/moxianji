@@ -100,12 +100,19 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 
+/** 群聊头像用第一个成员的头像图（没有就留空用首字）。 */
+private fun firstMemberAvatar(tavern: TavernStore, group: GroupChat): String =
+    group.memberIds.firstOrNull()
+        ?.let { id -> tavern.characters.firstOrNull { it.id == id }?.avatarImage }
+        .orEmpty()
+
 /** 选中了一个聊天：私聊是某个角色，群聊是某个群。 */
 private data class OpenChat(
     val key: String,      // 会话 ID（群聊是 g:<id>）
     val title: String,
     val avatar: String,
     val avatarColor: String,
+    val avatarImage: String = "",
     val group: GroupChat?, // null = 私聊
     val card: CharacterCard?,
 )
@@ -140,10 +147,10 @@ fun ChatScreen(
         val key = selectedKey ?: return@remember null
         if (key.startsWith("g:")) {
             val group = tavern.groups.firstOrNull { "g:${it.id}" == key } ?: return@remember null
-            OpenChat(key, group.name, "👥", "3A4250", group, null)
+            OpenChat(key, group.name, "", "3A4250", firstMemberAvatar(tavern, group), group, null)
         } else {
             val card = tavern.characters.firstOrNull { it.id == key } ?: return@remember null
-            OpenChat(key, card.name, card.avatar, card.avatarColor, null, card)
+            OpenChat(key, card.name, card.avatar, card.avatarColor, card.avatarImage, null, card)
         }
     }
 
@@ -625,6 +632,7 @@ private fun ConversationPane(
                                     ?: "群聊",
                                 time = fmtClock(last?.ts ?: 0),
                                 avatarColor = avatarColorFor(group.name),
+                                avatarImage = firstMemberAvatar(tavern, group),
                                 selected = key == selectedKey,
                                 onClick = { onSelect(key) },
                             )
@@ -639,6 +647,7 @@ private fun ConversationPane(
                                 } ?: card.description.ifBlank { card.personality },
                                 time = fmtClock(last?.ts ?: 0),
                                 avatarColor = avatarColorFor(card.name),
+                                avatarImage = card.avatarImage,
                                 selected = card.id == selectedKey,
                                 onClick = { onSelect(card.id) },
                             )
@@ -675,6 +684,7 @@ private fun TelegramChatRow(
     preview: String,
     time: String,
     avatarColor: Color,
+    avatarImage: String = "",
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -689,7 +699,7 @@ private fun TelegramChatRow(
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TelegramAvatar(title.take(1), avatarColor, 46.dp)
+            TelegramAvatar(title.take(1), avatarColor, 46.dp, image = avatarImage)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -753,18 +763,10 @@ private fun TelegramAvatar(
     text: String,
     color: Color,
     size: Dp,
+    image: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    Box(
-        Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(color)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text.take(1).ifBlank { "?" }, fontSize = (size.value * 0.4f).sp, color = Color.White)
-    }
+    dev.ink.moxianji.designsystem.MoxAvatar(imagePath = image, fallback = text, color = color, size = size, onClick = onClick)
 }
 
 @Composable
@@ -871,7 +873,7 @@ private fun ChatPane(
                     .padding(start = 4.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 44.dp)
+                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 44.dp, image = open.avatarImage)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     open.title,
@@ -1091,7 +1093,7 @@ private fun TelegramMessageRow(
     ) {
         if (!mine) {
             if (showAvatar) {
-                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 40.dp)
+                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 40.dp, image = open.avatarImage)
             } else {
                 Spacer(Modifier.width(40.dp))
             }
@@ -1227,24 +1229,19 @@ private fun TgCircleButton(icon: ImageVector, label: String, bare: Boolean = fal
     }
 }
 
-/** 默认用户头像：浅灰圆 + 黑线人像。 */
+/** 用户头像：上传的图片优先，否则浅灰圆 + 首字。 */
 @Composable
 private fun TgUserAvatar(size: Dp, onClick: (() -> Unit)? = null) {
-    Box(
-        Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color(0xFFEDEFF3), CircleShape)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Outlined.Person,
-            contentDescription = "我",
-            tint = Color(0xFF5B6470),
-            modifier = Modifier.size(size * 0.55f),
-        )
-    }
+    val env = LocalAppEnv.current
+    val account = remember { AccountStore(env.store) }
+    val path = account.avatarPath
+    dev.ink.moxianji.designsystem.MoxAvatar(
+        imagePath = path.ifBlank { null },
+        fallback = account.nickname.ifBlank { env.settings.userName },
+        color = TgBlue,
+        size = size,
+        onClick = onClick,
+    )
 }
 
 /** 胶囊里的小头像：白底细描边 + 黑色线条，和右边的三杠统一。 */

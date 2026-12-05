@@ -1,5 +1,7 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.designsystem.MoxAvatar
+
 import dev.ink.moxianji.designsystem.MoxBar
 import dev.ink.moxianji.designsystem.MoxBg
 import dev.ink.moxianji.designsystem.MoxChip
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -49,18 +52,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val Tabs = listOf("角色", "世界书", "预设", "正则")
 
-/** 列表头像：emoji + 卡片底色。 */
+/** 列表头像：上传的图片优先，其次首字 + 底色。 */
 @Composable
-private fun TavernAvatar(emoji: String, colorHex: String) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(tavernColor(colorHex)),
-        contentAlignment = Alignment.Center,
-    ) {
-        MiuixText(emoji.ifBlank { "🌙" }, fontSize = 18.sp)
-    }
+private fun TavernAvatar(image: String, name: String, colorHex: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
+    MoxAvatar(imagePath = image, fallback = name, color = tavernColor(colorHex), size = size)
 }
 
 private fun tavernColor(hex: String): Color {
@@ -217,7 +212,7 @@ private fun CharactersTab(tavern: TavernStore, onEdit: (CharacterCard) -> Unit) 
                 BasicComponent(
                     title = card.name,
                     summary = summary,
-                    startAction = { TavernAvatar(card.avatar, card.avatarColor) },
+                    startAction = { TavernAvatar(card.avatarImage, card.name, card.avatarColor) },
                     endActions = {
                         if (card.builtin) {
                             MiuixText(
@@ -237,6 +232,10 @@ private fun CharactersTab(tavern: TavernStore, onEdit: (CharacterCard) -> Unit) 
 @Composable
 private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: () -> Unit) {
     var draft by remember { mutableStateOf(card) }
+    val pickAvatar = rememberImagePicker { bytes ->
+        val path = saveImageBytes(bytes)
+        if (path.isNotBlank()) draft = draft.copy(avatarImage = path)
+    }
     TavernDialog(onClose = onClose) {
         LazyColumn(Modifier.height(520.dp)) {
             item {
@@ -246,15 +245,14 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
                 )
                 Spacer(Modifier.height(10.dp))
                 TavernField("名字", draft.name) { draft = draft.copy(name = it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        TavernField("头像（emoji）", draft.avatar) { draft = draft.copy(avatar = it) }
-                    }
-                    Box(Modifier.weight(1f)) {
-                        TavernField("头像底色 #hex", draft.avatarColor) {
-                            draft = draft.copy(avatarColor = it)
-                        }
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TavernAvatar(draft.avatarImage, draft.name, draft.avatarColor, 56.dp)
+                    Spacer(Modifier.width(12.dp))
+                    MxChip("上传头像") { pickAvatar() }
+                }
+                Spacer(Modifier.height(8.dp))
+                TavernField("头像底色 #hex", draft.avatarColor) {
+                    draft = draft.copy(avatarColor = it)
                 }
                 TavernField("人设 description", draft.description, multiline = true) {
                     draft = draft.copy(description = it)

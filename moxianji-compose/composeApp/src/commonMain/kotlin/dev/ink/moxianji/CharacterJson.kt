@@ -98,7 +98,7 @@ object CharacterJson {
         return CharacterCard(
             id = fallbackId,
             name = name,
-            avatar = field(text, "avatar_emoji") ?: "🌙",
+            avatar = field(text, "avatar_emoji") ?: "",
             description = field(text, "description") ?: "",
             personality = field(text, "personality") ?: "",
             scenario = field(text, "scenario") ?: "",

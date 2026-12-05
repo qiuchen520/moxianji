@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import dev.ink.moxianji.LocalAppEnv
 import dev.ink.moxianji.designsystem.MxAvatarCircle
 import dev.ink.moxianji.designsystem.MxAction
+import dev.ink.moxianji.saveImageBytes
+import dev.ink.moxianji.rememberImagePicker
+import dev.ink.moxianji.designsystem.MoxAvatar
 import dev.ink.moxianji.designsystem.MxTag
 import dev.ink.moxianji.designsystem.MoxTextField
 import dev.ink.moxianji.designsystem.MoxGreen600
@@ -238,8 +241,14 @@ fun ProfileScreen(onBack: () -> Unit) {
     val env = LocalAppEnv.current
     val account = remember { AccountStore(env.store) }
     var nickname by remember { mutableStateOf(env.settings.userName.ifBlank { account.nickname }) }
-    var emoji by remember { mutableStateOf(account.avatarEmoji) }
-    val emojis = listOf("🙂", "🐱", "🌙", "🖋", "🍵", "🎧", "🌿", "✨")
+    var avatarPath by remember { mutableStateOf(account.avatarPath) }
+    val pickAvatar = rememberImagePicker { bytes ->
+        val path = saveImageBytes(bytes)
+        if (path.isNotBlank()) {
+            avatarPath = path
+            account.avatarPath = path
+        }
+    }
     val totalMessages = env.chat.state.value.values.sumOf { it.size }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
@@ -258,7 +267,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState()),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MxAvatarCircle(emoji, MoxGreen600, 72.dp)
+                MoxAvatar(imagePath = avatarPath, fallback = nickname, color = MoxGreen600, size = 72.dp)
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(nickname.ifBlank { "未设置昵称" }, style = MaterialTheme.typography.titleMedium)
@@ -276,17 +285,7 @@ fun ProfileScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text("头像", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.mox.textSecondary)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                emojis.take(4).forEach { e ->
-                    MxTag(e, selected = emoji == e) { emoji = e }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                emojis.drop(4).forEach { e ->
-                    MxTag(e, selected = emoji == e) { emoji = e }
-                }
-            }
+            MxAction(text = "上传头像", primary = false, onClick = { pickAvatar() })
             Spacer(Modifier.height(20.dp))
             Text("统计", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.mox.textSecondary)
             Spacer(Modifier.height(8.dp))
@@ -302,7 +301,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                     env.settings.userName = nickname.trim()
                     env.settings.saveApi()
                     account.nickname = nickname.trim()
-                    account.avatarEmoji = emoji
+                    account.avatarPath = avatarPath
                     onBack()
                 },
             )

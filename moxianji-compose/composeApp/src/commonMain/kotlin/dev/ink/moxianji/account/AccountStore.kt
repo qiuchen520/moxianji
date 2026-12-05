@@ -14,9 +14,10 @@ class AccountStore(private val store: LayoutStore) {
         get() = store.get("account.email") ?: ""
         set(value) = store.put("account.email", value)
 
-    var avatarEmoji: String
-        get() = store.get("account.avatarEmoji") ?: "🙂"
-        set(value) = store.put("account.avatarEmoji", value)
+    /** 上传的用户头像图片路径（空 = 首字头像）。 */
+    var avatarPath: String
+        get() = store.get("account.avatarPath") ?: ""
+        set(value) = store.put("account.avatarPath", value)
 
     var onboarded: Boolean
         get() = store.get("account.onboarded") == "1"

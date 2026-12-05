@@ -221,3 +221,38 @@ fun MoxPage(title: String, subtitle: String? = null, onBack: () -> Unit, content
         content()
     }
 }
+
+/** 统一头像：优先本地图片，其次打包资源（小墨），最后纯色字母。 */
+@Composable
+fun MoxAvatar(
+    imagePath: String?,
+    fallback: String,
+    color: Color,
+    size: androidx.compose.ui.unit.Dp,
+    onClick: (() -> Unit)? = null,
+) {
+    val shape = androidx.compose.foundation.shape.CircleShape
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .size(size)
+            .clip(shape)
+            .background(color, shape)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            imagePath == "res:xiaomo" -> androidx.compose.foundation.Image(
+                painter = org.jetbrains.compose.resources.painterResource(dev.ink.moxianji.resources.Res.drawable.xiaomo_avatar),
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth().height(size),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+            !imagePath.isNullOrBlank() -> dev.ink.moxianji.LocalImage(imagePath, Modifier.fillMaxWidth().height(size))
+            else -> Text(
+                fallback.take(1).ifBlank { "?" },
+                fontSize = (size.value * 0.4f).sp,
+                color = Color.White,
+            )
+        }
+    }
+}
