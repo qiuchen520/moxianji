@@ -76,7 +76,7 @@ fun GamesScreen(onBack: () -> Unit) {
         }
         return
     }
-    Column(Modifier.fillMaxSize().background(MoxBg)) {
+    Column(Modifier.fillMaxSize().background(MoxBg).imePadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -132,7 +132,7 @@ fun GamesScreen(onBack: () -> Unit) {
             }
             item { Spacer(Modifier.height(20.dp)) }
         }
-    }.imePadding()
+    }
 }
 
 private const val HtmlHead = """<!doctype html><html lang="zh"><head><meta charset="utf-8">

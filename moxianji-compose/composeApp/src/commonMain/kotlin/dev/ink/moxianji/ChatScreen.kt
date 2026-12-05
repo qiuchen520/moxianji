@@ -433,9 +433,6 @@ fun ChatScreen(
                         onSend = { send() },
                         onSendImage = { path -> open?.let { chat.append(it.key, StoredMessage("user", "", imagePath = path)) } },
                         onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
-                onChangeCardAvatar = { path ->
-                    open?.card?.let { card -> tavern.updateCharacter(card.copy(avatarImage = path)) }
-                },
                         onChangeCardAvatar = { path ->
                             open?.card?.let { card -> tavern.updateCharacter(card.copy(avatarImage = path)) }
                         },
@@ -505,6 +502,9 @@ fun ChatScreen(
                 onSend = { send() },
                 onSendImage = { path -> open?.let { chat.append(it.key, StoredMessage("user", "", imagePath = path)) } },
                 onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
+                onChangeCardAvatar = { path ->
+                    open?.card?.let { card -> tavern.updateCharacter(card.copy(avatarImage = path)) }
+                },
                 onRegenerate = { send(regenerate = true) },
                 onContinue = { send(continueGen = true) },
                 onSummarize = { summarizeMemory() },
