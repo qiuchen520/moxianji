@@ -114,10 +114,10 @@ private data class OpenChat(
     val avatar: String,
     val avatarColor: String,
     val avatarImage: String = "",
-    /** 群聊里「说话人 → 头像图」；私聊为空。 */
-    val memberImages: Map<String, String> = emptyMap(),
     val group: GroupChat?, // null = 私聊
     val card: CharacterCard?,
+    /** 群聊里「说话人 → 头像图」；私聊为空。 */
+    val memberImages: Map<String, String> = emptyMap(),
 )
 
 @Composable
