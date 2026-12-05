@@ -6,6 +6,7 @@ package dev.ink.moxianji
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +38,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +71,7 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.MaterialTheme
 import dev.ink.moxianji.designsystem.MxAction
@@ -122,6 +126,7 @@ fun ChatScreen(
     var summarizing by remember { mutableStateOf(false) }
     var newGroupOpen by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var visibleCount by remember(selectedKey) { mutableStateOf(PAGE_SIZE) }
     val loreHits = remember { mutableStateMapOf<String, List<String>>() }
     val scope = rememberCoroutineScope()
@@ -362,6 +367,10 @@ fun ChatScreen(
         ProfileScreen(onBack = { showProfile = false })
         return
     }
+    if (showSettings) {
+        SettingsScreen(onBack = { showSettings = false })
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
         val wide = maxWidth > 720.dp
         if (wide) {
@@ -374,7 +383,9 @@ fun ChatScreen(
                     onSelect = { selectedKey = it },
                     onNewGroup = { newGroupOpen = true },
                     onOpenProfile = { showProfile = true },
-                    modifier = Modifier.width(340.dp),
+                    onOpenSettings = { showSettings = true },
+                    showExit = false,
+                    modifier = Modifier.width(296.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 if (open != null) {
@@ -443,6 +454,8 @@ fun ChatScreen(
                 onSelect = { selectedKey = it },
                 onNewGroup = { newGroupOpen = true },
                 onOpenProfile = { showProfile = true },
+                onOpenSettings = { showSettings = true },
+                showExit = true,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -549,6 +562,8 @@ private fun ConversationPane(
     onSelect: (String) -> Unit,
     onNewGroup: () -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
+    showExit: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val env = LocalAppEnv.current
@@ -562,73 +577,102 @@ private fun ConversationPane(
             it.name.contains(query, ignoreCase = true) ||
             it.description.contains(query, ignoreCase = true)
     }
-    Column(modifier.fillMaxSize().background(Color.White)) {
-        // Telegram 的聊天列表头：头像 + 标题 + 搜索/新建
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TgCircleButton(Icons.Outlined.ChevronLeft, "退出聊天", onClick = onBack)
-            Spacer(Modifier.width(8.dp))
-            TgUserAvatar(size = 40.dp, onClick = onOpenProfile)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "聊天",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            TelegramIconButton(Icons.Outlined.Search, "搜索") { }
-            TelegramIconButton(Icons.Outlined.Add, "新建会话", onNewGroup)
-        }
-        TgSearchBar(value = query, onValueChange = { query = it })
-        if (visibleGroups.isEmpty() && visibleCharacters.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("还没有聊天", color = Color(0xFF8A8A8A), style = MaterialTheme.typography.bodyMedium)
+    // 左栏做成一张圆角卡片（surfaceContainerLow）：用户行 / 搜索 / 会话 / 设置
+    Column(modifier.fillMaxSize().background(Color.White).padding(6.dp)) {
+        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)).background(TgPanel)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenProfile() }
+                    .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TgUserAvatar(38.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        account.nickname.ifBlank { env.settings.userName },
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text("墨线机，在这里", fontSize = 12.sp, color = TgGrey, maxLines = 1)
+                }
+                TelegramIconButton(Icons.Outlined.Add, "新建会话", onNewGroup)
+                if (showExit) TgThinBack("退出聊天", onBack)
             }
-        } else {
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(visibleGroups) { group ->
-                    val key = "g:${group.id}"
-                    val last = allMessages[key]?.lastOrNull()
-                    TelegramChatRow(
-                        title = group.name,
-                        preview = last?.let { if (it.text.isBlank() && it.imagePath.isNotBlank()) "[图片]" else it.text.replace('\n', ' ') }
-                            ?: "群聊",
-                        time = fmtClock(last?.ts ?: 0),
-                        avatarText = "群",
-                        avatarColor = TgBlue,
-                        selected = key == selectedKey,
-                        onClick = { onSelect(key) },
-                    )
+            TgSearchBar(value = query, onValueChange = { query = it }, modifier = Modifier.padding(horizontal = 12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp)
+                    .height(1.dp)
+                    .background(TgHairline),
+            )
+            Box(Modifier.weight(1f)) {
+                if (visibleGroups.isEmpty() && visibleCharacters.isEmpty()) {
+                    Text("还没有聊天", color = TgGrey, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))
+                } else {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 6.dp)) {
+                        items(visibleGroups) { group ->
+                            val key = "g:${group.id}"
+                            val last = allMessages[key]?.lastOrNull()
+                            TelegramChatRow(
+                                title = group.name,
+                                preview = last?.let { if (it.text.isBlank() && it.imagePath.isNotBlank()) "[图片]" else it.text.replace('\n', ' ') }
+                                    ?: "群聊",
+                                time = fmtClock(last?.ts ?: 0),
+                                avatarColor = TgBlue,
+                                selected = key == selectedKey,
+                                onClick = { onSelect(key) },
+                            )
+                        }
+                        items(visibleCharacters) { card ->
+                            val last = allMessages[card.id]?.lastOrNull()
+                            TelegramChatRow(
+                                title = card.name,
+                                preview = last?.let { msg ->
+                                    (if (msg.role == "user") "我：" else "") +
+                                        if (msg.text.isBlank() && msg.imagePath.isNotBlank()) "[图片]" else msg.text.replace('\n', ' ')
+                                } ?: card.description.ifBlank { card.personality },
+                                time = fmtClock(last?.ts ?: 0),
+                                avatarColor = hexColor(card.avatarColor),
+                                selected = card.id == selectedKey,
+                                onClick = { onSelect(card.id) },
+                            )
+                        }
+                    }
                 }
-                items(visibleCharacters) { card ->
-                    val last = allMessages[card.id]?.lastOrNull()
-                    TelegramChatRow(
-                        title = card.name,
-                        preview = last?.let { msg ->
-                            (if (msg.role == "user") "我：" else "") +
-                                if (msg.text.isBlank() && msg.imagePath.isNotBlank()) "[图片]" else msg.text.replace('\n', ' ')
-                        } ?: card.description.ifBlank { card.personality },
-                        time = fmtClock(last?.ts ?: 0),
-                        avatarText = card.avatar,
-                        avatarColor = hexColor(card.avatarColor),
-                        selected = card.id == selectedKey,
-                        onClick = { onSelect(card.id) },
-                    )
-                }
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .height(1.dp)
+                    .background(TgHairline),
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenSettings() }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Settings, contentDescription = null, tint = TgIcon, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("设置", fontSize = 15.sp, modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
-/** 会话行：头像 48 + 名字 + 最后一条 + 右侧时间（Telegram 列表样式）。 */
+/** 会话行：纯色字母圆头像 + 名字 + 最后一条 + 右侧时间。 */
 @Composable
 private fun TelegramChatRow(
     title: String,
     preview: String,
     time: String,
-    avatarText: String,
     avatarColor: Color,
     selected: Boolean,
     onClick: () -> Unit,
@@ -637,13 +681,13 @@ private fun TelegramChatRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (selected) TgSelected else Color.White)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (selected) Color.White else Color.Transparent)
                 .clickable { onClick() }
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TelegramAvatar(avatarText, avatarColor, 46.dp)
+            TelegramAvatar(title.take(1), avatarColor, 46.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -673,11 +717,11 @@ private fun TelegramChatRow(
 
 /** Telegram 的灰色搜索条。 */
 @Composable
-private fun TgSearchBar(value: String, onValueChange: (String) -> Unit) {
+private fun TgSearchBar(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(TgInputGrey)
             .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -804,46 +848,30 @@ private fun ChatPane(
         return
     }
     Column(modifier.fillMaxSize().background(Color.White)) {
-        // 顶部：圆形返回 + 圆角名字块 + 圆形三杠菜单，三段之间断开
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TgCircleButton(Icons.Outlined.ChevronLeft, "退出聊天", onClick = onBack ?: {})
-            Spacer(Modifier.width(8.dp))
-            val nameShape = RoundedCornerShape(22.dp)
+        // 顶部：左返回 / 正中名字小胶囊 / 右细三杠，统一 56dp 高度
+        Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp)) {
+            TgThinBack("退出聊天", onBack ?: {}, Modifier.align(Alignment.CenterStart))
             Row(
                 Modifier
-                    .shadow(4.dp, nameShape, clip = false)
-                    .background(Color.White, nameShape)
-                    .border(1.dp, TgHairline, nameShape)
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .align(Alignment.Center)
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(TgPill)
+                    .clickable { settingsOpen = true }
+                    .padding(start = 4.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TgMiniAvatar(26.dp)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(
-                        open.title,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        when {
-                            busy -> "正在输入…"
-                            open.group != null -> "${open.group.memberIds.size} 位成员"
-                            open.card?.memory?.isNotBlank() == true -> "在线 · 有记忆"
-                            else -> "在线"
-                        },
-                        fontSize = 11.sp,
-                        color = if (busy) TgBlue else TgGrey,
-                    )
-                }
+                TelegramAvatar(open.title.take(1), hexColor(open.avatarColor), 44.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    open.title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Spacer(Modifier.weight(1f))
-            TgCircleButton(Icons.Outlined.Menu, "会话设置", bare = true) { settingsOpen = true }
+            TgThinMenu(Modifier.align(Alignment.CenterEnd)) { settingsOpen = true }
         }
         // 消息列表：底部渐隐，滑到输入条附近就淡出被挡住
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -881,7 +909,7 @@ private fun ChatPane(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .height(48.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.White))),
             )
         }
@@ -931,63 +959,57 @@ private fun ChatPane(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
-        // 底部输入条：Q 弹的胶囊，里面 加号 / 输入框 / 发送键
+        // 底部：描边胶囊输入框（左加号）+ 蓝色发送胶囊
         Row(
             Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val pill = RoundedCornerShape(50)
+            val fieldShape = RoundedCornerShape(28.dp)
             Row(
                 Modifier
                     .weight(1f)
-                    .shadow(2.dp, pill, clip = false)
-                    .background(TgPillBg, pill)
-                    .border(1.dp, TgHairline, pill)
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                    .height(56.dp)
+                    .clip(fieldShape)
+                    .border(1.dp, TgBorder, fieldShape)
+                    .padding(start = 6.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = !busy) { pickImage() },
+                    Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !busy) { pickImage() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        Icons.Outlined.Add,
-                        contentDescription = "发图片",
-                        tint = TgIcon,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    Icon(Icons.Outlined.Add, contentDescription = "发图片", tint = TgIcon, modifier = Modifier.size(22.dp))
                 }
                 BasicTextField(
                     value = input,
                     onValueChange = onInput,
-                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp, vertical = 6.dp),
+                    modifier = Modifier.weight(1f),
                     singleLine = true,
                     textStyle = TextStyle(fontSize = 14.sp, color = Color.Black),
                     decorationBox = { inner ->
-                        if (input.isEmpty()) {
-                            Text("写点什么…", fontSize = 14.sp, color = TgGrey)
-                        }
+                        if (input.isEmpty()) Text("说点什么…", fontSize = 14.sp, color = TgGrey)
                         inner()
                     },
                 )
-                Box(
-                    Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (busy) TgSendIdle else TgBlue)
-                        .clickable(enabled = !busy) { onSend() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.Send,
-                        contentDescription = "发送",
-                        tint = Color.White,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Row(
+                Modifier
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(if (busy) TgSendIdle else TgBlue)
+                    .clickable(enabled = !busy) { onSend() }
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.Send,
+                    contentDescription = "发送",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("发送", fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -997,13 +1019,16 @@ private val TgBlue = Color(0xFF33B6FF)
 private val TgSendIdle = Color(0xFFB8DFFF)
 private val TgHairline = Color(0xFFE9ECEF)
 private val TgIcon = Color(0xFF3F4650)
+private val TgPanel = Color(0xFFF6F7F9)
+private val TgBubble = Color(0xFFEFF0F3)
+private val TgBorder = Color(0xFFE3E5EA)
 private val TgPillBg = Color(0xFFF0F2F5)
 private val TgGrey = Color(0xFF8A8A8A)
 private val TgInputGrey = Color(0xFFE6E6E6)
 private val TgDivider = Color(0xFFEDEDED)
 private val TgSelected = Color(0xFFEFF7FF)
 
-/** 一条消息：Telegram 布局——头像在左，浅灰气泡，时间在右下角。 */
+/** 一条消息：胶囊气泡，时间做成小胶囊放在气泡下方。 */
 @Composable
 private fun TelegramMessageRow(
     open: OpenChat,
@@ -1031,67 +1056,41 @@ private fun TelegramMessageRow(
     }
     val mine = msg.role == "user"
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
         if (!mine) {
             if (showAvatar) {
-                TelegramAvatar(open.avatar, hexColor(open.avatarColor), 40.dp)
+                TelegramAvatar(open.title.take(1), hexColor(open.avatarColor), 40.dp)
             } else {
                 Spacer(Modifier.width(40.dp))
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
         }
-        Column(horizontalAlignment = Alignment.End) {
-            val bubbleShape = if (mine) {
-                RoundedCornerShape(20.dp)
-            } else {
-                RoundedCornerShape(topStart = 4.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
-            }
-            Box(
+        Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+            Column(
                 Modifier
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = 520.dp)
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
-                    .clip(bubbleShape)
-                    .background(if (mine) Color(0xFFEFF7FF) else Color(0xFFF2F2F4))
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(TgBubble)
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
             ) {
-                Column {
-                    if (!mine && open.group != null && msg.speaker.isNotBlank()) {
-                        Text(
-                            msg.speaker,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TgBlue,
-                        )
-                    }
-                    if (msg.imagePath.isNotBlank()) {
-                        LocalImage(
-                            path = msg.imagePath,
-                            modifier = Modifier
-                                .widthIn(max = 220.dp)
-                                .height(150.dp)
-                                .clip(RoundedCornerShape(10.dp)),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                    }
-                    if (msg.text.isNotBlank()) Text(msg.text, fontSize = 14.sp, color = Color(0xFF1A1A1A))
-                    Text(
-                        fmtClock(msg.ts),
-                        fontSize = 10.sp,
-                        color = TgGrey,
-                        modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
-                    )
+                if (!mine && open.group != null && msg.speaker.isNotBlank()) {
+                    Text(msg.speaker, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TgBlue)
+                    Spacer(Modifier.height(2.dp))
                 }
-            }
-            if (mine && isLast) {
-                Text(
-                    if (busy) "发送中…" else "已发送",
-                    fontSize = 10.sp,
-                    color = TgGrey,
-                    modifier = Modifier.padding(top = 2.dp, end = 2.dp),
-                )
+                if (msg.imagePath.isNotBlank()) {
+                    LocalImage(
+                        path = msg.imagePath,
+                        modifier = Modifier.size(180.dp).clip(RoundedCornerShape(18.dp)),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                if (msg.text.isNotBlank()) {
+                    Text(msg.text, fontSize = 15.sp, color = Color(0xFF1A1A1A))
+                }
             }
             if (msg.variants.size > 1) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1113,6 +1112,70 @@ private fun TelegramMessageRow(
                         }.padding(horizontal = 6.dp),
                     )
                 }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (mine && isLast) {
+                    Text(
+                        if (busy) "发送中" else "已发送",
+                        fontSize = 10.sp,
+                        color = TgGrey,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                }
+                Text(
+                    fmtClock(msg.ts),
+                    fontSize = 11.sp,
+                    color = TgGrey,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(TgPill)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+        if (mine) {
+            Spacer(Modifier.width(8.dp))
+            TgUserAvatar(40.dp)
+        }
+    }
+}
+
+/** 细线返回箭头（40dp 圆形点击区，无底色）。 */
+@Composable
+private fun TgThinBack(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(18.dp)) {
+            val stroke = 1.6.dp.toPx()
+            val w = size.width
+            val h = size.height
+            drawLine(Color(0xFF16181C), Offset(w * 0.62f, h * 0.12f), Offset(w * 0.3f, h * 0.5f), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(Color(0xFF16181C), Offset(w * 0.3f, h * 0.5f), Offset(w * 0.62f, h * 0.88f), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
+    }
+}
+
+/** 细线三杠菜单（40dp 圆形点击区，无底色）。 */
+@Composable
+private fun TgThinMenu(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(18.dp)) {
+            val stroke = 1.4.dp.toPx()
+            val w = size.width
+            listOf(0.18f, 0.5f, 0.82f).forEach { f ->
+                drawLine(
+                    Color(0xFF16181C),
+                    Offset(stroke / 2, size.height * f),
+                    Offset(w - stroke / 2, size.height * f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
             }
         }
     }
