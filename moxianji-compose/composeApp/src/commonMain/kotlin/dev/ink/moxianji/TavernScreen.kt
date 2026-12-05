@@ -1,5 +1,9 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.designsystem.MoxBar
+import dev.ink.moxianji.designsystem.MoxBg
+import dev.ink.moxianji.designsystem.MoxChip
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -140,15 +144,14 @@ fun TavernScreen(
     var editingPreset by remember { mutableStateOf<Preset?>(null) }
     var editingRegex by remember { mutableStateOf<RegexRule?>(null) }
 
-    Box(Modifier.fillMaxSize().background(Wallpaper)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            SmallTopAppBar(
-                title = if (lockTab) Tabs.getOrNull(tab) ?: "角色" else "角色",
-                color = Color.Transparent,
-                defaultWindowInsetsPadding = false,
-                navigationIcon = { MxBackButton(onBack) },
-                actions = {
-                    MxButton("＋ 新建") {
+    Box(Modifier.fillMaxSize().background(MoxBg)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+            MoxBar(
+                title = if (lockTab) Tabs.getOrNull(tab) ?: "角色" else "角色卡",
+                subtitle = "人设 · 世界书 · 预设 · 正则",
+                onBack = onBack,
+                trailing = {
+                    MoxChip("＋ 新建", selected = true) {
                         when (tab) {
                             0 -> editing = CharacterCard(id = "", name = "新角色")
                             1 -> tavern.addLorebook("新世界书")
@@ -159,11 +162,11 @@ fun TavernScreen(
                 },
             )
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Tabs.forEachIndexed { index, label ->
-                    MxChip(label, tab == index) { tab = index }
+                    MoxChip(label, tab == index) { tab = index }
                 }
             }
             Spacer(Modifier.height(8.dp))
