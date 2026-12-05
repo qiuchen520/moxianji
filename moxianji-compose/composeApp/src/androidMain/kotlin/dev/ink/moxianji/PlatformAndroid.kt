@@ -3,7 +3,10 @@ package dev.ink.moxianji
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 
 var currentActivity: ComponentActivity? = null
@@ -120,4 +123,55 @@ actual fun clipboardText(): String {
     val manager = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
         as android.content.ClipboardManager
     return manager.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: ""
+}
+
+@Composable
+actual fun rememberImagePicker(onPicked: (ByteArray) -> Unit): () -> Unit {
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ctx = currentActivity ?: return@rememberLauncherForActivityResult
+        try {
+            ctx.contentResolver.openInputStream(uri)?.use { onPicked(it.readBytes()) }
+        } catch (_: Exception) {
+            // 读不到就当没选
+        }
+    }
+    return { launcher.launch("image/*") }
+}
+
+actual fun saveImageBytes(bytes: ByteArray): String {
+    val ctx = currentActivity ?: return ""
+    return try {
+        val dir = java.io.File(ctx.filesDir, "images").apply { mkdirs() }
+        val file = java.io.File(dir, "img_${System.currentTimeMillis()}.bin")
+        file.writeBytes(bytes)
+        file.absolutePath
+    } catch (_: Exception) {
+        ""
+    }
+}
+
+@Composable
+actual fun LocalImage(path: String, modifier: Modifier) {
+    val bitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        key1 = path,
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap()
+        }
+    }
+    val bmp = bitmap
+    if (bmp != null) {
+        androidx.compose.foundation.Image(
+            bitmap = bmp,
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        )
+    } else {
+        androidx.compose.foundation.layout.Box(modifier.background(androidx.compose.ui.graphics.Color(0xFFEDEDED)))
+    }
 }

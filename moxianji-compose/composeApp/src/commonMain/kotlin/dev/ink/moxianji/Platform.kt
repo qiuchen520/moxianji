@@ -21,3 +21,14 @@ expect fun fmtClock(ts: Long): String
 
 /** 聊天里的日期分隔：「今天」「昨天」「M月d日」；ts<=0 返回空串。 */
 expect fun fmtDay(ts: Long): String
+
+/** 系统图片选择器：返回一个「打开选择器」的动作。iOS 暂不接。 */
+@Composable
+expect fun rememberImagePicker(onPicked: (ByteArray) -> Unit): () -> Unit
+
+/** 把图片字节存进应用私有目录，返回文件路径；失败返回空串。 */
+expect fun saveImageBytes(bytes: ByteArray): String
+
+/** 显示本地图片；iOS 先给灰块占位。 */
+@Composable
+expect fun LocalImage(path: String, modifier: Modifier)

@@ -18,6 +18,8 @@ data class StoredMessage(
     val speaker: String = "",
     /** 发出去的时间（毫秒）；0 = 老存档没有时间。 */
     val ts: Long = 0,
+    /** 图片消息：应用私有目录里的文件路径（空 = 纯文字）。 */
+    val imagePath: String = "",
 )
 
 /** 持久化接口：先走键值存储，之后换成 SQLDelight 实现即可，UI/领域层不用改。 */
@@ -57,7 +59,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
     override fun load(conversationId: String): List<StoredMessage> {
         val raw = store.get(key(conversationId)) ?: return emptyList()
         return raw.lineSequence().filter { it.isNotBlank() }.mapNotNull { line ->
-            val f = line.split("|", limit = 5)
+            val f = line.split("|", limit = 6)
             when {
                 f.size >= 3 -> {
                     val variants = unesc(f[2]).split('\u0004').filter { it.isNotEmpty() }
@@ -67,6 +69,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
                         f[0], variants[index], variants, index,
                         speaker = if (f.size >= 4) unesc(f[3]) else "",
                         ts = if (f.size >= 5) f[4].toLongOrNull() ?: 0L else 0L,
+                        imagePath = if (f.size >= 6) unesc(f[5]) else "",
                     )
                 }
 
@@ -83,7 +86,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
                 val variants = if (it.variants.isEmpty()) listOf(it.text) else it.variants
                 val idx = it.variantIndex.coerceIn(0, variants.lastIndex)
                 // shortcut: 版本之间用 \u0004 分隔，正文里出现这个字符的概率极低
-                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}|${esc(it.speaker)}|${it.ts}"
+                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}|${esc(it.speaker)}|${it.ts}|${esc(it.imagePath)}"
             },
         )
     }

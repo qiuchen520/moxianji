@@ -1,5 +1,6 @@
 package dev.ink.moxianji
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -45,3 +46,15 @@ actual fun copyToClipboard(text: String) {
 
 actual fun clipboardText(): String =
     platform.UIKit.UIPasteboard.generalPasteboard.string ?: ""
+
+@Composable
+actual fun rememberImagePicker(onPicked: (ByteArray) -> Unit): () -> Unit = {}
+
+actual fun saveImageBytes(bytes: ByteArray): String = ""
+
+@Composable
+actual fun LocalImage(path: String, modifier: Modifier) {
+    androidx.compose.foundation.layout.Box(
+        modifier.background(androidx.compose.ui.graphics.Color(0xFFEDEDED)),
+    )
+}
