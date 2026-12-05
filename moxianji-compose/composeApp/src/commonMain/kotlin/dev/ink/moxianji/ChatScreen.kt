@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -430,7 +431,6 @@ fun ChatScreen(
                         settings = settings,
                         onSend = { send() },
                         onSendImage = { path -> open?.let { chat.append(it.key, StoredMessage("user", "", imagePath = path)) } },
-                onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
                         onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
                         onRegenerate = { send(regenerate = true) },
                         onContinue = { send(continueGen = true) },
@@ -497,6 +497,7 @@ fun ChatScreen(
                 settings = settings,
                 onSend = { send() },
                 onSendImage = { path -> open?.let { chat.append(it.key, StoredMessage("user", "", imagePath = path)) } },
+                onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
                 onRegenerate = { send(regenerate = true) },
                 onContinue = { send(continueGen = true) },
                 onSummarize = { summarizeMemory() },
