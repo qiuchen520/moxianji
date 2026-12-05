@@ -26,6 +26,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.14.8"
+      - name: 读版本号
+        id: ver
+        run: |
+          V=$(grep -oE 'versionName = "[0-9.]+"' composeApp/build.gradle.kts | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          echo "v=$V" >> "$GITHUB_OUTPUT"
       - name: 恢复固定签名
         run: |
           echo "${{ secrets.MOXIANJI_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -54,10 +59,13 @@ jobs:
         with:
           repository: qiuchen520/moxianji-releases
           token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.29.0-compose
-          name: 墨线机 v0.29.0（Compose 版，Miuix UI）
+          tag_name: v${{ steps.ver.outputs.v }}-compose
+          name: 墨线机 v${{ steps.ver.outputs.v }}（Compose 版）
           body: |
-            用 Kotlin + Compose Multiplatform 重写的第一个可运行版本。
+            - v0.30.0：聊天页顶栏拆成三段（圆形返回 / 圆角名字块 / 圆形三杠菜单），
+              三杠进「会话设置」独立页（深度思考·联网·记忆总结·继续·重新生成·清空·设定命中·群管理）；
+              底部输入条改成 Q 弹胶囊（左加号可发图片、右蓝色发送键）；
+              消息列表底部渐隐，滑到输入条前逐渐消失；图片消息可在气泡里显示
 
             - 长按应用拿起，图标跟着手指走，松手放到淡色预告的位置
             - 支持换位、跨页拖拽（拖到屏幕左右边缘自动翻页）
