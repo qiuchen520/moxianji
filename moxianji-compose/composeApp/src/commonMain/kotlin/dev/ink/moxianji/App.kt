@@ -1,10 +1,18 @@
 package dev.ink.moxianji
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.milliseconds
@@ -66,28 +74,55 @@ fun App(clockText: String, store: LayoutStore) {
                 Modifier
                     .fillMaxSize()
                     .background(wallpaperFor(settings.background))
-                    .liquidGlassSource(glass),
+                    .liquidGlassSource(glass)
+                    // 左缘右滑：单划回桌面，1.8 秒内再划一次直接退出应用。
+                    // 用 Initial 阶段观察，不抢子组件的手势。
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val down = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    .changes.firstOrNull { it.pressed } ?: continue
+                                if (down.position.x > 48.dp.toPx()) continue
+                                var dx = 0f
+                                while (true) {
+                                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    dx = change.position.x - down.position.x
+                                    if (!change.pressed) break
+                                }
+                                if (dx < 90.dp.toPx()) continue
+                                val now = nowMillis()
+                                if (openApp != null) {
+                                    lastSwipeBack = now
+                                    openApp = null
+                                } else if (now - lastSwipeBack < 1800) {
+                                    closeApp()
+                                }
+                            }
+                        }
+                    },
             ) {
                 if (needOnboarding) {
                     AccountFlow { needOnboarding = false }
                 } else if (openApp == null) {
+                    DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
+                    // 固定位置的「退出应用」三角：不随页面移动，样式全局统一
                     Box(
-                        Modifier.fillMaxSize().pointerInput(Unit) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                if (down.position.x > 48.dp.toPx()) return@awaitEachGesture
-                                var dx = 0f
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    dx += change.position.x - change.previousPosition.x
-                                    if (!change.pressed) break
-                                }
-                                if (dx > 90.dp.toPx() && nowMillis() - lastSwipeBack < 900) closeApp()
-                            }
-                        },
+                        Modifier
+                            .align(androidx.compose.ui.Alignment.TopStart)
+                            .padding(10.dp)
+                            .size(40.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(Color(0xCCFFFFFF))
+                            .clickable { closeApp() },
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
                     ) {
-                        DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
+                        Icon(
+                            androidx.compose.material.icons.Icons.Outlined.ChevronLeft,
+                            contentDescription = "退出应用",
+                            tint = Color(0xFF16181C),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 } else {
                     val htmlApp = openApp?.let { id ->
@@ -102,22 +137,7 @@ fun App(clockText: String, store: LayoutStore) {
                         lastSwipeBack = nowMillis()
                         openApp = null
                     }
-                    Box(
-                        Modifier.fillMaxSize().pointerInput(openApp) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                if (down.position.x > 48.dp.toPx()) return@awaitEachGesture
-                                var dx = 0f
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    dx += change.position.x - change.previousPosition.x
-                                    if (!change.pressed) break
-                                }
-                                if (dx > 90.dp.toPx()) close()
-                            }
-                        },
-                    ) {
+                    Box(Modifier.fillMaxSize()) {
                         when {
                             htmlApp != null -> HtmlAppPage(htmlApp, close)
                             module != null -> module.Page(close)
