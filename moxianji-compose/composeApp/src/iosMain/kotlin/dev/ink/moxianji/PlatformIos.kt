@@ -58,3 +58,12 @@ actual fun LocalImage(path: String, modifier: Modifier) {
         modifier.background(androidx.compose.ui.graphics.Color(0xFFEDEDED)),
     )
 }
+
+// iOS 不允许常驻后台，这里明确不支持，界面据此隐藏开关
+actual fun keepAliveSupported(): Boolean = false
+
+actual fun setKeepAliveEnabled(enabled: Boolean) = Unit
+
+actual fun requestBatteryWhitelist() = Unit
+
+actual fun openAppSettings() = Unit

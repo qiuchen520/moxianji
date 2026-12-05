@@ -175,3 +175,44 @@ actual fun LocalImage(path: String, modifier: Modifier) {
         androidx.compose.foundation.layout.Box(modifier.background(androidx.compose.ui.graphics.Color(0xFFEDEDED)))
     }
 }
+
+actual fun keepAliveSupported(): Boolean = true
+
+actual fun setKeepAliveEnabled(enabled: Boolean) {
+    val ctx = currentActivity ?: return
+    val intent = android.content.Intent(ctx, KeepAliveService::class.java)
+    if (enabled) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            runCatching {
+                ctx.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)
+            }
+        }
+        runCatching { ctx.startForegroundService(intent) }
+    } else {
+        runCatching { ctx.stopService(intent) }
+    }
+}
+
+actual fun requestBatteryWhitelist() {
+    val ctx = currentActivity ?: return
+    runCatching {
+        ctx.startActivity(
+            android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:${ctx.packageName}"),
+            ),
+        )
+    }
+}
+
+actual fun openAppSettings() {
+    val ctx = currentActivity ?: return
+    runCatching {
+        ctx.startActivity(
+            android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:${ctx.packageName}"),
+            ),
+        )
+    }
+}

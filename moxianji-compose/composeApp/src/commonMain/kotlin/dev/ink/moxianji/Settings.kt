@@ -22,6 +22,9 @@ class AppSettings(private val store: LayoutStore) {
     var iconStyle by mutableStateOf(store.get("theme.icons") ?: "line")
     var fontScale by mutableStateOf(store.get("theme.font")?.toFloatOrNull() ?: 1f)
 
+    // 后台保活（安卓前台服务；开机自启由系统广播拉起）
+    var keepAlive by mutableStateOf(store.get("keep.alive") == "1")
+
     // 聊天开关
     var deepThink by mutableStateOf(store.get("chat.think") == "1")
     var webSearch by mutableStateOf(store.get("chat.search") == "1")
@@ -36,6 +39,10 @@ class AppSettings(private val store: LayoutStore) {
         store.put("api.model", model)
         store.put("user.name", userName)
         store.put("chat.system", systemPrompt)
+    }
+
+    fun saveKeepAlive() {
+        store.put("keep.alive", if (keepAlive) "1" else "0")
     }
 
     fun saveChatFlags() {

@@ -16,6 +16,7 @@ import dev.ink.moxianji.designsystem.MoxNotice
 import dev.ink.moxianji.designsystem.MoxSection
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +74,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Notice, About, Credits }
+private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Notice, KeepAlive, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -95,6 +96,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.Regex -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 3, true)
         SettingsPage.Memory -> MemoryScreen(env.memory) { page = SettingsPage.Hub }
         SettingsPage.Notice -> NoticePage { page = SettingsPage.Hub }
+        SettingsPage.KeepAlive -> KeepAlivePage { page = SettingsPage.Hub }
         SettingsPage.About -> AboutPage(
             onBack = { page = SettingsPage.Hub },
             onOpenCredits = { page = SettingsPage.Credits },
@@ -162,9 +164,13 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                     MoxNavRow(Icons.Outlined.Schedule, "真实时间感知", "让角色知道现在几点、今天几号 · 还没接", Color(0xFF4FB6A8)) {
                         notice = "真实时间感知还没接：要把设备时间注入提示词，下一版补。"
                     }
-                    MoxNavRow(Icons.Outlined.Settings, "后台保活", "退到后台也保持连接 · 还没接", Color(0xFF9B7BE0), showDivider = false) {
-                        notice = "后台保活还没接：纯本地版进后台会断流式请求。"
-                    }
+                    MoxNavRow(
+                        Icons.Outlined.Settings,
+                        "后台保护与自启动",
+                        "前台服务常驻 · 开机自动拉起 · 电池白名单",
+                        Color(0xFF9B7BE0),
+                        showDivider = false,
+                    ) { onOpen(SettingsPage.KeepAlive) }
                 }
             }
             item { MoxSection("关于") }
@@ -334,6 +340,82 @@ private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun KeepAlivePage(onBack: () -> Unit) {
+    val settings = LocalAppEnv.current.settings
+    var enabled by remember { mutableStateOf(settings.keepAlive) }
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar("后台保护与自启动", "切后台不被清 · 开机自动拉起", onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item { MoxSection("后台保护") }
+            item {
+                MoxGroup {
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            if (!keepAliveSupported()) return@clickable
+                            enabled = !enabled
+                            settings.keepAlive = enabled
+                            settings.saveKeepAlive()
+                            setKeepAliveEnabled(enabled)
+                        }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("开着就别让系统杀", fontSize = 15.sp, color = MoxInk)
+                            Text(
+                                if (!keepAliveSupported()) "这个平台不支持常驻后台" else "前台服务 + 一条静音通知，不联网、不轮询",
+                                fontSize = 12.sp,
+                                color = MoxSub,
+                            )
+                        }
+                        Text(
+                            if (enabled) "已开" else "关闭",
+                            fontSize = 13.sp,
+                            color = if (enabled) MoxAccent else MoxSub,
+                        )
+                    }
+                }
+            }
+            item { MoxSection("自启动") }
+            item {
+                MoxGroup {
+                    MoxNavRow(
+                        Icons.Outlined.Settings,
+                        "允许开机自启",
+                        "部分手机要在这里放行：打开应用设置，找「自启动 / 后台运行」并允许",
+                        MoxAccent,
+                    ) { openAppSettings() }
+                    MoxNavRow(
+                        Icons.Outlined.Info,
+                        "电池优化白名单",
+                        "把墨线机排除在省电优化外，后台更稳",
+                        Color(0xFF4FB6A8),
+                        showDivider = false,
+                    ) { requestBatteryWhitelist() }
+                }
+            }
+            item { MoxSection("说明") }
+            item {
+                MoxGroup {
+                    Text(
+                        "开着后台保护时，切到后台、锁屏都不会断掉正在生成的回复；" +
+                            "代价是通知栏常驻一条「墨线机在后台待命」，系统设置里可以随时关掉。" +
+                            "国产 ROM 还需要在系统设置里允许自启动，否则开机会被拦。",
+                        fontSize = 13.sp,
+                        color = MoxSub,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(28.dp)) }
         }
     }
 }
@@ -521,5 +603,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.43.0"
+    const val VERSION = "0.44.0"
 }

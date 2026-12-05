@@ -25,6 +25,10 @@ class MainActivity : ComponentActivity() {
         }
         val clock = SimpleDateFormat("HH:mm", Locale.CHINA).format(Date())
         val store = PrefsLayoutStore(this)
+        // 上次开着后台保活：启动时把前台服务拉起来
+        if (store.get("keep.alive") == "1") {
+            runCatching { startForegroundService(android.content.Intent(this, KeepAliveService::class.java)) }
+        }
         setContent { App(clockText = clock, store = store) }
     }
 }

@@ -32,3 +32,15 @@ expect fun saveImageBytes(bytes: ByteArray): String
 /** 显示本地图片；iOS 先给灰块占位。 */
 @Composable
 expect fun LocalImage(path: String, modifier: Modifier)
+
+/** 后台保活：安卓用前台服务常驻，iOS 暂不支持。 */
+expect fun keepAliveSupported(): Boolean
+
+/** 开/关后台保活（安卓会起/停前台服务）。 */
+expect fun setKeepAliveEnabled(enabled: Boolean)
+
+/** 请系统把本应用放进电池优化白名单（安卓弹系统确认）。 */
+expect fun requestBatteryWhitelist()
+
+/** 打开本应用在系统里的设置页（各家 ROM 的自启动开关都在里面）。 */
+expect fun openAppSettings()
