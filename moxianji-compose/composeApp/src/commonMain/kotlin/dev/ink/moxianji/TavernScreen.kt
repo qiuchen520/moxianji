@@ -248,7 +248,7 @@ private fun CharacterEditor(card: CharacterCard, tavern: TavernStore, onClose: (
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TavernAvatar(draft.avatarImage, draft.name, draft.avatarColor, 56.dp)
                     Spacer(Modifier.width(12.dp))
-                    MxChip("上传头像") { pickAvatar() }
+                    MxChip("上传头像", selected = false) { pickAvatar() }
                 }
                 Spacer(Modifier.height(8.dp))
                 TavernField("头像底色 #hex", draft.avatarColor) {
