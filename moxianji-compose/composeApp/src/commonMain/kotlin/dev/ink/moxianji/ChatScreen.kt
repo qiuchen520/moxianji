@@ -623,7 +623,7 @@ private fun ConversationPane(
                                 preview = last?.let { if (it.text.isBlank() && it.imagePath.isNotBlank()) "[图片]" else it.text.replace('\n', ' ') }
                                     ?: "群聊",
                                 time = fmtClock(last?.ts ?: 0),
-                                avatarColor = TgBlue,
+                                avatarColor = avatarColorFor(group.name),
                                 selected = key == selectedKey,
                                 onClick = { onSelect(key) },
                             )
@@ -637,7 +637,7 @@ private fun ConversationPane(
                                         if (msg.text.isBlank() && msg.imagePath.isNotBlank()) "[图片]" else msg.text.replace('\n', ' ')
                                 } ?: card.description.ifBlank { card.personality },
                                 time = fmtClock(last?.ts ?: 0),
-                                avatarColor = hexColor(card.avatarColor),
+                                avatarColor = avatarColorFor(card.name),
                                 selected = card.id == selectedKey,
                                 onClick = { onSelect(card.id) },
                             )
@@ -681,6 +681,7 @@ private fun TelegramChatRow(
         Row(
             Modifier
                 .fillMaxWidth()
+                .shadow(if (selected) 3.dp else 0.dp, RoundedCornerShape(18.dp), clip = false)
                 .clip(RoundedCornerShape(18.dp))
                 .background(if (selected) Color.White else Color.Transparent)
                 .clickable { onClick() }
@@ -856,12 +857,13 @@ private fun ChatPane(
                     .align(Alignment.Center)
                     .height(52.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(TgPill)
+                    .background(Color.White)
+                    .border(1.dp, TgBorder, RoundedCornerShape(26.dp))
                     .clickable { settingsOpen = true }
                     .padding(start = 4.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TelegramAvatar(open.title.take(1), hexColor(open.avatarColor), 44.dp)
+                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 44.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     open.title,
@@ -887,7 +889,15 @@ private fun ChatPane(
                 val prevDay = prev?.let { fmtDay(it.ts) }.orEmpty()
                 if (day.isNotEmpty() && day != prevDay) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                        Text(day, fontSize = 12.sp, color = TgGrey)
+                        Text(
+                            day,
+                            fontSize = 11.sp,
+                            color = TgGrey,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(TgPill)
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                        )
                     }
                 }
                 TelegramMessageRow(
@@ -1019,8 +1029,18 @@ private val TgBlue = Color(0xFF33B6FF)
 private val TgSendIdle = Color(0xFFB8DFFF)
 private val TgHairline = Color(0xFFE9ECEF)
 private val TgIcon = Color(0xFF3F4650)
-private val TgPanel = Color(0xFFF6F7F9)
-private val TgBubble = Color(0xFFEFF0F3)
+private val TgPanel = Color(0xFFF5F6F8)
+private val TgBubble = Color(0xFFF2F3F5)
+private val TgMineBubble = Color(0xFFE4EFFF)
+private val TgMineText = Color(0xFF10233F)
+private val TgAvatarPalette = listOf(
+    Color(0xFF5B8DEF), Color(0xFF7C9CF5), Color(0xFF4FB6A8), Color(0xFFE0A24E),
+    Color(0xFFE07A8B), Color(0xFF9B7BE0), Color(0xFF5BB8E0), Color(0xFF7FA65A),
+)
+
+/** 按名字散列取一个稳定、柔和的头像一个色。 */
+private fun avatarColorFor(seed: String): Color =
+    TgAvatarPalette[(seed.hashCode() and 0x7fffffff) % TgAvatarPalette.size]
 private val TgBorder = Color(0xFFE3E5EA)
 private val TgPillBg = Color(0xFFF0F2F5)
 private val TgPill = Color(0xFFF2F3F5)
@@ -1063,7 +1083,7 @@ private fun TelegramMessageRow(
     ) {
         if (!mine) {
             if (showAvatar) {
-                TelegramAvatar(open.title.take(1), hexColor(open.avatarColor), 40.dp)
+                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 40.dp)
             } else {
                 Spacer(Modifier.width(40.dp))
             }
@@ -1075,7 +1095,7 @@ private fun TelegramMessageRow(
                     .widthIn(max = 520.dp)
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
                     .clip(RoundedCornerShape(26.dp))
-                    .background(TgBubble)
+                    .background(if (mine) TgMineBubble else TgBubble)
                     .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
             ) {
                 if (!mine && open.group != null && msg.speaker.isNotBlank()) {
@@ -1090,7 +1110,7 @@ private fun TelegramMessageRow(
                     Spacer(Modifier.height(6.dp))
                 }
                 if (msg.text.isNotBlank()) {
-                    Text(msg.text, fontSize = 15.sp, color = Color(0xFF1A1A1A))
+                    Text(msg.text, fontSize = 15.sp, color = if (mine) TgMineText else Color(0xFF1A1A1A))
                 }
             }
             if (msg.variants.size > 1) {
