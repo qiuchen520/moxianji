@@ -33,6 +33,7 @@ actual suspend fun streamChat(
     headers: Map<String, String>,
     body: String,
     onDelta: suspend (String) -> Unit,
+    onReasoning: suspend (String) -> Unit,
 ): String {
     val text = postJson(url, headers, body)
     val reply = extractReply(text)

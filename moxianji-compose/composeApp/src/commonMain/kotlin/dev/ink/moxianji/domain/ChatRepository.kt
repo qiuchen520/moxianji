@@ -20,6 +20,8 @@ data class StoredMessage(
     val ts: Long = 0,
     /** 图片消息：应用私有目录里的文件路径（空 = 纯文字）。 */
     val imagePath: String = "",
+    /** 深度思考内容（模型的 reasoning），空 = 没有。 */
+    val reasoning: String = "",
 )
 
 /** 持久化接口：先走键值存储，之后换成 SQLDelight 实现即可，UI/领域层不用改。 */
@@ -59,7 +61,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
     override fun load(conversationId: String): List<StoredMessage> {
         val raw = store.get(key(conversationId)) ?: return emptyList()
         return raw.lineSequence().filter { it.isNotBlank() }.mapNotNull { line ->
-            val f = line.split("|", limit = 6)
+            val f = line.split("|", limit = 7)
             when {
                 f.size >= 3 -> {
                     val variants = unesc(f[2]).split('\u0004').filter { it.isNotEmpty() }
@@ -70,6 +72,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
                         speaker = if (f.size >= 4) unesc(f[3]) else "",
                         ts = if (f.size >= 5) f[4].toLongOrNull() ?: 0L else 0L,
                         imagePath = if (f.size >= 6) unesc(f[5]) else "",
+                        reasoning = if (f.size >= 7) unesc(f[6]) else "",
                     )
                 }
 
@@ -187,6 +190,14 @@ class ChatRepository(private val persistence: ChatPersistence) {
         list[index] = old.copy(text = text, variants = variants)
         publish()
         flush(conversationId)
+    }
+
+    /** 流式思考过程的增量更新。 */
+    fun updateLastReasoning(conversationId: String, reasoning: String) {
+        val list = list(conversationId)
+        if (list.isEmpty()) return
+        list[list.lastIndex] = list.last().copy(reasoning = reasoning)
+        publish()
     }
 
     fun removeAt(conversationId: String, index: Int) {

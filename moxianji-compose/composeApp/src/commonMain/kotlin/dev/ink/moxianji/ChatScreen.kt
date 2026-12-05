@@ -292,6 +292,7 @@ fun ChatScreen(
                         ticks += 1
                         chat.updateLast(current.key, clean, persistNow = ticks % 4 == 0)
                     },
+                    onReasoning = { thinking -> chat.updateLastReasoning(current.key, thinking) },
                 )
                 val finalText = chat.messages(current.key).lastOrNull()?.text.orEmpty()
                 val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
@@ -432,6 +433,12 @@ fun ChatScreen(
                         onSend = { send() },
                         onSendImage = { path -> open?.let { chat.append(it.key, StoredMessage("user", "", imagePath = path)) } },
                         onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
+                onChangeCardAvatar = { path ->
+                    open?.card?.let { card -> tavern.updateCharacter(card.copy(avatarImage = path)) }
+                },
+                        onChangeCardAvatar = { path ->
+                            open?.card?.let { card -> tavern.updateCharacter(card.copy(avatarImage = path)) }
+                        },
                         onRegenerate = { send(regenerate = true) },
                         onContinue = { send(continueGen = true) },
                         onSummarize = { summarizeMemory() },
@@ -815,6 +822,7 @@ private fun ChatPane(
     onSend: () -> Unit,
     onSendImage: (String) -> Unit,
     onEditMessage: (Int, String) -> Unit,
+    onChangeCardAvatar: (String) -> Unit,
     onRegenerate: () -> Unit,
     onContinue: () -> Unit,
     onSummarize: () -> Unit,
@@ -890,6 +898,7 @@ private fun ChatPane(
             onDeleteGroup = if (open.group != null) onDeleteGroup else null,
             onOpenMemory = { memoryOpen = true },
             onSwitchModel = { modelPicker = true },
+            onChangeAvatar = { path -> open.card?.let { onChangeCardAvatar(path) } },
         )
         return
     }
@@ -1243,6 +1252,24 @@ private fun TelegramMessageRow(
                     Text(msg.speaker, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TgBlue)
                     Spacer(Modifier.height(2.dp))
                 }
+                if (msg.reasoning.isNotBlank()) {
+                    var thinkOpen by remember(index) { mutableStateOf(false) }
+                    Text(
+                        if (thinkOpen) "收起思考" else "思考过程",
+                        fontSize = 11.sp,
+                        color = TgGrey,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(TgPill)
+                            .clickable { thinkOpen = !thinkOpen }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                    if (thinkOpen) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(msg.reasoning, fontSize = 12.sp, color = TgGrey)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
                 if (msg.imagePath.isNotBlank()) {
                     LocalImage(
                         path = msg.imagePath,
@@ -1408,6 +1435,7 @@ private fun ChatSettingsPane(
     onDeleteGroup: (() -> Unit)? = null,
     onOpenMemory: (() -> Unit)? = null,
     onSwitchModel: (() -> Unit)? = null,
+    onChangeAvatar: ((String) -> Unit)? = null,
 ) {
     var showLore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -1447,6 +1475,13 @@ private fun ChatSettingsPane(
                     }
                     if (onSwitchModel != null) {
                         TgTextRow("模型", settings.model.ifBlank { "未设置" }, onClick = onSwitchModel)
+                    }
+                    if (onChangeAvatar != null && open.card != null) {
+                        val pickCardAvatar = rememberImagePicker { bytes ->
+                            val path = saveImageBytes(bytes)
+                            if (path.isNotBlank()) onChangeAvatar(path)
+                        }
+                        TgTextRow("角色头像", "点一下换图片", onClick = pickCardAvatar)
                     }
                 }
             }

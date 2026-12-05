@@ -69,6 +69,7 @@ actual suspend fun streamChat(
     headers: Map<String, String>,
     body: String,
     onDelta: suspend (String) -> Unit,
+    onReasoning: suspend (String) -> Unit,
 ): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
     val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
         requestMethod = "POST"
@@ -87,11 +88,17 @@ actual suspend fun streamChat(
         }
         val reader = conn.inputStream.bufferedReader()
         val full = StringBuilder()
+        val thinking = StringBuilder()
         while (true) {
             val line = reader.readLine() ?: break
             if (!line.startsWith("data:")) continue
             val payload = line.removePrefix("data:").trim()
             if (payload == "[DONE]") break
+            val think = extractReasoning(payload)
+            if (think.isNotEmpty()) {
+                thinking.append(think)
+                onReasoning(thinking.toString())
+            }
             val delta = extractReply(payload)
             if (delta.isNotEmpty()) {
                 full.append(delta)

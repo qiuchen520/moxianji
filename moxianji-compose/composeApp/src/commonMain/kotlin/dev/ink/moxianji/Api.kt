@@ -15,6 +15,7 @@ expect suspend fun streamChat(
     headers: Map<String, String>,
     body: String,
     onDelta: suspend (String) -> Unit,
+    onReasoning: suspend (String) -> Unit,
 ): String
 
 /** 用户可能只填 api.deepseek.com 或 https://xxx/v1，这里补齐成完整接口地址。 */
@@ -179,4 +180,45 @@ fun extractReply(json: String): String {
         i += 1
     }
     return out.toString()
+}
+
+/** 深度思考增量：兼容 reasoning_content（DeepSeek）与 reasoning（OpenAI 系）。 */
+fun extractReasoning(json: String): String {
+    for (key in listOf("reasoning_content", "reasoning")) {
+        val keyAt = json.lastIndexOf("\"$key\"")
+        if (keyAt < 0) continue
+        val colon = json.indexOf(':', keyAt)
+        if (colon < 0) continue
+        var i = json.indexOf('"', colon) + 1
+        if (i <= 0) continue
+        val out = StringBuilder()
+        while (i < json.length) {
+            val c = json[i]
+            when {
+                c == '\\' && i + 1 < json.length -> {
+                    when (val n = json[i + 1]) {
+                        'n' -> out.append('\n')
+                        't' -> out.append('\t')
+                        'r' -> out.append('\r')
+                        '"' -> out.append('"')
+                        '\\' -> out.append('\\')
+                        'u' -> {
+                            if (i + 5 < json.length) {
+                                runCatching { out.append(json.substring(i + 2, i + 6).toInt(16).toChar()) }
+                                i += 4
+                            }
+                        }
+                        else -> out.append(n)
+                    }
+                    i += 2
+                }
+                c == '"' -> return out.toString()
+                else -> {
+                    out.append(c)
+                    i += 1
+                }
+            }
+        }
+    }
+    return ""
 }
