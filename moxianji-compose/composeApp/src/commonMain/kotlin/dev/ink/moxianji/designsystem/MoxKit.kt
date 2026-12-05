@@ -137,6 +137,7 @@ fun MoxField(
     onChange: (String) -> Unit,
     placeholder: String = "",
     secret: Boolean = false,
+    multiline: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         Text(label, fontSize = 12.sp, color = MoxSub)
@@ -149,7 +150,8 @@ fun MoxField(
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
-                singleLine = true,
+                singleLine = !multiline,
+                minLines = if (multiline) 3 else 1,
                 textStyle = TextStyle(fontSize = 15.sp, color = MoxInk),
                 cursorBrush = SolidColor(MoxAccent),
                 visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation()

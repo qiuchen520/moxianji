@@ -130,7 +130,19 @@ fun decodeLayout(raw: String?): SavedLayout? {
 
 fun isDockFolder(entry: String): Boolean = entry.startsWith(FOLDER_PREFIX)
 
-fun dockFolderChildren(entry: String): List<String> =
-    entry.removePrefix(FOLDER_PREFIX).split(";").filter { it.isNotBlank() }
+// dock 里的文件夹编码：folder:<标题>|<id1>;<id2>…  （老数据 folder:<id1>;<id2> 仍然能读，标题为空）
+private fun dockFolderBody(entry: String): String = entry.removePrefix(FOLDER_PREFIX)
 
-fun dockFolderEntry(children: List<String>): String = FOLDER_PREFIX + children.joinToString(";")
+fun dockFolderChildren(entry: String): List<String> {
+    val body = dockFolderBody(entry)
+    val ids = if (body.contains("|")) body.substringAfter("|") else body
+    return ids.split(";").filter { it.isNotBlank() }
+}
+
+fun dockFolderTitle(entry: String): String {
+    val body = dockFolderBody(entry)
+    return if (body.contains("|")) body.substringBefore("|") else ""
+}
+
+fun dockFolderEntry(children: List<String>, title: String = ""): String =
+    FOLDER_PREFIX + title.replace("|", "／").replace(";", "，") + "|" + children.joinToString(";")

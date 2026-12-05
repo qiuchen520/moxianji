@@ -275,7 +275,7 @@ class DeskState(private val store: LayoutStore) {
                 val kids = dockFolderChildren(entry)
                     .distinct()
                     .filter { it !in topLevel && kidsSeen.add(it) }
-                if (kids.isNotEmpty()) newDock.add(dockFolderEntry(kids))
+                if (kids.isNotEmpty()) newDock.add(dockFolderEntry(kids, dockFolderTitle(entry)))
             } else if (seenTop.add(entry)) {
                 newDock.add(entry)
             }
@@ -331,7 +331,7 @@ class DeskState(private val store: LayoutStore) {
     fun moveToDock(appId: String, index: Int, itemId: String) {
         syncView()
         val item = items.firstOrNull { it.id == itemId } ?: return
-        val entry = if (item.appId == FOLDER) dockFolderEntry(item.children) else item.appId
+        val entry = if (item.appId == FOLDER) dockFolderEntry(item.children, item.title) else item.appId
         if (!dock.contains(entry)) dock.add(index.coerceIn(0, dock.size), entry)
         items.removeAll { it.id == itemId }
         persist()
@@ -376,6 +376,7 @@ class DeskState(private val store: LayoutStore) {
                 col = col,
                 row = row,
                 children = dockFolderChildren(entry),
+                title = dockFolderTitle(entry),
             )
         } else {
             DeskItem(nextId(), entry, page, col, row)
@@ -409,7 +410,7 @@ class DeskState(private val store: LayoutStore) {
         if (targetIndex < 0) return false
         val target = items[targetIndex]
         if (target.spanX != 1 || target.spanY != 1) return false
-        if (appInfo(target.appId) == null) return false
+        if (target.appId != FOLDER && appInfo(target.appId) == null) return false
         if (appInfo(appId)?.isWidget == true) return false
         val merged = if (target.appId == FOLDER) {
             (target.children + appId).distinct()
@@ -455,7 +456,7 @@ class DeskState(private val store: LayoutStore) {
             when {
                 children.isEmpty() -> dock.removeAt(index)
                 children.size == 1 -> dock[index] = children.first()
-                else -> dock[index] = dockFolderEntry(children)
+                else -> dock[index] = dockFolderEntry(children, dockFolderTitle(entry))
             }
         }
         val exists = items.any { it.appId == appId && it.appId != FOLDER } || dock.contains(appId)
@@ -477,7 +478,7 @@ class DeskState(private val store: LayoutStore) {
         syncView()
         val children = (dockFolderChildren(entry) + appId).distinct()
         val index = dock.indexOf(entry)
-        if (index >= 0) dock[index] = dockFolderEntry(children)
+        if (index >= 0) dock[index] = dockFolderEntry(children, dockFolderTitle(entry))
         if (itemId != null) items.removeAll { it.id == itemId } else dock.remove(appId)
         persist()
     }

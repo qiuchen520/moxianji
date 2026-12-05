@@ -188,6 +188,13 @@ fun ApiPage(settings: AppSettings, onBack: () -> Unit) {
                         MoxField("密钥", settings.apiKey, { settings.apiKey = it }, placeholder = "sk-…", secret = true)
                         MoxField("模型", settings.model, { settings.model = it }, placeholder = "deepseek-chat")
                         MoxField("你的名字", settings.userName, { settings.userName = it }, placeholder = "我")
+                        MoxField(
+                            "系统提示词",
+                            settings.systemPrompt,
+                            { settings.systemPrompt = it },
+                            placeholder = "你是墨线机里的 AI 助手，说话温和、简洁，用中文。",
+                            multiline = true,
+                        )
                     }
                 }
                 item { MoxSection("连通性") }
