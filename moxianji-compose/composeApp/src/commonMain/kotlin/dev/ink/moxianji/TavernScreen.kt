@@ -1,5 +1,7 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.domain.tavern.PngCharacterCard
+
 import dev.ink.moxianji.designsystem.MoxAccent
 import dev.ink.moxianji.designsystem.MoxAvatar
 import dev.ink.moxianji.designsystem.MoxBar
@@ -172,6 +174,7 @@ fun TavernScreen(
 ) {
     var tab by remember { mutableStateOf(initialTab) }
     var hintOpen by remember { mutableStateOf(true) }
+    var importNotice by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<CharacterCard?>(null) }
     var editingBook by remember { mutableStateOf<Lorebook?>(null) }
     var editingPreset by remember { mutableStateOf<Preset?>(null) }
@@ -792,4 +795,67 @@ private fun RegexEditor(rule: RegexRule, tavern: TavernStore, onClose: () -> Uni
             }
         }
     }
+}
+
+/** 从酒馆文件导入：PNG 角色卡 / JSON 角色卡 / 世界书 JSON。返回一句结果文案。 */
+private fun importTavernFile(bytes: ByteArray, fileName: String, tavern: TavernStore): String {
+    val pngJson = dev.ink.moxianji.domain.tavern.PngCharacterCard.extractJson(bytes)
+    val raw = pngJson ?: bytes.decodeToString().trim().takeIf { it.startsWith("{") }
+        ?: return "认不出这个文件（支持酒馆角色卡 PNG / JSON 和世界书 JSON）"
+    return when {
+        raw.contains("\"entries\"") -> {
+            val book = tavern.addLorebook(fileName.substringBeforeLast('.').ifBlank { "导入的世界书" })
+            val entries = parseWorldInfoEntries(raw)
+            tavern.updateLorebook(book.copy(entries = entries))
+            "已导入世界书「${book.name}」共 ${entries.size} 条"
+        }
+        else -> {
+            val card = CharacterJson.import(raw, "")
+            if (card == null) "角色卡解析失败" else {
+                tavern.addCharacter(card)
+                "已导入角色「${card.name}」"
+            }
+        }
+    }
+}
+
+private fun jsonText(body: String, key: String): String? =
+    Regex("\"$key\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").find(body)
+        ?.groupValues?.get(1)
+        ?.replace("\\n", "\n")?.replace("\\\"", "\"")?.replace("\\\\", "\\")
+
+private fun jsonInt(body: String, key: String): Int? =
+    Regex("\"$key\"\\s*:\\s*(-?\\d+)").find(body)?.groupValues?.get(1)?.toIntOrNull()
+
+private fun jsonKeys(body: String): List<String> {
+    val start = body.indexOf("\"key\"")
+    if (start < 0) return emptyList()
+    val arr = body.indexOf('[', start)
+    val end = body.indexOf(']', arr)
+    if (arr < 0 || end < 0) return emptyList()
+    return Regex("\"((?:\\\\.|[^\"\\\\])*)\"").findAll(body.substring(arr, end))
+        .map { it.groupValues[1] }.toList()
+}
+
+private fun parseWorldInfoEntries(raw: String): List<LoreEntry> {
+    val out = mutableListOf<LoreEntry>()
+    var seq = 0
+    Regex("\"\\d+\"\\s*:\\s*\\{((?:[^{}]|\\{[^{}]*\\})*)\\}").findAll(raw).forEach { match ->
+        val body = match.groupValues[1]
+        val content = jsonText(body, "content") ?: return@forEach
+        if (content.isBlank()) return@forEach
+        seq += 1
+        out.add(
+            LoreEntry(
+                id = "wi$seq",
+                keys = jsonKeys(body),
+                content = content,
+                order = jsonInt(body, "order") ?: 100,
+                enabled = !body.contains("\"disable\":true"),
+                constant = body.contains("\"constant\":true"),
+                depth = jsonInt(body, "depth") ?: 0,
+            ),
+        )
+    }
+    return out
 }

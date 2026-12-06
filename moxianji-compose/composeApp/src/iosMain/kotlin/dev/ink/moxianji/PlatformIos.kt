@@ -71,3 +71,6 @@ actual fun openAppSettings() = Unit
 
 @Composable
 actual fun SystemBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
+
+@Composable
+actual fun rememberFilePicker(onPicked: (ByteArray, String) -> Unit): () -> Unit = {}

@@ -48,3 +48,7 @@ expect fun openAppSettings()
 /** 系统返回键/返回手势：安卓交给 BackHandler，iOS 不处理。 */
 @Composable
 expect fun SystemBackHandler(enabled: Boolean, onBack: () -> Unit)
+
+/** 系统文件选择器：返回字节 + 文件名（导入酒馆角色卡/世界书用）。iOS 先 No-op。 */
+@Composable
+expect fun rememberFilePicker(onPicked: (ByteArray, String) -> Unit): () -> Unit

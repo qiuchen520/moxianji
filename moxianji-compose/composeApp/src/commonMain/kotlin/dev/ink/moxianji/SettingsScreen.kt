@@ -137,29 +137,20 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                         account.nickname.ifBlank { "昵称 / 头像 / 统计" },
                         MoxAccent,
                     ) { onOpen(SettingsPage.Profile) }
-                    MoxNavRow(
-                        Icons.Outlined.Key,
-                        "官网账号",
-                        if (account.email.isBlank()) "还没登录 · moxian.cloudzyro.app" else account.email,
-                        Color(0xFF4FB6A8),
-                        showDivider = false,
-                    ) { onOpen(SettingsPage.Profile) }
+
                 }
             }
 
             item { MoxSection("模型接口") }
             item {
                 MoxGroup {
-                    MoxNavRow(Icons.Outlined.Key, "大模型接口", "地址 / 密钥 / 测连通 / 系统提示词", MoxAccent) {
-                        onOpen(SettingsPage.ApiHub)
-                    }
                     MoxNavRow(
-                        Icons.Outlined.Psychology,
-                        "模型",
-                        env.settings.model.ifBlank { "还没选" },
-                        Color(0xFF5B8DEF),
+                        Icons.Outlined.Key,
+                        "模型与接口",
+                        "当前：${env.settings.model.ifBlank { "还没选" }} · 地址 / 密钥 / 测连通 / 选模型",
+                        MoxAccent,
                         showDivider = false,
-                    ) { onOpen(SettingsPage.Models) }
+                    ) { onOpen(SettingsPage.Api) }
                 }
             }
 
@@ -827,5 +818,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.63.0"
+    const val VERSION = "0.64.0"
 }

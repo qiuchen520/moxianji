@@ -268,3 +268,27 @@ actual fun openAppSettings() {
 actual fun SystemBackHandler(enabled: Boolean, onBack: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = enabled, onBack = onBack)
 }
+
+@Composable
+actual fun rememberFilePicker(onPicked: (ByteArray, String) -> Unit): () -> Unit {
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ctx = currentActivity ?: return@rememberLauncherForActivityResult
+        try {
+            val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes != null) {
+                var name = uri.lastPathSegment?.substringAfterLast('/') ?: "导入文件"
+                ctx.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0 && cursor.moveToFirst()) name = cursor.getString(idx) ?: name
+                }
+                onPicked(bytes, name)
+            }
+        } catch (_: Exception) {
+            // 读不到就当没选
+        }
+    }
+    return { launcher.launch("*/*") }
+}
