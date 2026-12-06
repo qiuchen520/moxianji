@@ -116,13 +116,36 @@ class SkillStore(private val store: LayoutStore) {
     }
 }
 
-/** 给提示词用的技能段（只放启用的，单份最多 4000 字，免得撑爆上下文）。 */
-fun SkillStore.promptBlock(): String {
+/**
+ * 给提示词用的技能目录：只放名字+用途，正文由模型按需调 read_skill 取，
+ * 这样装几十个技能也不会把上下文撑爆。
+ */
+fun SkillStore.catalogBlock(): String {
     val list = enabled()
     if (list.isEmpty()) return ""
-    return list.joinToString("\n\n") { skill ->
-        "【技能：${skill.name}】${skill.description}\n${skill.body.take(4000)}"
+    return "可用技能（需要完整内容时调用 read_skill 读取）：\n" +
+        list.joinToString("\n") { "- ${it.name}：${it.description.ifBlank { "（无说明）" }}" }
+}
+
+/** 导出：每份技能一段 SKILL.md，用 ---8<--- 分隔，方便一整段复制走。 */
+fun SkillStore.exportText(): String = all().joinToString("\n---8<---\n") { skill ->
+    buildString {
+        appendLine("---")
+        appendLine("name: ${skill.name}")
+        if (skill.description.isNotBlank()) appendLine("description: ${skill.description}")
+        appendLine("---")
+        append(skill.body)
     }
+}
+
+/** 导入：按分隔线切开逐份解析，返回导入数量。 */
+fun SkillStore.importText(text: String): Int {
+    val parts = text.split("---8<---").map { it.trim() }.filter { it.isNotBlank() }
+    var count = 0
+    parts.forEach { part ->
+        parse(part)?.let { add(it); count++ }
+    }
+    return count
 }
 
 /** 技能管理页：粘贴一份 SKILL.md 就能加。 */
@@ -169,6 +192,19 @@ fun SkillsScreen(store: SkillStore, onBack: () -> Unit) {
                 }
             }
             if (notice != null) item { MoxNotice(notice!!) }
+            item { MoxSection("导入导出") }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MoxChip("导出全部到剪贴板") {
+                        copyToClipboard(store.exportText())
+                        notice = "已复制 ${skills.size} 份技能，换机粘过去点「从剪贴板导入」"
+                    }
+                    MoxChip("从剪贴板导入") {
+                        val count = store.importText(clipboardText())
+                        notice = if (count == 0) "剪贴板里没读到技能" else "已导入 $count 份技能"
+                    }
+                }
+            }
             item { MoxSection("添加技能") }
             item {
                 Column(

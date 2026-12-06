@@ -1,6 +1,7 @@
 package dev.ink.moxianji.domain.tools
 
 import dev.ink.moxianji.GuardStore
+import dev.ink.moxianji.SkillStore
 import dev.ink.moxianji.platformPermissions
 import dev.ink.moxianji.postLocalNotification
 import dev.ink.moxianji.requestPlatformPermission
@@ -50,11 +51,13 @@ object ActionRunner {
         - guard_remove：参数 app，解除禁止
         - guard_status：看现在禁了哪些、违规几次
         - notify：参数 title、text，给用户发一条本地通知
+        - list_skills：列出用户装了哪些技能（只给名字和用途）
+        - read_skill：参数 name，读取某份技能的完整内容
         规则：做不到的事先调 permission_status 差什么权限，再调 permission_request 把授权页弹出来，
         然后告诉用户「去点上允许，点完我就能替你办」。调用工具时不要给用户看 JSON 源码。
     """.trimIndent()
 
-    fun run(action: ToolAction, guard: GuardStore): String = when (action.name) {
+    fun run(action: ToolAction, guard: GuardStore, skills: SkillStore): String = when (action.name) {
         "permission_status" -> {
             val list = platformPermissions()
             if (list.isEmpty()) {
@@ -115,6 +118,21 @@ object ActionRunner {
                 val last = hits.lastOrNull()
                 if (last != null) append("，最近一次是「${last.label}」")
             }
+        }
+
+        "list_skills" -> {
+            val list = skills.all()
+            if (list.isEmpty()) "用户还没装技能。" else list.joinToString("
+") {
+                "- ${it.name}：${it.description.ifBlank { "（无说明）" }}${if (it.enabled) "" else "（未启用）"}"
+            }
+        }
+
+        "read_skill" -> {
+            val name = action.args["name"].orEmpty().trim()
+            val skill = skills.all().firstOrNull { it.name == name || it.name.contains(name) }
+            if (skill == null) "没找到技能「$name」，先用 list_skills 看看有哪些。" else "【${skill.name}】
+${skill.body}"
         }
 
         "notify" -> {

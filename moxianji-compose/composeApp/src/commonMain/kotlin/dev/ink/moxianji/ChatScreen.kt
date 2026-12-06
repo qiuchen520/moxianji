@@ -399,7 +399,7 @@ fun ChatScreen(
                 ChatTurn("system", AgentToolsPrompt),
                 ChatTurn("system", dev.ink.moxianji.domain.tools.ActionRunner.hint()),
             ) + listOfNotNull(
-                env.skills.promptBlock().takeIf { it.isNotBlank() }?.let { ChatTurn("system", it) },
+                env.skills.catalogBlock().takeIf { it.isNotBlank() }?.let { ChatTurn("system", it) },
                 ChatTurn("system", rpPrompt),
             ).let { it } + listOfNotNull(
                 gapLine.takeIf { it.isNotBlank() }?.let { ChatTurn("system", it) },
@@ -450,7 +450,7 @@ fun ChatScreen(
                 // 模型要是写了 ```widget / ```html / ```tool，就当成工具调用执行掉，聊天里只留「做好了什么」
                 val (noToolText, toolActions) = dev.ink.moxianji.domain.tools.ToolFences.extract(cleaned)
                 val toolResults = toolActions.map { action ->
-                    val result = dev.ink.moxianji.domain.tools.ActionRunner.run(action, env.guard)
+                    val result = dev.ink.moxianji.domain.tools.ActionRunner.run(action, env.guard, env.skills)
                     "${action.name}：$result"
                 }
                 val created = createFromReply(noToolText.ifBlank { cleaned }, customStore)
