@@ -179,3 +179,14 @@ fun extractReasoning(json: String): String {
     }
     return ""
 }
+
+/** 带响应头/状态码的 HTTP 结果（MCP 要读 Mcp-Session-Id 和 content-type）。 */
+data class HttpResult(val code: Int, val headers: Map<String, String>, val body: String)
+
+/** 发一个可带 body 的请求，拿回状态码 + 响应头 + 正文。iOS 目前退化成普通 post/get。 */
+expect suspend fun httpRequest(
+    method: String,
+    url: String,
+    headers: Map<String, String>,
+    body: String?,
+): HttpResult

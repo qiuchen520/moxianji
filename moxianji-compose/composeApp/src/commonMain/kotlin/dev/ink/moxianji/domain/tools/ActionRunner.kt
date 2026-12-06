@@ -56,6 +56,10 @@ object ActionRunner {
         - read_skill：参数 name，读取某份技能的完整内容
         - mcp_tools：参数 server，列出某台 MCP 服务器的工具
         - mcp_call：参数 server、tool、args（JSON 对象字符串），调用 MCP 工具
+        内置「小红书」MCP（用户本机跑着 xiaohongshu-mcp 时可用）：真实工具名是
+        check-login / search / list-feeds / get-feed-detail / publish / post-comment /
+        reply-comment / like-feed / favorite-feed / user-profile / login / get-qrcode；
+        先用 check-login 确认登录，没登录就调 login 或 get-qrcode 让用户扫码。
         规则：做不到的事先调 permission_status 差什么权限，再调 permission_request 把授权页弹出来，
         然后告诉用户「去点上允许，点完我就能替你办」。调用工具时不要给用户看 JSON 源码。
     """.trimIndent()

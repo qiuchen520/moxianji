@@ -97,3 +97,14 @@ actual fun speakText(text: String) = Unit
 actual fun stopSpeaking() = Unit
 
 actual fun ttsAvailable(): Boolean = false
+
+// iOS 只保证编译：没有响应头就先退化成普通请求。
+actual suspend fun httpRequest(
+    method: String,
+    url: String,
+    headers: Map<String, String>,
+    body: String?,
+): HttpResult {
+    val text = if (body != null) postJson(url, headers, body) else httpGet(url, headers)
+    return HttpResult(200, emptyMap(), text)
+}

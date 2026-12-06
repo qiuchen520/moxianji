@@ -74,6 +74,20 @@ fun McpScreen(store: McpStore, onBack: () -> Unit) {
                 }
             }
             notice?.let { item { MoxNotice(it) } }
+            item { MoxSection("内置预设") }
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MoxChip("一键添加「小红书」MCP") {
+                        store.upsert(BuiltinXhsServer)
+                        notice = "已添加内置小红书 MCP（需要本机先跑起 xiaohongshu-mcp，默认 18060 端口）"
+                    }
+                    if (servers.any { it.name == "小红书" }) {
+                        MoxChip("在线检查") {
+                            notice = "地址：${servers.first { it.name == "小红书" }.url}（把它改成你实际运行的地址）"
+                        }
+                    }
+                }
+            }
             item { MoxSection("添加服务器") }
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp)) {

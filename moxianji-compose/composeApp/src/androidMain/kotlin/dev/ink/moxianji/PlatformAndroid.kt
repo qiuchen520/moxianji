@@ -474,3 +474,31 @@ actual fun stopSpeaking() {
 }
 
 actual fun ttsAvailable(): Boolean = true
+
+actual suspend fun httpRequest(
+    method: String,
+    url: String,
+    headers: Map<String, String>,
+    body: String?,
+): HttpResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        requestMethod = method
+        connectTimeout = 20_000
+        readTimeout = 120_000
+        headers.forEach { (k, v) -> setRequestProperty(k, v) }
+        if (body != null) doOutput = true
+    }
+    try {
+        if (body != null) conn.outputStream.use { it.write(body.toByteArray()) }
+        val code = conn.responseCode
+        val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val respHeaders = conn.headerFields.orEmpty()
+            .filterKeys { it != null }
+            .mapKeys { it.key!!.lowercase() }
+            .mapValues { it.value.joinToString(", ") }
+        HttpResult(code, respHeaders, text)
+    } finally {
+        conn.disconnect()
+    }
+}

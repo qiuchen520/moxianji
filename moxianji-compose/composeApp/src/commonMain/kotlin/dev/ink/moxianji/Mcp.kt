@@ -5,6 +5,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import dev.ink.moxianji.domain.KvCodec
 
+/**
+ * 内置预设：小红书 MCP（开源 xiaohongshu-mcp 的 Go 服务器，默认本机 18060 端口）。
+ * 工具：check-login / search / list-feeds / get-feed-detail / publish / post-comment /
+ *      reply-comment / like-feed / favorite-feed / user-profile / login / get-qrcode
+ */
+val BuiltinXhsServer = McpServer(
+    name = "小红书",
+    url = "http://127.0.0.1:18060/mcp",
+    headers = "",
+    enabled = true,
+)
+
 /** 一台 MCP 服务器：名称 / JSON-RPC 地址 / 额外请求头（每行 Key: Value）/ 是否启用。 */
 data class McpServer(val name: String, val url: String, val headers: String, val enabled: Boolean = true)
 
