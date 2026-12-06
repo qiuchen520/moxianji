@@ -133,8 +133,7 @@ object ActionRunner {
         "read_skill" -> {
             val name = action.args["name"].orEmpty().trim()
             val skill = skills.all().firstOrNull { it.name == name || it.name.contains(name) }
-            if (skill == null) "没找到技能「$name」，先用 list_skills 看看有哪些。" else "【${skill.name}】
-${skill.body}"
+            if (skill == null) "没找到技能「$name」，先用 list_skills 看看有哪些。" else "【${skill.name}】\n${skill.body}"
         }
 
         "mcp_tools" -> {
