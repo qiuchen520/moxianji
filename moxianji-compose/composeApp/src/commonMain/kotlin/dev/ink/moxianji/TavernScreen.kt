@@ -61,6 +61,13 @@ import androidx.compose.ui.unit.sp
 
 private val Tabs = listOf("角色", "世界书", "预设", "正则")
 
+private fun tabHint(tab: Int): String = when (tab) {
+    0 -> "角色卡：决定谁陪你聊，人设、开场白、头像都在这里。点角色进编辑，右上「＋新建」。"
+    1 -> "世界书：关键词触发或常驻的设定，聊天时自动带进提示词。"
+    2 -> "预设：采样参数和分层提示块，决定模型怎么写。"
+    else -> "正则规则：把回复里的固定文本替换掉，比如去掉某种标记。"
+}
+
 private val DialogShape = RoundedCornerShape(20.dp)
 
 /** 头像底色：用户填的 hex，填错就用强调色。 */

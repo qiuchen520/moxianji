@@ -686,6 +686,12 @@ private fun ConversationPane(
                 if (showExit) TgThinBack("退出聊天", onBack)
             }
             TgSearchBar(value = query, onValueChange = { query = it }, modifier = Modifier.padding(horizontal = 12.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.weight(1f)) { MoxPrimaryButton("＋ 新建群聊") { onNewGroup() } }
+            }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -698,6 +704,16 @@ private fun ConversationPane(
                     Text("还没有聊天", color = TgGrey, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))
                 } else {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 6.dp)) {
+                        if (visibleGroups.isNotEmpty()) {
+                            item {
+                                Text(
+                                    "群聊 · ${visibleGroups.size}",
+                                    fontSize = 12.sp,
+                                    color = TgGrey,
+                                    modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 2.dp),
+                                )
+                            }
+                        }
                         items(visibleGroups) { group ->
                             val key = "g:${group.id}"
                             val last = allMessages[key]?.lastOrNull()
@@ -711,6 +727,16 @@ private fun ConversationPane(
                                 selected = key == selectedKey,
                                 onClick = { onSelect(key) },
                             )
+                        }
+                        if (visibleCharacters.isNotEmpty()) {
+                            item {
+                                Text(
+                                    "角色 · ${visibleCharacters.size}",
+                                    fontSize = 12.sp,
+                                    color = TgGrey,
+                                    modifier = Modifier.padding(start = 16.dp, top = if (visibleGroups.isEmpty()) 6.dp else 12.dp, bottom = 2.dp),
+                                )
+                            }
                         }
                         items(visibleCharacters) { card ->
                             val last = allMessages[card.id]?.lastOrNull()
