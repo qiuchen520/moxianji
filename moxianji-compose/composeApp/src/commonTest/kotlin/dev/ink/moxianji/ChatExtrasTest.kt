@@ -73,7 +73,7 @@ class ChatExtrasTest {
 
         val plain = ConversationExport.plain(
             userName = "阿箬",
-            messages = listOf(message("user", "嗯。", 1L), message("assistant", "", 2L, speaker = "小墨")),
+            messages = listOf(message("user", "嗯。", 1L), StoredMessage(role = "assistant", text = "", ts = 2L, imagePath = "/x.png", speaker = "小墨")),
         )
         assertEquals("阿箬：嗯。\n小墨：[图片]", plain)
     }

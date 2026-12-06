@@ -60,7 +60,7 @@ class FavoritesStore(private val store: LayoutStore) {
     private fun esc(text: String): String = text
         .replace("\\", "\\\\")
         .replace("\n", "\\n")
-        .replace("|", "／")
+        .replace("|", "\\p")
 
     private fun unesc(text: String): String {
         val out = StringBuilder()
@@ -70,6 +70,7 @@ class FavoritesStore(private val store: LayoutStore) {
             if (c == '\\' && i + 1 < text.length) {
                 when (text[i + 1]) {
                     'n' -> out.append('\n')
+                    'p' -> out.append('|')
                     '\\' -> out.append('\\')
                     else -> out.append(text[i + 1])
                 }

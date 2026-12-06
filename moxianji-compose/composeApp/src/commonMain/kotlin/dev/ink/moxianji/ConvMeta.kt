@@ -76,7 +76,7 @@ object TitleGen {
         .map { it.trim() }
         .firstOrNull { it.isNotBlank() }
         .orEmpty()
-        .replace(Regex("[\\p{Punct}，。！？、；：“”‘’…—·\\[\\]【】（）<>《》\"'`]"), "")
+        .replace(Regex("[\\p{Punct}，。！？、；：“”‘’…—·\\[\\]【】（）<>《》「」〔〕\"'`]"), "")
         .trim()
         .take(10)
 
