@@ -958,12 +958,18 @@ private fun ChatPane(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             itemsIndexed(history) { index, msg ->
                 val prev = history.getOrNull(index - 1)
+                val next = history.getOrNull(index + 1)
                 val day = fmtDay(msg.ts)
                 val prevDay = prev?.let { fmtDay(it.ts) }.orEmpty()
+                // 同一个人连续说话：气泡靠紧、只在最后一条旁边显示头像（TG 的分组方式）
+                fun sameSender(a: StoredMessage?, b: StoredMessage?): Boolean =
+                    a != null && b != null && a.role == b.role && a.speaker == b.speaker &&
+                        a.ts > 0 && b.ts > 0 && kotlin.math.abs(b.ts - a.ts) < 5 * 60 * 1000
+                val groupStart = !sameSender(prev, msg)
+                val groupEnd = !sameSender(msg, next)
                 val gap = if (prev == null) Long.MAX_VALUE else msg.ts - prev.ts
                 if (msg.ts > 0 && (prev == null || gap > 5 * 60 * 1000)) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -981,10 +987,9 @@ private fun ChatPane(
                     index = index,
                     isLast = index == history.lastIndex,
                     busy = busy,
-                    showAvatar = prev == null ||
-                        prev.role != msg.role ||
-                        prev.speaker != msg.speaker ||
-                        day != prevDay,
+                    showAvatar = groupEnd,
+                    groupStart = groupStart,
+                    groupEnd = groupEnd,
                     onLongPress = { menuIndex = index },
                     onSelectVariant = onSelectVariant,
                 )
@@ -1166,6 +1171,7 @@ private fun ChatPane(
                     },
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
                         .focusRequester(inputFocus),
                     singleLine = true,
                     textStyle = TextStyle(fontSize = 15.sp, color = Color(0xFF1A1A1A)),
@@ -1233,6 +1239,8 @@ private fun TelegramMessageRow(
     isLast: Boolean,
     busy: Boolean,
     showAvatar: Boolean,
+    groupStart: Boolean = true,
+    groupEnd: Boolean = true,
     onLongPress: () -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
 ) {
@@ -1251,9 +1259,19 @@ private fun TelegramMessageRow(
         return
     }
     val mine = msg.role == "user"
-    val bubbleShape = RoundedCornerShape(24.dp)
+    // TG 式气泡角：组内相连，组尾那一角是小圆角当尾巴
+    val bubbleShape = when {
+        !mine && groupStart && groupEnd -> RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
+        !mine && groupStart -> RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
+        !mine && groupEnd -> RoundedCornerShape(6.dp, 18.dp, 18.dp, 6.dp)
+        !mine -> RoundedCornerShape(6.dp, 18.dp, 18.dp, 18.dp)
+        mine && groupStart && groupEnd -> RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp)
+        mine && groupStart -> RoundedCornerShape(18.dp, 18.dp, 18.dp, 18.dp)
+        mine && groupEnd -> RoundedCornerShape(18.dp, 18.dp, 6.dp, 6.dp)
+        else -> RoundedCornerShape(18.dp)
+    }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        Modifier.fillMaxWidth().padding(top = if (groupStart) 8.dp else 2.dp),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -1276,7 +1294,7 @@ private fun TelegramMessageRow(
                         shape = bubbleShape,
                         tint = if (mine) Color(0xD9E4EFFF) else Color(0xD9FFFFFF),
                     )
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
             ) {
                 if (!mine && open.group != null && msg.speaker.isNotBlank()) {
                     Text(msg.speaker, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TgBlue)

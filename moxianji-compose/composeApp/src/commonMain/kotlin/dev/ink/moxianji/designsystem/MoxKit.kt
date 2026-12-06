@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -143,13 +144,16 @@ fun MoxField(
         Text(label, fontSize = 12.sp, color = MoxSub)
         Spacer(Modifier.height(6.dp))
         val shape = RoundedCornerShape(16.dp)
+        val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
         Box(
             Modifier.fillMaxWidth().clip(shape).background(MoxBg, shape).border(1.dp, MoxHairline, shape)
+                .clickable { focus.requestFocus() }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = !multiline,
                 minLines = if (multiline) 3 else 1,
                 textStyle = TextStyle(fontSize = 15.sp, color = MoxInk),
@@ -218,9 +222,10 @@ fun MoxNotice(text: String, error: Boolean = false) {
 /** 页面骨架：底色 + 顶栏 + 可滚动内容。 */
 @Composable
 fun MoxPage(title: String, subtitle: String? = null, onBack: () -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(MoxBg)) {
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
         MoxBar(title, subtitle, onBack)
-        content()
+        // 内容区必须有确定高度，页面才能正常上下滚动
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
     }
 }
 

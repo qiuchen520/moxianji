@@ -341,6 +341,11 @@ class TavernStore(private val store: LayoutStore) {
                 regexes.add(RegexRule(f[0], unesc(f[1]), unesc(f[2]), unesc(f[3]), f[4] == "1"))
             }
         }
+        // 老存档里的内置小墨没有头像图：补上内置那张
+        val xm = characters.indexOfFirst { it.id == "xiaomo" || (it.builtin && it.name == "小墨") }
+        if (xm >= 0 && characters[xm].avatarImage.isBlank()) {
+            characters[xm] = characters[xm].copy(avatarImage = "res:xiaomo")
+        }
         if (characters.isEmpty()) characters.add(
             CharacterCard("xiaomo", "小墨", "", "2A2E34", builtin = true, presetId = "default", avatarImage = "res:xiaomo"),
         )
