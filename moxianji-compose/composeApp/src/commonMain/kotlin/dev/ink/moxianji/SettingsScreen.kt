@@ -4,6 +4,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 import dev.ink.moxianji.designsystem.MoxAccentSoft
 
+import dev.ink.moxianji.account.AccountStore
+import dev.ink.moxianji.account.ProfileScreen
 import dev.ink.moxianji.designsystem.MoxAccent
 import dev.ink.moxianji.designsystem.MoxBar
 import dev.ink.moxianji.designsystem.MoxBg
@@ -95,7 +97,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.Presets -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 2, true)
         SettingsPage.Regex -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 3, true)
         SettingsPage.Memory -> MemoryScreen(env.memory) { page = SettingsPage.Hub }
-        SettingsPage.Profile -> com.dev.ink.moxianji.account.ProfileScreen(onBack = { page = SettingsPage.Hub })
+        SettingsPage.Profile -> ProfileScreen(onBack = { page = SettingsPage.Hub })
         SettingsPage.Notice -> NoticePage { page = SettingsPage.Hub }
         SettingsPage.KeepAlive -> KeepAlivePage { page = SettingsPage.Hub }
         SettingsPage.About -> AboutPage(
@@ -109,7 +111,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
     var notice by remember { mutableStateOf<String?>(null) }
-    val account = remember { com.dev.ink.moxianji.account.AccountStore(env.store) }
+    val account = remember { AccountStore(env.store) }
     Column(Modifier.fillMaxSize().background(MoxBg)) {
         MoxBar("设置", "账号 · 接口 · 角色设定 · 聊天 · 数据", onBack)
         LazyColumn(
@@ -623,5 +625,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.52.0"
+    const val VERSION = "0.53.0"
 }

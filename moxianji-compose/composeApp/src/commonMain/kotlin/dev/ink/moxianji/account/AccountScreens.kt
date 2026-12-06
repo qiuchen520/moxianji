@@ -394,6 +394,14 @@ fun RegisterSuccessScreen(email: String, nickname: String, onDone: () -> Unit) {
 fun ProfileScreen(onBack: () -> Unit) {
     val env = LocalAppEnv.current
     val account = remember { AccountStore(env.store) }
+    var showAuth by remember { mutableStateOf(false) }
+    if (showAuth) {
+        AccountFlow {
+            showAuth = false
+            onBack()
+        }
+        return
+    }
     var nickname by remember { mutableStateOf(env.settings.userName.ifBlank { account.nickname }) }
     var avatarPath by remember { mutableStateOf(account.avatarPath) }
     val pickAvatar = rememberImagePicker { bytes ->

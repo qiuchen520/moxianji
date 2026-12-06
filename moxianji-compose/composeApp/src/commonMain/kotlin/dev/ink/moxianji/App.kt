@@ -52,6 +52,7 @@ fun App(clockText: String, store: LayoutStore) {
         )
     }
     var openApp by remember { mutableStateOf<String?>(null) }
+    var showSplash by remember { mutableStateOf(true) }
     // 单划：回桌面；紧接着再划一次：退出应用（进系统桌面）
     var lastSwipeBack by remember { mutableStateOf(0L) }
     var lastBackAt by remember { mutableStateOf(0L) }
@@ -117,7 +118,9 @@ fun App(clockText: String, store: LayoutStore) {
                         }
                     },
             ) {
-                if (needOnboarding) {
+                if (showSplash) {
+                    InkSplash { showSplash = false }
+                } else if (needOnboarding) {
                     AccountFlow { needOnboarding = false }
                 } else if (openApp == null) {
                     DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
