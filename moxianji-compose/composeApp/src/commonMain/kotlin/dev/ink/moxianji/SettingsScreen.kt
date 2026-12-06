@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MenuBook
@@ -83,7 +84,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, Guard, Skills, About, Credits }
+private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, Guard, Skills, Mcp, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -111,6 +112,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.KeepAlive -> KeepAlivePage { page = SettingsPage.Hub }
         SettingsPage.Guard -> GuardPage(env.guard) { page = SettingsPage.Hub }
         SettingsPage.Skills -> SkillsScreen(env.skills) { page = SettingsPage.Hub }
+        SettingsPage.Mcp -> McpScreen(env.mcp) { page = SettingsPage.Hub }
         SettingsPage.About -> AboutPage(
             onBack = { page = SettingsPage.Hub },
             onOpenCredits = { page = SettingsPage.Credits },
@@ -175,6 +177,9 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                     ) { onOpen(SettingsPage.Personas) }
                     MoxNavRow(Icons.Outlined.Psychology, "记忆", "${env.memory.items.size} 条 · 候选箱 / 记忆库", Color(0xFF4FB6A8)) {
                         onOpen(SettingsPage.Memory)
+                    }
+                    MoxNavRow(Icons.Outlined.Extension, "MCP 服务器", "${env.mcp.all().size} 台 · 接第三方工具", Color(0xFF4FB6A8)) {
+                        onOpen(SettingsPage.Mcp)
                     }
                     MoxNavRow(Icons.Outlined.AutoAwesome, "技能", "${env.skills.all().count { it.enabled }} 个启用 · 粘贴 SKILL.md 就能加", Color(0xFF9B7BE0), showDivider = false) {
                         onOpen(SettingsPage.Skills)
@@ -864,5 +869,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.69.0"
+    const val VERSION = "0.70.0"
 }

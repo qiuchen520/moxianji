@@ -52,8 +52,8 @@ android {
         applicationId = "dev.ink.moxianji"
         minSdk = 28
         targetSdk = 36
-        versionCode = 103
-        versionName = "0.69.0"
+        versionCode = 104
+        versionName = "0.70.0"
     }
 
     signingConfigs {

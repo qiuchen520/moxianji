@@ -450,7 +450,7 @@ fun ChatScreen(
                 // 模型要是写了 ```widget / ```html / ```tool，就当成工具调用执行掉，聊天里只留「做好了什么」
                 val (noToolText, toolActions) = dev.ink.moxianji.domain.tools.ToolFences.extract(cleaned)
                 val toolResults = toolActions.map { action ->
-                    val result = dev.ink.moxianji.domain.tools.ActionRunner.run(action, env.guard, env.skills)
+                    val result = dev.ink.moxianji.domain.tools.ActionRunner.run(action, env.guard, env.skills, env.mcp)
                     "${action.name}：$result"
                 }
                 val created = createFromReply(noToolText.ifBlank { cleaned }, customStore)

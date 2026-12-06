@@ -1,6 +1,7 @@
 package dev.ink.moxianji.domain.tools
 
 import dev.ink.moxianji.GuardStore
+import dev.ink.moxianji.McpStore
 import dev.ink.moxianji.SkillStore
 import dev.ink.moxianji.platformPermissions
 import dev.ink.moxianji.postLocalNotification
@@ -53,11 +54,13 @@ object ActionRunner {
         - notify：参数 title、text，给用户发一条本地通知
         - list_skills：列出用户装了哪些技能（只给名字和用途）
         - read_skill：参数 name，读取某份技能的完整内容
+        - mcp_tools：参数 server，列出某台 MCP 服务器的工具
+        - mcp_call：参数 server、tool、args（JSON 对象字符串），调用 MCP 工具
         规则：做不到的事先调 permission_status 差什么权限，再调 permission_request 把授权页弹出来，
         然后告诉用户「去点上允许，点完我就能替你办」。调用工具时不要给用户看 JSON 源码。
     """.trimIndent()
 
-    fun run(action: ToolAction, guard: GuardStore, skills: SkillStore): String = when (action.name) {
+    suspend fun run(action: ToolAction, guard: GuardStore, skills: SkillStore, mcp: McpStore): String = when (action.name) {
         "permission_status" -> {
             val list = platformPermissions()
             if (list.isEmpty()) {
@@ -133,6 +136,27 @@ object ActionRunner {
             val skill = skills.all().firstOrNull { it.name == name || it.name.contains(name) }
             if (skill == null) "没找到技能「$name」，先用 list_skills 看看有哪些。" else "【${skill.name}】
 ${skill.body}"
+        }
+
+        "mcp_tools" -> {
+            val name = action.args["server"].orEmpty().trim()
+            val server = mcp.all().firstOrNull { it.name == name } ?: mcp.enabled().firstOrNull()
+            if (server == null) "还没配 MCP 服务器。" else runCatching {
+                McpClient.listTools(server).joinToString("\n") { "- ${it.first}：${it.second}" }
+            }.getOrElse { "连不上 ${server.name}：${it.message}" }
+        }
+
+        "mcp_call" -> {
+            val name = action.args["server"].orEmpty().trim()
+            val tool = action.args["tool"].orEmpty().trim()
+            val args = action.args["args"].orEmpty().ifBlank { "{}" }
+            val server = mcp.all().firstOrNull { it.name == name } ?: mcp.enabled().firstOrNull()
+            when {
+                server == null -> "还没配 MCP 服务器。"
+                tool.isBlank() -> "mcp_call 要带 tool 参数。"
+                else -> runCatching { McpClient.callTool(server, tool, args) }
+                    .getOrElse { "调用 ${server.name}/$tool 失败：${it.message}" }
+            }
         }
 
         "notify" -> {
