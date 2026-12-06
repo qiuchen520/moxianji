@@ -90,7 +90,7 @@ fun AccountFlow(onDone: () -> Unit) {
     var page by remember { mutableStateOf(AccountPage.Login) }
     Box(Modifier.fillMaxSize().background(MoxBg)) {
         // 背景就是开场动画的最后一帧（静止版），登录后不再看到它
-        InkSplash({}, staticFrame = true)
+        InkSplash(staticFrame = true) {}
         when (page) {
             AccountPage.Language -> LanguageScreen(
                 current = account.language,

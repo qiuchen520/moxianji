@@ -42,7 +42,7 @@ import kotlinx.coroutines.delay
  * 3D 感用三层不同速度的墨点视差、绕中心旋转的墨环、墨滴景深缩放来伪造。
  */
 @Composable
-fun InkSplash(onDone: () -> Unit, staticFrame: Boolean = false) {
+fun InkSplash(staticFrame: Boolean = false, onDone: () -> Unit) {
     val progress = remember { Animatable(if (staticFrame) 1f else 0f) }
     var finished by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
