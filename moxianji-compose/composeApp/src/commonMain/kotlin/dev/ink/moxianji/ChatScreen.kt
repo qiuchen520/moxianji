@@ -436,6 +436,9 @@ fun ChatScreen(
                         onChangeCardAvatar = { path ->
                             open?.card?.let { card -> tavern.updateCharacter(card.copy(avatarImage = path)) }
                         },
+                        onChangeCardBg = { path ->
+                            open?.card?.let { card -> tavern.updateCharacter(card.copy(bgImage = path)) }
+                        },
                         onRegenerate = { send(regenerate = true) },
                         onContinue = { send(continueGen = true) },
                         onSummarize = { summarizeMemory() },
@@ -504,6 +507,9 @@ fun ChatScreen(
                 onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
                 onChangeCardAvatar = { path ->
                     open?.card?.let { card -> tavern.updateCharacter(card.copy(avatarImage = path)) }
+                },
+                onChangeCardBg = { path ->
+                    open?.card?.let { card -> tavern.updateCharacter(card.copy(bgImage = path)) }
                 },
                 onRegenerate = { send(regenerate = true) },
                 onContinue = { send(continueGen = true) },
@@ -614,7 +620,7 @@ private fun ConversationPane(
     }
     // 左栏做成一张圆角卡片（surfaceContainerLow）：用户行 / 搜索 / 会话 / 设置
     Column(modifier.fillMaxSize().background(Color.White).padding(6.dp)) {
-        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)).background(TgPanel)) {
+        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)).glassSurface(RoundedCornerShape(19.dp), Color(0xE6FFFFFF))) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -823,6 +829,7 @@ private fun ChatPane(
     onSendImage: (String) -> Unit,
     onEditMessage: (Int, String) -> Unit,
     onChangeCardAvatar: (String) -> Unit,
+    onChangeCardBg: (String) -> Unit,
     onRegenerate: () -> Unit,
     onContinue: () -> Unit,
     onSummarize: () -> Unit,
@@ -899,10 +906,22 @@ private fun ChatPane(
             onOpenMemory = { memoryOpen = true },
             onSwitchModel = { modelPicker = true },
             onChangeAvatar = { path -> open.card?.let { onChangeCardAvatar(path) } },
+            onChangeBg = { path -> open.card?.let { onChangeCardBg(path) } },
         )
         return
     }
-    Column(modifier.fillMaxSize().background(Color.White)) {
+    Box(modifier.fillMaxSize()) {
+        val chatBg = open.card?.bgImage.orEmpty()
+        if (chatBg.isNotBlank()) {
+            LocalImage(chatBg, Modifier.fillMaxSize())
+        } else {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color(0xFFF4F6FA), Color(0xFFE9EEF6)))),
+            )
+        }
+        Column(Modifier.fillMaxSize()) {
         // 顶部：左返回 / 正中名字小胶囊 / 右细三杠，统一 56dp 高度
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp)) {
             TgThinBack("退出聊天", onBack ?: {}, Modifier.align(Alignment.CenterStart))
@@ -942,6 +961,12 @@ private fun ChatPane(
                 val prev = history.getOrNull(index - 1)
                 val day = fmtDay(msg.ts)
                 val prevDay = prev?.let { fmtDay(it.ts) }.orEmpty()
+                val gap = if (prev == null) Long.MAX_VALUE else msg.ts - prev.ts
+                if (msg.ts > 0 && (prev == null || gap > 5 * 60 * 1000)) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(fmtClock(msg.ts), fontSize = 11.sp, color = TgGrey)
+                    }
+                }
                 if (day.isNotEmpty() && day != prevDay) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                         Text(day, fontSize = 11.sp, color = TgGrey)
@@ -1119,8 +1144,7 @@ private fun ChatPane(
                 Modifier
                     .weight(1f)
                     .height(56.dp)
-                    .clip(fieldShape)
-                    .border(1.dp, TgBorder, fieldShape)
+                    .glassSurface(shape = fieldShape, tint = Color(0xD9FFFFFF))
                     .clickable { inputFocus.requestFocus() }
                     .padding(start = 6.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1168,6 +1192,7 @@ private fun ChatPane(
                 Spacer(Modifier.width(6.dp))
                 Text("发送", fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Medium)
             }
+        }
         }
     }
 }
@@ -1244,8 +1269,10 @@ private fun TelegramMessageRow(
                 Modifier
                     .widthIn(max = 520.dp)
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
-                    .clip(bubbleShape)
-                    .background(if (mine) TgMineBubble else TgBubble)
+                    .glassSurface(
+                        shape = bubbleShape,
+                        tint = if (mine) Color(0xD9E4EFFF) else Color(0xD9FFFFFF),
+                    )
                     .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
             ) {
                 if (!mine && open.group != null && msg.speaker.isNotBlank()) {
@@ -1279,21 +1306,6 @@ private fun TelegramMessageRow(
                 }
                 if (msg.text.isNotBlank()) {
                     Text(msg.text, fontSize = 15.sp, color = if (mine) TgMineText else Color(0xFF1A1A1A))
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (mine && isLast) {
-                        Text(
-                            if (busy) "发送中" else "已发送",
-                            fontSize = 10.sp,
-                            color = TgGrey,
-                            modifier = Modifier.padding(end = 6.dp),
-                        )
-                    }
-                    Text(fmtClock(msg.ts), fontSize = 10.sp, color = TgGrey)
                 }
             }
             if (msg.variants.size > 1) {
@@ -1436,6 +1448,7 @@ private fun ChatSettingsPane(
     onOpenMemory: (() -> Unit)? = null,
     onSwitchModel: (() -> Unit)? = null,
     onChangeAvatar: ((String) -> Unit)? = null,
+    onChangeBg: ((String) -> Unit)? = null,
 ) {
     var showLore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -1475,6 +1488,14 @@ private fun ChatSettingsPane(
                     }
                     if (onSwitchModel != null) {
                         TgTextRow("模型", settings.model.ifBlank { "未设置" }, onClick = onSwitchModel)
+                    }
+                    if (onChangeBg != null && open.card != null) {
+                        val pickBg = rememberImagePicker { bytes ->
+                            val path = saveImageBytes(bytes)
+                            if (path.isNotBlank()) onChangeBg(path)
+                        }
+                        TgTextRow("聊天背景", if (open.card?.bgImage.isNullOrBlank()) "默认" else "已自定义", onClick = pickBg)
+                        TgTextRow("恢复默认背景", "", onClick = { onChangeBg("") })
                     }
                     if (onChangeAvatar != null && open.card != null) {
                         val pickCardAvatar = rememberImagePicker { bytes ->

@@ -14,6 +14,7 @@ data class CharacterCard(
     val avatar: String = "",            // 旧字段：表情头像（已不用）
     val avatarColor: String = "2F63C8", // 头像底色（hex）
     val avatarImage: String = "",       // 上传的头像图片路径（空 = 用首字）
+    val bgImage: String = "",           // 这个角色聊天页的自定义背景图（空 = 默认）
     val description: String = "",       // 人设
     val personality: String = "",
     val scenario: String = "",
@@ -182,7 +183,7 @@ class TavernStore(private val store: LayoutStore) {
                     esc(c.systemPrompt), esc(c.postHistory),
                     esc(joinList(c.alternateGreetings)), esc(joinList(c.tags)),
                     esc(c.model), c.lorebookId, c.presetId, if (c.builtin) "1" else "0",
-                    esc(c.memory), esc(c.avatarImage),
+                    esc(c.memory), esc(c.avatarImage), esc(c.bgImage),
                 ).joinToString("|")
             },
         )
@@ -251,6 +252,7 @@ class TavernStore(private val store: LayoutStore) {
                         model = unesc(f[13]), lorebookId = f[14], presetId = f[15], builtin = f[16] == "1",
                         memory = if (f.size > 17) unesc(f[17]) else "",
                         avatarImage = if (f.size > 18) unesc(f[18]) else "",
+                        bgImage = if (f.size > 19) unesc(f[19]) else "",
                     ),
                 )
             }
