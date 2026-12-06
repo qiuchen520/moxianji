@@ -43,6 +43,7 @@ data class AppEnv(
     val tavern: TavernStore,
     val chat: dev.ink.moxianji.domain.ChatRepository,
     val guard: GuardStore,
+    val skills: SkillStore,
 )
 
 val LocalAppEnv = compositionLocalOf<AppEnv> { error("AppEnv 没注入") }

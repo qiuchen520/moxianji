@@ -47,6 +47,7 @@ fun App(clockText: String, store: LayoutStore) {
     val memory = remember { MemoryStore(store) }
     val tavern = remember { TavernStore(store) }
     val guard = remember { GuardStore(store) }
+    val skills = remember { SkillStore(store) }
     val chat = remember {
         dev.ink.moxianji.domain.ChatRepository(
             dev.ink.moxianji.domain.KeyValueChatPersistence(store),
@@ -77,7 +78,7 @@ fun App(clockText: String, store: LayoutStore) {
     }
 
     CompositionLocalProvider(
-        LocalAppEnv provides AppEnv(store, settings, desk, custom, memory, tavern, chat, guard),
+        LocalAppEnv provides AppEnv(store, settings, desk, custom, memory, tavern, chat, guard, skills),
         LocalDensity provides Density(
             density = baseDensity.density,
             fontScale = baseDensity.fontScale * settings.fontScale,

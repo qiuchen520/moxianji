@@ -398,8 +398,10 @@ fun ChatScreen(
             listOf(
                 ChatTurn("system", AgentToolsPrompt),
                 ChatTurn("system", dev.ink.moxianji.domain.tools.ActionRunner.hint()),
-                ChatTurn("system", rpPrompt),
             ) + listOfNotNull(
+                env.skills.promptBlock().takeIf { it.isNotBlank() }?.let { ChatTurn("system", it) },
+                ChatTurn("system", rpPrompt),
+            ).let { it } + listOfNotNull(
                 gapLine.takeIf { it.isNotBlank() }?.let { ChatTurn("system", it) },
                 guardLine?.let { ChatTurn("system", it) },
             ) + historyTurns,
