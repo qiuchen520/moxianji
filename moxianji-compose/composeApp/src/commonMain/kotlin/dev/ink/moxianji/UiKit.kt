@@ -90,20 +90,6 @@ fun MxBackButton(onClick: () -> Unit) {
 }
 
 /** 圆形小按钮：聊天输入条左边的「＋」这类。 */
-@Composable
-fun MxCircleButton(text: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.size(44.dp),
-        shape = CircleShape,
-        color = MiuixTheme.colorScheme.secondaryContainer,
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            androidx.compose.material3.Text(text, color = Ink, fontSize = 20.sp)
-        }
-    }
-}
-
 /** 页面顶栏：圆形返回键 + 标题，Miuix 风格。 */
 @Composable
 fun MxHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
@@ -193,12 +179,3 @@ fun MxField(
 }
 
 /** 卡片容器。 */
-@Composable
-fun MxCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = modifier.cardShadow(RoundedCornerShape(20.dp)),
-        cornerRadius = 20.dp,
-        insideMargin = PaddingValues(16.dp),
-        content = content,
-    )
-}

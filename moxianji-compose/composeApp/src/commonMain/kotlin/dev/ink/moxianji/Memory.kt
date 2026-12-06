@@ -1,5 +1,6 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.domain.KvCodec
 import androidx.compose.runtime.mutableStateListOf
 
 /** 一条记忆。候选箱 = 还没归档的；记忆库 = 已归档。 */
@@ -20,31 +21,6 @@ class MemoryStore(private val store: LayoutStore) {
         load()
     }
 
-    private fun esc(text: String): String = text
-        .replace("\\", "\\\\")
-        .replace("\n", "\\n")
-        .replace("|", "／")
-
-    private fun unesc(text: String): String {
-        val out = StringBuilder()
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (c == '\\' && i + 1 < text.length) {
-                when (text[i + 1]) {
-                    'n' -> out.append('\n')
-                    '\\' -> out.append('\\')
-                    else -> out.append(text[i + 1])
-                }
-                i += 2
-            } else {
-                out.append(c)
-                i += 1
-            }
-        }
-        return out.toString()
-    }
-
     private fun load() {
         val raw = store.get("memory.items") ?: return
         for (line in raw.lineSequence()) {
@@ -55,7 +31,7 @@ class MemoryStore(private val store: LayoutStore) {
             items.add(
                 Memory(
                     id = f[0],
-                    text = unesc(f[4]),
+                    text = KvCodec.unesc(f[4]),
                     tags = f[3].split(",").filter { it.isNotBlank() },
                     createdAt = ts,
                     archived = f[2] == "1",
@@ -74,7 +50,7 @@ class MemoryStore(private val store: LayoutStore) {
                     it.createdAt.toString(),
                     if (it.archived) "1" else "0",
                     it.tags.joinToString(","),
-                    esc(it.text),
+                    KvCodec.esc(it.text),
                 ).joinToString("|")
             },
         )

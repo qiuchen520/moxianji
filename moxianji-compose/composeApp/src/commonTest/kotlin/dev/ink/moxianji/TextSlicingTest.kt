@@ -43,6 +43,30 @@ class TextSlicingTest {
     }
 
     @Test
+    fun blankLinesBecomeSeparateBubbles() {
+        // 模型用空行表示「下一条消息」：这是 RP 最常用的切分写法
+        val parts = TextSlicing.sliceReply(
+            text = "你来了。\n\n路上有点堵。\n\n先坐吧。",
+            maxBubbles = 5,
+        )
+        assertEquals(3, parts.size)
+        assertEquals(listOf("你来了。", "路上有点堵。", "先坐吧。"), parts.map { it.text })
+    }
+
+    @Test
+    fun dividerLinesAlsoSplit() {
+        val parts = TextSlicing.splitBubbles("第一句\n---\n第二句\n***\n第三句", maxBubbles = 5)
+        assertEquals(3, parts.size)
+    }
+
+    @Test
+    fun tooManyBubblesAreMergedIntoLast() {
+        val parts = TextSlicing.splitBubbles("一\n\n二\n\n三\n\n四", maxBubbles = 2)
+        assertEquals(2, parts.size)
+        assertTrue(parts.last().contains("三") && parts.last().contains("四"))
+    }
+
+    @Test
     fun parenthesisIsNarration() {
         val parts = TextSlicing.sliceReply(text = "（她低头笑了笑）", fallbackSpeaker = "小墨")
         assertEquals(1, parts.size)

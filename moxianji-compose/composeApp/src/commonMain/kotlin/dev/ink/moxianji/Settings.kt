@@ -43,8 +43,8 @@ class AppSettings(private val store: LayoutStore) {
     var webSearch by mutableStateOf(store.get("chat.search") == "1")
     var bubbleCount by mutableStateOf(store.get("chat.bubbles")?.toIntOrNull() ?: 3)
     var bubbleDelay by mutableStateOf(store.get("chat.delay")?.toIntOrNull() ?: 420)
-    /** 会话没起过名字时，首轮回复后让模型起个 ≤10 字标题。 */
-    var autoTitle by mutableStateOf(store.get("chat.autotitle") != "0")
+    /** 自动起标题：默认关（它会改会话显示名，很多人不喜欢）。 */
+    var autoTitle by mutableStateOf(store.get("chat.autotitle") == "1")
 
     val ready: Boolean get() = apiBase.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank()
 

@@ -179,6 +179,9 @@ fun TavernScreen(
     var editingBook by remember { mutableStateOf<Lorebook?>(null) }
     var editingPreset by remember { mutableStateOf<Preset?>(null) }
     var editingRegex by remember { mutableStateOf<RegexRule?>(null) }
+    val pickTavernFile = rememberFilePicker { bytes, fileName ->
+        importNotice = importTavernFile(bytes, fileName, tavern)
+    }
 
     val subtitle = when (tab) {
         0 -> "${tavern.characters.size} 个角色"
@@ -193,22 +196,33 @@ fun TavernScreen(
             subtitle = subtitle,
             onBack = onBack,
             trailing = {
-                MoxChip("新建", selected = true) {
-                    when (tab) {
-                        0 -> editing = CharacterCard(id = "", name = "新角色")
-                        1 -> tavern.addLorebook("新世界书")
-                        2 -> tavern.addPreset()
-                        else -> tavern.addRegex()
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MoxChip("导入") { pickTavernFile() }
+                    MoxChip("新建", selected = true) {
+                        when (tab) {
+                            0 -> editing = CharacterCard(id = "", name = "新角色")
+                            1 -> tavern.addLorebook("新世界书")
+                            2 -> tavern.addPreset()
+                            else -> tavern.addRegex()
+                        }
                     }
                 }
             },
         )
+        importNotice?.let { message ->
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                MoxNotice(message, error = message.startsWith("认不出") || message.endsWith("失败"))
+            }
+        }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Tabs.forEachIndexed { index, label ->
-                MoxChip(label, selected = tab == index) { tab = index }
+                MoxChip(label, selected = tab == index) {
+                    tab = index
+                    importNotice = null
+                }
             }
         }
         Spacer(Modifier.height(8.dp))

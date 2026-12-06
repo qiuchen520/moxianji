@@ -109,17 +109,6 @@ private fun OptionChip(label: String, selected: Boolean, onClick: () -> Unit) {
     MxChip(text = label, selected = selected, onClick = onClick)
 }
 
-@Composable
-fun PlaceholderPage(name: String, onBack: () -> Unit) {
-    PageScrim {
-        Column(Modifier.fillMaxSize().padding(20.dp)) {
-            PageHeader(name, onBack)
-            Spacer(Modifier.height(8.dp))
-            Text("这个应用还没搬过来。", color = Muted, fontSize = 12.sp)
-        }
-    }
-}
-
 /** API：独立的模型接口配置应用（地址自动补齐、可拉取模型列表、拉取即测连通）。 */
 @Composable
 fun ApiPage(settings: AppSettings, onBack: () -> Unit) {

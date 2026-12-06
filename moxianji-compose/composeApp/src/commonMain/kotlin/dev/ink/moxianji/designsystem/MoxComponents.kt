@@ -59,28 +59,6 @@ fun MxAvatarCircle(
 }
 
 @Composable
-fun MxIconButton(
-    icon: ImageVector,
-    contentDescription: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
-    background: Color = Color.Transparent,
-    size: Dp = 40.dp,
-) {
-    Box(
-        modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(background)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size * 0.55f))
-    }
-}
-
-@Composable
 fun MoxTextField(
     value: String,
     onValueChange: (String) -> Unit,
@@ -120,44 +98,7 @@ fun MoxTextField(
 }
 
 /** 分割线（MxDividerAlias 的简化版）。 */
-@Composable
-fun MxDivider(modifier: Modifier = Modifier, startPadding: Dp = 0.dp) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .padding(start = startPadding)
-            .height(1.dp)
-            .background(MaterialTheme.mox.surfaceOutline),
-    )
-}
-
 /** 空状态 / 错误状态（MxResultAlias 的简化版）。 */
-@Composable
-fun MxEmptyState(
-    title: String,
-    message: String,
-    modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null,
-) {
-    Column(
-        modifier.fillMaxSize().padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.mox.textPrimary)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.mox.textSecondary,
-        )
-        if (action != null) {
-            Spacer(Modifier.height(16.dp))
-            action()
-        }
-    }
-}
-
 /** 白底圆角面板（聊天里的功能面板 / 菜单 / 弹窗容器）。 */
 @Composable
 fun MxPanel(
@@ -222,33 +163,6 @@ fun MxRow(
 }
 
 /** 小 chip：聊天功能面板里用（选中青绿底）。 */
-@Composable
-fun MxTag(
-    text: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.mox.textPrimary
-    Box(
-        modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
-            .border(1.dp, MaterialTheme.mox.surfaceOutline, RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled) { onClick() }
-            .padding(PaddingValues(horizontal = 12.dp, vertical = 8.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (enabled) fg else MaterialTheme.mox.textDisabled,
-        )
-    }
-}
-
 /** 主按钮（MxAction 的简化版）。 */
 @Composable
 fun MxAction(

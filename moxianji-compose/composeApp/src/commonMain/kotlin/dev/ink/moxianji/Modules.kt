@@ -60,11 +60,6 @@ private class Module(
 }
 
 /** 还没做的应用：占位页，但注册信息是真的（图标/名字/入口都在）。 */
-private fun placeholder(id: String, name: String, icon: ImageVector, tint: Color) =
-    Module(id, name, icon, tint) { back ->
-        PlaceholderPage(name, back)
-    }
-
 private object ChatModule : MoXianModule {
     override val id = "chat"
     override val name = "聊天"

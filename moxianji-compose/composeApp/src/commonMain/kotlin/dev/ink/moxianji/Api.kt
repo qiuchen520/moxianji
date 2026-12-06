@@ -92,49 +92,6 @@ fun chatRequestBodyRaw(
     append("]}")
 }
 
-/** OpenAI 兼容的 /chat/completions 请求体（带预设的采样参数）。 *//** OpenAI 兼容的 /chat/completions 请求体（带预设的采样参数）。 */
-fun chatRequestBody(
-    model: String,
-    system: String,
-    turns: List<ChatTurn>,
-    temperature: Float? = null,
-    maxTokens: Int? = null,
-    topP: Float? = null,
-    frequencyPenalty: Float? = null,
-    presencePenalty: Float? = null,
-    stream: Boolean = false,
-    deepThink: Boolean = false,
-    webSearch: Boolean = false,
-): String = buildString {
-    append("{\"model\":\"")
-    append(escape(model))
-    append("\",\"stream\":")
-    append(if (stream) "true" else "false")
-    // 深度思考：OpenAI 兼容的 reasoning_effort；不支持的服务商一般会忽略
-    if (deepThink) append(",\"reasoning_effort\":\"high\"")
-    // 联网搜索：部分国内服务商（DashScope/百炼等）认这个字段
-    if (webSearch) append(",\"enable_search\":true")
-    if (temperature != null) append(",\"temperature\":$temperature")
-    if (topP != null) append(",\"top_p\":$topP")
-    if (maxTokens != null) append(",\"max_tokens\":$maxTokens")
-    if (frequencyPenalty != null && frequencyPenalty != 0f) {
-        append(",\"frequency_penalty\":$frequencyPenalty")
-    }
-    if (presencePenalty != null && presencePenalty != 0f) {
-        append(",\"presence_penalty\":$presencePenalty")
-    }
-    append(",\"messages\":[")
-    if (system.isNotBlank()) {
-        append("{\"role\":\"system\",\"content\":\"").append(escape(system)).append("\"},")
-    }
-    turns.forEachIndexed { index, turn ->
-        if (index > 0) append(",")
-        append("{\"role\":\"").append(escape(turn.role)).append("\",\"content\":\"")
-            .append(escape(turn.content)).append("\"}")
-    }
-    append("]}")
-}
-
 /**
  * 从响应里抠出第一条回复的 content。
  * shortcut: 手写最小解析，只认 OpenAI 格式的 choices[0].message.content；要支持更多字段就换 kotlinx.serialization。

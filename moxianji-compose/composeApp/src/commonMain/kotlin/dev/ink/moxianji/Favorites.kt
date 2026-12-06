@@ -1,5 +1,6 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.domain.KvCodec
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,44 +58,18 @@ class FavoritesStore(private val store: LayoutStore) {
     var version by mutableIntStateOf(0)
         private set
 
-    private fun esc(text: String): String = text
-        .replace("\\", "\\\\")
-        .replace("\n", "\\n")
-        .replace("|", "\\p")
-
-    private fun unesc(text: String): String {
-        val out = StringBuilder()
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (c == '\\' && i + 1 < text.length) {
-                when (text[i + 1]) {
-                    'n' -> out.append('\n')
-                    'p' -> out.append('|')
-                    '\\' -> out.append('\\')
-                    else -> out.append(text[i + 1])
-                }
-                i += 2
-            } else {
-                out.append(c)
-                i += 1
-            }
-        }
-        return out.toString()
-    }
-
     fun all(): List<FavoriteItem> {
         val raw = store.get(KEY) ?: return emptyList()
         return raw.lineSequence().filter { it.isNotBlank() }.mapNotNull { line ->
             val f = line.split("|", limit = 6)
             if (f.size < 6) return@mapNotNull null
             FavoriteItem(
-                convKey = unesc(f[0]),
-                title = unesc(f[1]),
-                role = unesc(f[2]),
-                speaker = unesc(f[3]),
+                convKey = KvCodec.unesc(f[0]),
+                title = KvCodec.unesc(f[1]),
+                role = KvCodec.unesc(f[2]),
+                speaker = KvCodec.unesc(f[3]),
                 ts = f[4].toLongOrNull() ?: 0L,
-                text = unesc(f[5]),
+                text = KvCodec.unesc(f[5]),
             )
         }.sortedByDescending { it.ts }.toList()
     }
@@ -125,7 +100,7 @@ class FavoritesStore(private val store: LayoutStore) {
         store.put(
             KEY,
             list.joinToString("\n") {
-                "${esc(it.convKey)}|${esc(it.title)}|${esc(it.role)}|${esc(it.speaker)}|${it.ts}|${esc(it.text)}"
+                "${KvCodec.esc(it.convKey)}|${KvCodec.esc(it.title)}|${KvCodec.esc(it.role)}|${KvCodec.esc(it.speaker)}|${it.ts}|${KvCodec.esc(it.text)}"
             },
         )
         version += 1

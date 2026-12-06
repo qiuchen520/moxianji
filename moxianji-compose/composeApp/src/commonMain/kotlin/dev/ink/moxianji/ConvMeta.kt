@@ -25,6 +25,14 @@ class ConvMeta(private val store: LayoutStore) {
         version += 1
     }
 
+    /** 自动起标题失败过一次就别每次发消息都再请求一遍。 */
+    fun titleTried(key: String): Boolean = store.get("meta.titleFail.$key") == "1"
+
+    fun markTitleTried(key: String, failed: Boolean) {
+        store.put("meta.titleFail.$key", if (failed) "1" else "")
+        version += 1
+    }
+
     fun forks(): List<ForkRef> {
         val raw = store.get(KEY_FORKS) ?: return emptyList()
         return raw.lineSequence().mapNotNull { line ->

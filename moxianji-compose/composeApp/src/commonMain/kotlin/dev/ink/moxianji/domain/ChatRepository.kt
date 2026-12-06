@@ -33,50 +33,25 @@ interface ChatPersistence {
 class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence {
     private fun key(id: String) = "chat.v2.$id"
 
-    private fun esc(text: String): String = text
-        .replace("\\", "\\\\")
-        .replace("\n", "\\n")
-        .replace("|", "／")
-
-    private fun unesc(text: String): String {
-        val out = StringBuilder()
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (c == '\\' && i + 1 < text.length) {
-                when (text[i + 1]) {
-                    'n' -> out.append('\n')
-                    '\\' -> out.append('\\')
-                    else -> out.append(text[i + 1])
-                }
-                i += 2
-            } else {
-                out.append(c)
-                i += 1
-            }
-        }
-        return out.toString()
-    }
-
     override fun load(conversationId: String): List<StoredMessage> {
         val raw = store.get(key(conversationId)) ?: return emptyList()
         return raw.lineSequence().filter { it.isNotBlank() }.mapNotNull { line ->
             val f = line.split("|", limit = 7)
             when {
                 f.size >= 3 -> {
-                    val variants = unesc(f[2]).split('\u0004').filter { it.isNotEmpty() }
+                    val variants = KvCodec.unesc(f[2]).split('\u0004').filter { it.isNotEmpty() }
                     val index = (f[1].toIntOrNull() ?: 0).coerceIn(0, maxOf(0, variants.size - 1))
                     if (variants.isEmpty()) null
                     else StoredMessage(
                         f[0], variants[index], variants, index,
-                        speaker = if (f.size >= 4) unesc(f[3]) else "",
+                        speaker = if (f.size >= 4) KvCodec.unesc(f[3]) else "",
                         ts = if (f.size >= 5) f[4].toLongOrNull() ?: 0L else 0L,
-                        imagePath = if (f.size >= 6) unesc(f[5]) else "",
-                        reasoning = if (f.size >= 7) unesc(f[6]) else "",
+                        imagePath = if (f.size >= 6) KvCodec.unesc(f[5]) else "",
+                        reasoning = if (f.size >= 7) KvCodec.unesc(f[6]) else "",
                     )
                 }
 
-                f.size == 2 -> StoredMessage(f[0], unesc(f[1]))
+                f.size == 2 -> StoredMessage(f[0], KvCodec.unesc(f[1]))
                 else -> null
             }
         }.toList()
@@ -89,7 +64,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
                 val variants = if (it.variants.isEmpty()) listOf(it.text) else it.variants
                 val idx = it.variantIndex.coerceIn(0, variants.lastIndex)
                 // shortcut: 版本之间用 \u0004 分隔，正文里出现这个字符的概率极低
-                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}|${esc(it.speaker)}|${it.ts}|${esc(it.imagePath)}|${esc(it.reasoning)}"
+                "${it.role}|$idx|${KvCodec.esc(variants.joinToString("\u0004"))}|${KvCodec.esc(it.speaker)}|${it.ts}|${KvCodec.esc(it.imagePath)}|${KvCodec.esc(it.reasoning)}"
             },
         )
     }

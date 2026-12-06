@@ -81,7 +81,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Favorites, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, About, Credits }
+private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -97,16 +97,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.Api -> ApiPage(env.settings) { page = SettingsPage.ApiHub }
         SettingsPage.Models -> ModelPickerPage(env.settings) { page = SettingsPage.ApiHub }
         SettingsPage.Theme -> ThemeSettingsPage(env.settings) { page = SettingsPage.Hub }
-        SettingsPage.Data -> DataPage(
-            env = env,
-            onOpenFavorites = { page = SettingsPage.Favorites },
-            onBack = { page = SettingsPage.Hub },
-        )
-        SettingsPage.Favorites -> FavoritesScreen(
-            store = remember { FavoritesStore(env.store) },
-            onBack = { page = SettingsPage.Data },
-            onOpen = { item -> copyToClipboard(item.text) },
-        )
+        SettingsPage.Data -> DataPage(env) { page = SettingsPage.Hub }
         SettingsPage.Characters -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 0, true)
         SettingsPage.WorldBook -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 1, true)
         SettingsPage.Presets -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 2, true)
@@ -240,7 +231,7 @@ private fun SettingsRow(
 
 /** 数据管理：导入导出 + 危险操作。 */
 @Composable
-private fun DataPage(env: AppEnv, onOpenFavorites: () -> Unit, onBack: () -> Unit) {
+private fun DataPage(env: AppEnv, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     val conversationCount = env.tavern.characters.size + env.tavern.groups.size
@@ -283,15 +274,6 @@ private fun DataPage(env: AppEnv, onOpenFavorites: () -> Unit, onBack: () -> Uni
                                         message = "已导入角色：${card.name}"
                                     }
                                 },
-                            )
-                        }
-                    }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = "收藏的消息",
-                                summary = "长按聊天消息可收藏，点这里查看全部",
-                                onClick = onOpenFavorites,
                             )
                         }
                     }
@@ -836,5 +818,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.65.0"
+    const val VERSION = "0.66.0"
 }

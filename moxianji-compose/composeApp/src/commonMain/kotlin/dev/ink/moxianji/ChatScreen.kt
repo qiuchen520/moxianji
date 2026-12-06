@@ -137,7 +137,6 @@ private data class ChatExtras(
     val title: String,
     val favorites: FavoritesStore,
     val meta: ConvMeta,
-    val isFork: Boolean,
     val onFork: (Int) -> Unit,
     val onOpenFavorites: () -> Unit,
     val onDeleteFork: (() -> Unit)?,
@@ -162,6 +161,10 @@ fun ChatScreen(
     var showProfile by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showFavorites by remember { mutableStateOf(false) }
+    // 从收藏跳回某条消息：请求号 + 目标时间戳（用请求号区分「已经处理过」）
+    var scrollReq by remember { mutableStateOf(0) }
+    var scrollReqTs by remember { mutableStateOf(0L) }
+    var handledReq by remember { mutableStateOf(0) }
     var visibleCount by remember(selectedKey) { mutableStateOf(PAGE_SIZE) }
     val loreHits = remember { mutableStateMapOf<String, List<String>>() }
     val scope = rememberCoroutineScope()
@@ -224,7 +227,6 @@ fun ChatScreen(
         title = open?.let { meta.title(it.key).ifBlank { it.title } }.orEmpty(),
         favorites = favorites,
         meta = meta,
-        isFork = open?.key?.startsWith("f:") == true,
         onFork = { index -> forkFrom(index) },
         onOpenFavorites = { showFavorites = true },
         onDeleteFork = {
@@ -256,12 +258,22 @@ fun ChatScreen(
             }
         }
     }
-    LaunchedEffect(selectedKey, historyOf(selectedKey).size) {
+    LaunchedEffect(selectedKey, historyOf(selectedKey).size, scrollReq) {
         val history = historyOf(selectedKey)
-        if (history.isNotEmpty()) {
-            visibleCount = PAGE_SIZE
-            listState.animateScrollToItem((history.size - 1).coerceAtLeast(0))
+        if (history.isEmpty()) return@LaunchedEffect
+        if (scrollReq != handledReq) {
+            handledReq = scrollReq
+            val target = history.indexOfFirst { it.ts > 0 && it.ts == scrollReqTs }
+            if (target >= 0) {
+                // 先确保目标消息在分页窗口里，再按窗口内下标滚动
+                visibleCount = (history.size - target).coerceAtLeast(PAGE_SIZE)
+                val start = (history.size - visibleCount).coerceAtLeast(0)
+                listState.animateScrollToItem((target - start).coerceAtLeast(0))
+                return@LaunchedEffect
+            }
         }
+        visibleCount = PAGE_SIZE
+        listState.animateScrollToItem((history.size - 1).coerceAtLeast(0))
     }
     LaunchedEffect(listState, selectedKey) {
         snapshotFlow { listState.firstVisibleItemIndex }
@@ -409,6 +421,8 @@ fun ChatScreen(
                     maxBubbles = settings.bubbleCount.coerceIn(1, 5),
                     fallbackSpeaker = if (isGroup) "群友" else "",
                 ).ifEmpty { listOf(Slice("", "……")) }
+                // 同一轮的气泡共用基准时间：它们是一组，组内不显示时间
+                val baseTs = nowMillis()
                 val previous = previousVariant
                 if (previous != null) {
                     chat.removeLast(current.key)
@@ -422,16 +436,17 @@ fun ChatScreen(
                 }
                 chat.replace(
                     current.key,
-                    chat.messages(current.key).dropLast(1) + parts.first().toStored(),
+                    chat.messages(current.key).dropLast(1) + parts.first().toStored(ts = baseTs),
                 )
                 chat.flush(current.key)
                 for (part in parts.drop(1)) {
                     delay(settings.bubbleDelay.toLong() + part.text.length * 4L)
-                    chat.append(current.key, part.toStored())
+                    chat.append(current.key, part.toStored(ts = baseTs))
                 }
                 // 第一次聊完自动起个短标题（失败就当没发生，不打扰）
-                if (settings.autoTitle && meta.title(current.key).isBlank()) {
+                if (settings.autoTitle && meta.title(current.key).isBlank() && !meta.titleTried(current.key)) {
                     val title = TitleGen.generate(settings, chat.messages(current.key), settings.userName)
+                    meta.markTitleTried(current.key, failed = title.isBlank())
                     if (title.isNotBlank()) meta.setTitle(current.key, title)
                 }
             } catch (cancel: CancellationException) {
@@ -516,6 +531,8 @@ fun ChatScreen(
             onBack = { showFavorites = false },
             onOpen = { item ->
                 showFavorites = false
+                scrollReqTs = item.ts
+                scrollReq += 1
                 selectedKey = item.convKey
             },
         )
@@ -540,6 +557,8 @@ fun ChatScreen(
                 )
                 Spacer(Modifier.width(10.dp))
                 if (open != null) {
+                    val fullHistory = historyOf(open.key)
+                    val visibleHistory = fullHistory.takeLast(visibleCount)
                     val paneShape = RoundedCornerShape(20.dp)
                     Box(
                         Modifier
@@ -551,7 +570,8 @@ fun ChatScreen(
                     ChatPane(
                         open = open,
                         extras = extras,
-                        history = historyOf(open.key).takeLast(visibleCount),
+                        history = visibleHistory,
+                        historyStart = (fullHistory.size - visibleHistory.size).coerceAtLeast(0),
                         input = input,
                         onInput = { input = it },
                         busy = busy,
@@ -625,10 +645,13 @@ fun ChatScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
+            val fullHistory = historyOf(open.key)
+            val visibleHistory = fullHistory.takeLast(visibleCount)
             ChatPane(
                 open = open,
                 extras = extras,
-                history = historyOf(open.key).takeLast(visibleCount),
+                history = visibleHistory,
+                historyStart = (fullHistory.size - visibleHistory.size).coerceAtLeast(0),
                 input = input,
                 onInput = { input = it },
                 busy = busy,
@@ -727,8 +750,9 @@ private fun groupLayers(
     return list
 }
 
-private fun Slice.toStored(): StoredMessage =
-    if (narration) StoredMessage("narrator", text) else StoredMessage("assistant", text, speaker = speaker)
+private fun Slice.toStored(ts: Long = nowMillis()): StoredMessage =
+    if (narration) StoredMessage("narrator", text, ts = ts)
+    else StoredMessage("assistant", text, speaker = speaker, ts = ts)
 
 @Composable
 private fun ConversationPane(
@@ -848,7 +872,7 @@ private fun ConversationPane(
                             val key = "g:${group.id}"
                             val last = allMessages[key]?.lastOrNull()
                             TelegramChatRow(
-                                title = titleOf(key, group.name),
+                                title = group.name,
                                 preview = last?.let { if (it.text.isBlank() && it.imagePath.isNotBlank()) "[图片]" else it.text.replace('\n', ' ') }
                                     ?: "群聊",
                                 time = fmtClock(last?.ts ?: 0),
@@ -871,7 +895,7 @@ private fun ConversationPane(
                         items(visibleCharacters) { card ->
                             val last = allMessages[card.id]?.lastOrNull()
                             TelegramChatRow(
-                                title = titleOf(card.id, card.name),
+                                title = card.name,
                                 preview = last?.let { msg ->
                                     (if (msg.role == "user") "我：" else "") +
                                         if (msg.text.isBlank() && msg.imagePath.isNotBlank()) "[图片]" else msg.text.replace('\n', ' ')
@@ -1018,6 +1042,8 @@ private fun ChatPane(
     open: OpenChat,
     extras: ChatExtras,
     history: List<StoredMessage>,
+    /** history[0] 在完整会话里的下标：history 只是分页窗口，回调用绝对下标才不会删错。 */
+    historyStart: Int,
     input: String,
     onInput: (String) -> Unit,
     busy: Boolean,
@@ -1160,15 +1186,10 @@ private fun ChatPane(
                     .padding(start = 4.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TelegramAvatar(
-                    extras.title.ifBlank { open.title }.take(1),
-                    avatarColorFor(extras.title.ifBlank { open.title }),
-                    44.dp,
-                    image = open.avatarImage,
-                )
+                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 44.dp, image = open.avatarImage)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    extras.title.ifBlank { open.title },
+                    open.title,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -1223,22 +1244,24 @@ private fun ChatPane(
                     groupStart = groupStart,
                     groupEnd = groupEnd,
                     selectionMode = selectedIndices != null,
-                    selected = selectedIndices?.contains(index) == true,
+                    selected = selectedIndices?.contains(historyStart + index) == true,
                     onTap = {
                         val sel = selectedIndices
+                        val abs = historyStart + index
                         if (sel != null) {
-                            selectedIndices = if (sel.contains(index)) sel - index else sel + index
+                            selectedIndices = if (sel.contains(abs)) sel - abs else sel + abs
                         }
                     },
                     onLongPress = {
                         val sel = selectedIndices
+                        val abs = historyStart + index
                         if (sel != null) {
-                            selectedIndices = if (sel.contains(index)) sel - index else sel + index
+                            selectedIndices = if (sel.contains(abs)) sel - abs else sel + abs
                         } else {
                             menuIndex = index
                         }
                     },
-                    onSelectVariant = onSelectVariant,
+                    onSelectVariant = { i, variant -> onSelectVariant(historyStart + i, variant) },
                 )
             }
         }
@@ -1250,6 +1273,168 @@ private fun ChatPane(
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.White))),
             )
         }
+        error?.let {
+            Text(
+                it,
+                fontSize = 12.sp,
+                color = Color(0xFFD9534F),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        if (settings.rpMulti && pendingSend.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                pendingSend.forEachIndexed { i, text ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text,
+                            fontSize = 13.sp,
+                            color = Color(0xFF1A1A1A),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "移除",
+                            fontSize = 12.sp,
+                            color = TgGrey,
+                            modifier = Modifier.clickable { pendingSend.removeAt(i) }.padding(8.dp),
+                        )
+                    }
+                }
+                MoxPrimaryButton("生成（${pendingSend.size} 条）") {
+                    val texts = pendingSend.toList()
+                    pendingSend.clear()
+                    onSendQueue(texts)
+                }
+            }
+        }
+        val selection = selectedIndices
+        if (selection != null) {
+            SelectionBar(
+                count = selection.size,
+                allSelected = selection.size == history.size,
+                onToggleAll = {
+                    selectedIndices = if (selection.size == history.size) {
+                        emptySet()
+                    } else {
+                        history.indices.map { historyStart + it }.toSet()
+                    }
+                },
+                onCopy = {
+                    val picked = history.filterIndexed { i, _ -> (historyStart + i) in selection }
+                    onCopy(ConversationExport.plain(settings.userName, picked))
+                    selectedIndices = null
+                },
+                onDelete = {
+                    onDeleteMessages(selection.toList())
+                    selectedIndices = null
+                },
+                onFavorite = {
+                    history.forEachIndexed { i, msg ->
+                        if (i in selection && msg.text.isNotBlank()) {
+                            extras.favorites.toggle(
+                                FavoriteItem(
+                                    convKey = open.key,
+                                    title = extras.title.ifBlank { open.title },
+                                    role = msg.role,
+                                    speaker = msg.speaker,
+                                    text = msg.text,
+                                    ts = msg.ts,
+                                ),
+                            )
+                        }
+                    }
+                    selectedIndices = null
+                },
+                onExport = {
+                    val picked = history.filterIndexed { i, _ -> (historyStart + i) in selection }
+                    shareText(
+                        ConversationExport.markdown(
+                            extras.title.ifBlank { open.title },
+                            settings.userName,
+                            picked,
+                        ),
+                    )
+                    selectedIndices = null
+                },
+                onCancel = { selectedIndices = null },
+            )
+        } else {
+        // 底部：描边胶囊输入框（左加号）+ 蓝色发送胶囊
+        Row(
+            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val fieldShape = RoundedCornerShape(28.dp)
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(56.dp)
+                    .glassSurface(shape = fieldShape, tint = Color(0xD9FFFFFF))
+                    .clickable { inputFocus.requestFocus() }
+                    .padding(start = 6.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !busy) { pickImage() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = "发图片", tint = TgIcon, modifier = Modifier.size(22.dp))
+                }
+                androidx.compose.foundation.layout.Box(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                BasicTextField(
+                    value = inputField,
+                    onValueChange = {
+                        inputField = it
+                        onInput(it.text)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(inputFocus),
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 15.sp, color = Color(0xFF1A1A1A)),
+                    cursorBrush = SolidColor(TgBlue),
+                    decorationBox = { inner ->
+                        if (inputField.text.isEmpty()) Text("说点什么…", fontSize = 15.sp, color = TgGrey)
+                        inner()
+                    },
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Row(
+                Modifier
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(if (busy) TgSendIdle else TgBlue)
+                    .clickable(enabled = !busy) {
+                        if (settings.rpMulti) {
+                            if (input.isNotBlank()) {
+                                pendingSend.add(input.trim())
+                                onInput("")
+                            }
+                        } else {
+                            onSend()
+                        }
+                    }
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.Send,
+                    contentDescription = "发送",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("发送", fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Medium)
+            }
+        }
+        }
+        }
+    }
         editIndex?.let { index ->
             Box(
                 Modifier
@@ -1355,7 +1540,7 @@ private fun ChatPane(
                         add(
                             SheetAction("编辑", icon = Icons.Outlined.Edit) {
                                 editText = msg.text
-                                editIndex = index
+                                editIndex = historyStart + index
                                 menuIndex = null
                             },
                         )
@@ -1389,19 +1574,19 @@ private fun ChatPane(
                             add(
                                 SheetAction("从这条分叉", "把这条之前的历史复制成一个新会话", icon = Icons.Outlined.CallSplit) {
                                     menuIndex = null
-                                    extras.onFork(index)
+                                    extras.onFork(historyStart + index)
                                 },
                             )
                         }
                         add(
                             SheetAction("多选", icon = MultiSelectIcon) {
-                                selectedIndices = setOf(index)
+                                selectedIndices = setOf(historyStart + index)
                                 menuIndex = null
                             },
                         )
                         add(
                             SheetAction("删除", icon = Icons.Outlined.Delete, danger = true) {
-                                onDeleteMessage(index)
+                                onDeleteMessage(historyStart + index)
                                 menuIndex = null
                             },
                         )
@@ -1410,164 +1595,6 @@ private fun ChatPane(
                 )
             }
         }
-        error?.let {
-            Text(
-                it,
-                fontSize = 12.sp,
-                color = Color(0xFFD9534F),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            )
-        }
-        if (settings.rpMulti && pendingSend.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                pendingSend.forEachIndexed { i, text ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text,
-                            fontSize = 13.sp,
-                            color = Color(0xFF1A1A1A),
-                            modifier = Modifier.weight(1f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            "移除",
-                            fontSize = 12.sp,
-                            color = TgGrey,
-                            modifier = Modifier.clickable { pendingSend.removeAt(i) }.padding(8.dp),
-                        )
-                    }
-                }
-                MoxPrimaryButton("生成（${pendingSend.size} 条）") {
-                    val texts = pendingSend.toList()
-                    pendingSend.clear()
-                    onSendQueue(texts)
-                }
-            }
-        }
-        val selection = selectedIndices
-        if (selection != null) {
-            SelectionBar(
-                count = selection.size,
-                allSelected = selection.size == history.size,
-                onToggleAll = {
-                    selectedIndices = if (selection.size == history.size) emptySet() else history.indices.toSet()
-                },
-                onCopy = {
-                    val picked = history.filterIndexed { i, _ -> i in selection }
-                    onCopy(ConversationExport.plain(settings.userName, picked))
-                    selectedIndices = null
-                },
-                onDelete = {
-                    onDeleteMessages(selection.toList())
-                    selectedIndices = null
-                },
-                onFavorite = {
-                    history.forEachIndexed { i, msg ->
-                        if (i in selection && msg.text.isNotBlank()) {
-                            extras.favorites.toggle(
-                                FavoriteItem(
-                                    convKey = open.key,
-                                    title = extras.title.ifBlank { open.title },
-                                    role = msg.role,
-                                    speaker = msg.speaker,
-                                    text = msg.text,
-                                    ts = msg.ts,
-                                ),
-                            )
-                        }
-                    }
-                    selectedIndices = null
-                },
-                onExport = {
-                    val picked = history.filterIndexed { i, _ -> i in selection }
-                    shareText(
-                        ConversationExport.markdown(
-                            extras.title.ifBlank { open.title },
-                            settings.userName,
-                            picked,
-                        ),
-                    )
-                    selectedIndices = null
-                },
-                onCancel = { selectedIndices = null },
-            )
-        } else {
-        // 底部：描边胶囊输入框（左加号）+ 蓝色发送胶囊
-        Row(
-            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val fieldShape = RoundedCornerShape(28.dp)
-            Row(
-                Modifier
-                    .weight(1f)
-                    .height(56.dp)
-                    .glassSurface(shape = fieldShape, tint = Color(0xD9FFFFFF))
-                    .clickable { inputFocus.requestFocus() }
-                    .padding(start = 6.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !busy) { pickImage() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "发图片", tint = TgIcon, modifier = Modifier.size(22.dp))
-                }
-                androidx.compose.foundation.layout.Box(
-                    Modifier.weight(1f).fillMaxHeight(),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                BasicTextField(
-                    value = inputField,
-                    onValueChange = {
-                        inputField = it
-                        onInput(it.text)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(inputFocus),
-                    singleLine = true,
-                    textStyle = TextStyle(fontSize = 15.sp, color = Color(0xFF1A1A1A)),
-                    cursorBrush = SolidColor(TgBlue),
-                    decorationBox = { inner ->
-                        if (inputField.text.isEmpty()) Text("说点什么…", fontSize = 15.sp, color = TgGrey)
-                        inner()
-                    },
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Row(
-                Modifier
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(if (busy) TgSendIdle else TgBlue)
-                    .clickable(enabled = !busy) {
-                        if (settings.rpMulti) {
-                            if (input.isNotBlank()) {
-                                pendingSend.add(input.trim())
-                                onInput("")
-                            }
-                        } else {
-                            onSend()
-                        }
-                    }
-                    .padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.Send,
-                    contentDescription = "发送",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("发送", fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Medium)
-            }
-        }
-        }
-        }
-    }
     }
 }
 

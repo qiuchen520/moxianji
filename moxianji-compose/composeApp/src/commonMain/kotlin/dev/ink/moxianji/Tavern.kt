@@ -1,5 +1,6 @@
 package dev.ink.moxianji
 
+import dev.ink.moxianji.domain.KvCodec
 import androidx.compose.runtime.setValue
 
 import androidx.compose.runtime.getValue
@@ -161,31 +162,6 @@ class TavernStore(private val store: LayoutStore) {
     }
 
     // ---------- 编解码 ----------
-    private fun esc(text: String): String = text
-        .replace("\\", "\\\\")
-        .replace("\n", "\\n")
-        .replace("|", "／")
-
-    private fun unesc(text: String): String {
-        val out = StringBuilder()
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (c == '\\' && i + 1 < text.length) {
-                when (text[i + 1]) {
-                    'n' -> out.append('\n')
-                    '\\' -> out.append('\\')
-                    else -> out.append(text[i + 1])
-                }
-                i += 2
-            } else {
-                out.append(c)
-                i += 1
-            }
-        }
-        return out.toString()
-    }
-
     private fun splitList(text: String): List<String> =
         if (text.isBlank()) emptyList() else text.split("\u0001").filter { it.isNotBlank() }
 
@@ -231,7 +207,7 @@ class TavernStore(private val store: LayoutStore) {
         store.put(
             "persona.items",
             personas.joinToString("\n") {
-                listOf(it.id, esc(it.name), esc(it.desc), esc(it.avatarImage)).joinToString("|")
+                listOf(it.id, KvCodec.esc(it.name), KvCodec.esc(it.desc), KvCodec.esc(it.avatarImage)).joinToString("|")
             },
         )
         store.put("persona.current", currentPersonaId)
@@ -240,7 +216,7 @@ class TavernStore(private val store: LayoutStore) {
     private fun loadPersonas() {
         store.get("persona.items")?.lineSequence()?.filter { it.isNotBlank() }?.forEach { line ->
             val f = line.split("|")
-            if (f.size >= 2) personas.add(Persona(f[0], unesc(f[1]), unesc(f.getOrElse(2) { "" }), unesc(f.getOrElse(3) { "" })))
+            if (f.size >= 2) personas.add(Persona(f[0], KvCodec.unesc(f[1]), KvCodec.unesc(f.getOrElse(2) { "" }), KvCodec.unesc(f.getOrElse(3) { "" })))
         }
         if (personas.isEmpty()) personas.add(Persona("me", "我"))
         currentPersonaId = store.get("persona.current") ?: personas.first().id
@@ -251,13 +227,13 @@ class TavernStore(private val store: LayoutStore) {
             "tavern.characters",
             characters.joinToString("\n") { c ->
                 listOf(
-                    c.id, esc(c.name), c.avatar, c.avatarColor, esc(c.description),
-                    esc(c.personality), esc(c.scenario), esc(c.firstMes), esc(c.mesExample),
-                    esc(c.systemPrompt), esc(c.postHistory),
-                    esc(joinList(c.alternateGreetings)), esc(joinList(c.tags)),
-                    esc(c.model), c.lorebookId, c.presetId, if (c.builtin) "1" else "0",
-                    esc(c.memory), esc(c.avatarImage), esc(c.bgImage),
-                    c.rpScene, esc(c.rpSetting),
+                    c.id, KvCodec.esc(c.name), c.avatar, c.avatarColor, KvCodec.esc(c.description),
+                    KvCodec.esc(c.personality), KvCodec.esc(c.scenario), KvCodec.esc(c.firstMes), KvCodec.esc(c.mesExample),
+                    KvCodec.esc(c.systemPrompt), KvCodec.esc(c.postHistory),
+                    KvCodec.esc(joinList(c.alternateGreetings)), KvCodec.esc(joinList(c.tags)),
+                    KvCodec.esc(c.model), c.lorebookId, c.presetId, if (c.builtin) "1" else "0",
+                    KvCodec.esc(c.memory), KvCodec.esc(c.avatarImage), KvCodec.esc(c.bgImage),
+                    c.rpScene, KvCodec.esc(c.rpSetting),
                 ).joinToString("|")
             },
         )
@@ -266,26 +242,26 @@ class TavernStore(private val store: LayoutStore) {
             lorebooks.joinToString("\n") { book ->
                 val entries = book.entries.joinToString("\u0002") { e ->
                     listOf(
-                        e.id, esc(joinList(e.keys)), esc(e.content),
+                        e.id, KvCodec.esc(joinList(e.keys)), KvCodec.esc(e.content),
                         e.order.toString(), if (e.enabled) "1" else "0", if (e.constant) "1" else "0",
                         e.depth.toString(),
                     ).joinToString("|")
                 }
-                listOf(book.id, esc(book.name), entries).joinToString("|")
+                listOf(book.id, KvCodec.esc(book.name), entries).joinToString("|")
             },
         )
         store.put(
             "tavern.presets",
             presets.joinToString("\n") { p ->
                 listOf(
-                    p.id, esc(p.name), p.temperature.toString(), p.topP.toString(),
+                    p.id, KvCodec.esc(p.name), p.temperature.toString(), p.topP.toString(),
                     p.topK.toString(), p.minP.toString(), p.maxTokens.toString(),
                     p.maxContext.toString(), p.frequencyPenalty.toString(),
                     p.presencePenalty.toString(), p.repetitionPenalty.toString(),
-                    esc(p.systemPrompt), if (p.builtin) "1" else "0",
+                    KvCodec.esc(p.systemPrompt), if (p.builtin) "1" else "0",
                     p.prompts.joinToString("\u0002") { b ->
                         listOf(
-                            b.id, esc(b.name), b.role, esc(b.content),
+                            b.id, KvCodec.esc(b.name), b.role, KvCodec.esc(b.content),
                             b.depth.toString(), b.order.toString(), if (b.enabled) "1" else "0",
                         ).joinToString("\u0001")
                     },
@@ -296,14 +272,14 @@ class TavernStore(private val store: LayoutStore) {
             "tavern.groups",
             groups.joinToString("\n") { g ->
                 listOf(
-                    g.id, esc(g.name), g.memberIds.joinToString(";"), esc(g.greeting), g.presetId,
+                    g.id, KvCodec.esc(g.name), g.memberIds.joinToString(";"), KvCodec.esc(g.greeting), g.presetId,
                 ).joinToString("|")
             },
         )
         store.put(
             "tavern.regex",
             regexes.joinToString("\n") { r ->
-                listOf(r.id, esc(r.name), esc(r.find), esc(r.replace), if (r.enabled) "1" else "0")
+                listOf(r.id, KvCodec.esc(r.name), KvCodec.esc(r.find), KvCodec.esc(r.replace), if (r.enabled) "1" else "0")
                     .joinToString("|")
             },
         )
@@ -318,18 +294,18 @@ class TavernStore(private val store: LayoutStore) {
                 if (f.size < 17) return@forEach
                 characters.add(
                     CharacterCard(
-                        id = f[0], name = unesc(f[1]), avatar = f[2], avatarColor = f[3],
-                        description = unesc(f[4]), personality = unesc(f[5]), scenario = unesc(f[6]),
-                        firstMes = unesc(f[7]), mesExample = unesc(f[8]), systemPrompt = unesc(f[9]),
-                        postHistory = unesc(f[10]),
-                        alternateGreetings = splitList(unesc(f[11])).map { unesc(it) },
-                        tags = splitList(unesc(f[12])).map { unesc(it) },
-                        model = unesc(f[13]), lorebookId = f[14], presetId = f[15], builtin = f[16] == "1",
-                        memory = if (f.size > 17) unesc(f[17]) else "",
-                        avatarImage = if (f.size > 18) unesc(f[18]) else "",
-                        bgImage = if (f.size > 19) unesc(f[19]) else "",
+                        id = f[0], name = KvCodec.unesc(f[1]), avatar = f[2], avatarColor = f[3],
+                        description = KvCodec.unesc(f[4]), personality = KvCodec.unesc(f[5]), scenario = KvCodec.unesc(f[6]),
+                        firstMes = KvCodec.unesc(f[7]), mesExample = KvCodec.unesc(f[8]), systemPrompt = KvCodec.unesc(f[9]),
+                        postHistory = KvCodec.unesc(f[10]),
+                        alternateGreetings = splitList(KvCodec.unesc(f[11])).map { KvCodec.unesc(it) },
+                        tags = splitList(KvCodec.unesc(f[12])).map { KvCodec.unesc(it) },
+                        model = KvCodec.unesc(f[13]), lorebookId = f[14], presetId = f[15], builtin = f[16] == "1",
+                        memory = if (f.size > 17) KvCodec.unesc(f[17]) else "",
+                        avatarImage = if (f.size > 18) KvCodec.unesc(f[18]) else "",
+                        bgImage = if (f.size > 19) KvCodec.unesc(f[19]) else "",
                         rpScene = if (f.size > 20) f[20] else "",
-                        rpSetting = if (f.size > 21) unesc(f[21]) else "",
+                        rpSetting = if (f.size > 21) KvCodec.unesc(f[21]) else "",
                     ),
                 )
             }
@@ -345,8 +321,8 @@ class TavernStore(private val store: LayoutStore) {
                         val p = e.split("|")
                         if (p.size < 6) null else LoreEntry(
                             id = p[0],
-                            keys = splitList(unesc(p[1])).map { unesc(it) },
-                            content = unesc(p[2]),
+                            keys = splitList(KvCodec.unesc(p[1])).map { KvCodec.unesc(it) },
+                            content = KvCodec.unesc(p[2]),
                             order = p[3].toIntOrNull() ?: 100,
                             enabled = p[4] == "1",
                             constant = p[5] == "1",
@@ -355,7 +331,7 @@ class TavernStore(private val store: LayoutStore) {
                         )
                     }
                 } else emptyList()
-                lorebooks.add(Lorebook(f[0], unesc(f[1]), entries))
+                lorebooks.add(Lorebook(f[0], KvCodec.unesc(f[1]), entries))
             }
         }
         store.get("tavern.presets")?.let { raw ->
@@ -365,7 +341,7 @@ class TavernStore(private val store: LayoutStore) {
                 if (f.size < 13) return@forEach
                 presets.add(
                     Preset(
-                        id = f[0], name = unesc(f[1]),
+                        id = f[0], name = KvCodec.unesc(f[1]),
                         temperature = f[2].toFloatOrNull() ?: 1f,
                         topP = f[3].toFloatOrNull() ?: 1f,
                         topK = f[4].toFloatOrNull() ?: 0f,
@@ -375,15 +351,15 @@ class TavernStore(private val store: LayoutStore) {
                         frequencyPenalty = f[8].toFloatOrNull() ?: 0f,
                         presencePenalty = f[9].toFloatOrNull() ?: 0f,
                         repetitionPenalty = f[10].toFloatOrNull() ?: 1f,
-                        systemPrompt = unesc(f[11]), builtin = f[12] == "1",
+                        systemPrompt = KvCodec.unesc(f[11]), builtin = f[12] == "1",
                         prompts = if (f.size >= 14 && f[13].isNotBlank()) {
                             f[13].split("\u0002").mapNotNull { block ->
                                 val p = block.split("\u0001")
                                 if (p.size < 7) null else PromptBlock(
                                     id = p[0],
-                                    name = unesc(p[1]),
+                                    name = KvCodec.unesc(p[1]),
                                     role = p[2],
-                                    content = unesc(p[3]),
+                                    content = KvCodec.unesc(p[3]),
                                     depth = p[4].toIntOrNull() ?: 999,
                                     order = p[5].toIntOrNull() ?: 0,
                                     enabled = p[6] == "1",
@@ -402,9 +378,9 @@ class TavernStore(private val store: LayoutStore) {
                 groups.add(
                     GroupChat(
                         id = f[0],
-                        name = unesc(f[1]),
+                        name = KvCodec.unesc(f[1]),
                         memberIds = f[2].split(";").filter { it.isNotBlank() },
-                        greeting = unesc(f[3]),
+                        greeting = KvCodec.unesc(f[3]),
                         presetId = f[4],
                     ),
                 )
@@ -415,7 +391,7 @@ class TavernStore(private val store: LayoutStore) {
             raw.lineSequence().filter { it.isNotBlank() }.forEach { line ->
                 val f = line.split("|")
                 if (f.size < 5) return@forEach
-                regexes.add(RegexRule(f[0], unesc(f[1]), unesc(f[2]), unesc(f[3]), f[4] == "1"))
+                regexes.add(RegexRule(f[0], KvCodec.unesc(f[1]), KvCodec.unesc(f[2]), KvCodec.unesc(f[3]), f[4] == "1"))
             }
         }
         // 老存档里的内置小墨没有头像图：补上内置那张
@@ -448,6 +424,16 @@ class TavernStore(private val store: LayoutStore) {
 
     fun removeCharacter(id: String) {
         characters.removeAll { it.id == id && !it.builtin }
+        // 分支跟着角色一起删，不然存储里留孤儿（列表已过滤，但会一直占着）
+        val rawForks = store.get("meta.forks").orEmpty()
+        if (rawForks.isNotBlank()) {
+            val all = rawForks.lineSequence().filter { it.isNotBlank() }.toList()
+            all.filter { it.substringBefore("|") == id }.forEach { line ->
+                val n = line.substringAfter("|", "")
+                if (n.isNotBlank()) store.put("meta.title.f:$id:$n", "")
+            }
+            store.put("meta.forks", all.filterNot { it.substringBefore("|") == id }.joinToString("\n"))
+        }
         persist()
     }
 

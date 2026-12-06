@@ -6,9 +6,29 @@ data class Slice(val speaker: String, val text: String, val narration: Boolean =
 /** 把一段 AI 回复切成几条短消息，模拟真人一条条发的效果。 */
 object TextSlicing {
 
+    /** RP 里模型常用这几个当「下一条消息」的分隔线（空行是更常见的写法）。 */
+    private val HARD_BREAK = Regex("\\n[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|—{3,}|~{3,})[ \\t]*\\n")
+    private val BLANK_LINE = Regex("\\n[ \\t]*\\n+")
+
+    /**
+     * 切气泡。优先按模型自己写的分隔（空行 / ---）切；没写才按句子凑。
+     * 这样「他发三条」就是三条独立气泡，而不是把一段话平均剪成三份。
+     */
     fun splitBubbles(text: String, maxBubbles: Int = 3): List<String> {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return emptyList()
+
+        val explicit = trimmed
+            .split(HARD_BREAK)
+            .flatMap { it.split(BLANK_LINE) }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (explicit.size >= 2) {
+            if (explicit.size <= maxBubbles) return explicit
+            return explicit.take(maxBubbles - 1) +
+                explicit.drop(maxBubbles - 1).joinToString("\n\n")
+        }
+
         if (trimmed.length <= 36) return listOf(trimmed)
         val sentences = trimmed
             .split(Regex("(?<=[。！？!?…；;\\n])"))
@@ -21,8 +41,8 @@ object TextSlicing {
     }
 
     /**
-     * 群聊/旁白用：按行拆出「小明：…」「*他笑了笑*」这样的多段。
-     * 没有明确说话人时退回 splitBubbles（保持拟真多气泡）。
+     * 群聊用：按行拆出「小明：…」「*他笑了笑*」这样的多段；
+     * 私聊（没有明确说话人）时交给 [splitBubbles]，按空行/分隔线切。
      */
     fun sliceReply(
         text: String,
@@ -33,9 +53,16 @@ object TextSlicing {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return emptyList()
         val lines = trimmed.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-        val blocks = mutableListOf<Slice>()
-        var named = false
+        val hasNamedLine = lines.any { speakerPrefix(it, members) != null }
 
+        if (!hasNamedLine) {
+            return splitBubbles(trimmed, maxBubbles).map { part ->
+                val narration = narrationBody(part)
+                if (narration != null) Slice("", narration, true) else Slice(fallbackSpeaker, part)
+            }
+        }
+
+        val blocks = mutableListOf<Slice>()
         fun push(speaker: String, body: String) {
             val bodyTrimmed = body.trim()
             if (bodyTrimmed.isEmpty()) return
@@ -47,7 +74,6 @@ object TextSlicing {
         for (line in lines) {
             val namedLine = speakerPrefix(line, members)
             if (namedLine != null) {
-                named = true
                 push(namedLine.first, namedLine.second)
             } else if (narrationBody(line) != null || blocks.isEmpty()) {
                 push(fallbackSpeaker, line)
@@ -55,9 +81,6 @@ object TextSlicing {
                 val last = blocks[blocks.lastIndex]
                 blocks[blocks.lastIndex] = last.copy(text = last.text + "\n" + line)
             }
-        }
-        if (!named && blocks.none { it.narration }) {
-            return splitBubbles(trimmed, maxBubbles).map { Slice(fallbackSpeaker, it) }
         }
         return blocks
     }

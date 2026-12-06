@@ -14,10 +14,10 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 fun MoxTheme(content: @Composable () -> Unit) {
         MiuixTheme(
         colors = lightColorScheme(
-            primary = Color(0xFF19BA87),
+            primary = Color(0xFF2F6BFF),
             onPrimary = Color.White,
-            primaryVariant = Color(0xFF4DDEAB),
-            onPrimaryVariant = Color(0xFF106461),
+            primaryVariant = Color(0xFF7FA6FF),
+            onPrimaryVariant = Color(0xFF10233F),
             secondary = Color(0xFFF5F7F8),
             onSecondary = Color(0xFF101C28),
             secondaryVariant = Color(0xFFF5F7F8),
