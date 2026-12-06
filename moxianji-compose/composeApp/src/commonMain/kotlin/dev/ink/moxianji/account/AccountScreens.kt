@@ -130,11 +130,14 @@ private fun AccountPage(
 ) {
     Column(Modifier.fillMaxSize().background(MoxBg).imePadding()) {
         header?.invoke()
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier
-                        .widthIn(max = 440.dp)
+                        .widthIn(max = 360.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 24.dp),
