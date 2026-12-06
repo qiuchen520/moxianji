@@ -213,7 +213,6 @@ actual fun saveImageBytes(bytes: ByteArray): String {
     }
 }
 
-@Composable
 /** 头像/图片的 LRU 缓存：列表滚动时不重复解码，头像也就不会每帧闪一下。 */
 private val imageCache = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(32, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, androidx.compose.ui.graphics.ImageBitmap>?) = size > 48
@@ -230,6 +229,7 @@ private fun decodeSampled(path: String, maxSide: Int = 1280): androidx.compose.u
     return android.graphics.BitmapFactory.decodeFile(path, opts)?.asImageBitmap()
 }
 
+@Composable
 actual fun LocalImage(path: String, modifier: Modifier) {
     val bitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
         initialValue = imageCache[path],
