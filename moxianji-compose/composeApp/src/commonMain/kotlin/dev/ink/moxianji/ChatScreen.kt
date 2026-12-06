@@ -98,6 +98,7 @@ import dev.ink.moxianji.designsystem.MoxTextField
 import dev.ink.moxianji.designsystem.MoxChip
 import dev.ink.moxianji.designsystem.MoxPrimaryButton
 import dev.ink.moxianji.designsystem.MoxField
+import dev.ink.moxianji.designsystem.MoxMarkdown
 import dev.ink.moxianji.designsystem.mox
 import dev.ink.moxianji.domain.ChatRepository
 import dev.ink.moxianji.domain.PromptLayering
@@ -1815,7 +1816,11 @@ private fun TelegramMessageRow(
                     Spacer(Modifier.height(6.dp))
                 }
                 if (msg.text.isNotBlank()) {
-                    Text(msg.text, fontSize = 15.sp, color = if (mine) TgMineText else Color(0xFF1A1A1A))
+                    MoxMarkdown(
+                        msg.text,
+                        color = if (mine) TgMineText else Color(0xFF1A1A1A),
+                        fontSize = 15f,
+                    )
                 }
             }
             if (msg.variants.size > 1) {
