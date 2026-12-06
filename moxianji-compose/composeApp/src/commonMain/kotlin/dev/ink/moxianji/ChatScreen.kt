@@ -401,7 +401,7 @@ fun ChatScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
         val wide = maxWidth > 720.dp
         if (wide) {
-            Row(Modifier.fillMaxSize().padding(8.dp)) {
+            Row(Modifier.fillMaxSize().padding(10.dp)) {
                 ConversationPane(
                     tavern = tavern,
                     allMessages = allMessages,
@@ -412,14 +412,17 @@ fun ChatScreen(
                     onOpenProfile = { showProfile = true },
                     onOpenSettings = { showSettings = true },
                     showExit = false,
-                    modifier = Modifier.width(296.dp),
+                    modifier = Modifier.width(300.dp),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
                 if (open != null) {
-                    androidx.compose.material3.Surface(
-                        modifier = Modifier.weight(1f).fillMaxSize(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                    val paneShape = RoundedCornerShape(20.dp)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .shadow(6.dp, paneShape, clip = false)
+                            .glassSurface(paneShape, Color(0xCCFFFFFF)),
                     ) {
                     ChatPane(
                         open = open,
