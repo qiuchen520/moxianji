@@ -146,4 +146,4 @@ fun SponsorScreen(store: SponsorStore, onDone: () -> Unit) {
     }
 }
 
-const val SPONSOR_URL = "https://moxian.cloudzyro.app/sponsor.html"
+const val SPONSOR_URL = "https://jyy.xslnb.com/item/qo6hf3"
