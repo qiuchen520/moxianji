@@ -1347,7 +1347,7 @@ private fun TelegramMessageRow(
     }
     val mine = msg.role == "user"
     // 只有「组尾那一角」是尖的当尾巴，其它三个角永远圆
-    val round = 18.dp
+    val round = LocalAppEnv.current.settings.bubbleRadius.dp
     val tail = 7.dp
     val bubbleShape = if (mine) {
         RoundedCornerShape(

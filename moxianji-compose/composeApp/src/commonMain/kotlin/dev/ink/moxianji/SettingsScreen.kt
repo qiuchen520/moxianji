@@ -693,5 +693,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.60.0"
+    const val VERSION = "0.61.0"
 }

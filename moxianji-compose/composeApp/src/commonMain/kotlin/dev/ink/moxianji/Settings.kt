@@ -23,6 +23,12 @@ class AppSettings(private val store: LayoutStore) {
     var background by mutableStateOf(store.get("theme.bg") ?: "white")
     var iconStyle by mutableStateOf(store.get("theme.icons") ?: "line")
     var fontScale by mutableStateOf(store.get("theme.font")?.toFloatOrNull() ?: 1f)
+    /** 桌面/全局背景图（上传的图片路径，空 = 用主题底色）。 */
+    var wallpaperImage by mutableStateOf(store.get("theme.wallpaper") ?: "")
+    /** 应用图标圆角（dp）。 */
+    var iconCorner by mutableStateOf(store.get("theme.iconCorner")?.toIntOrNull() ?: 17)
+    /** 聊天气泡圆角（dp）。 */
+    var bubbleRadius by mutableStateOf(store.get("theme.bubbleRadius")?.toIntOrNull() ?: 18)
 
     // 后台保活（安卓前台服务；开机自启由系统广播拉起）
     var keepAlive by mutableStateOf(store.get("keep.alive") == "1")
@@ -70,5 +76,8 @@ class AppSettings(private val store: LayoutStore) {
         store.put("theme.bg", background)
         store.put("theme.icons", iconStyle)
         store.put("theme.font", fontScale.toString())
+        store.put("theme.wallpaper", wallpaperImage)
+        store.put("theme.iconCorner", iconCorner.toString())
+        store.put("theme.bubbleRadius", bubbleRadius.toString())
     }
 }

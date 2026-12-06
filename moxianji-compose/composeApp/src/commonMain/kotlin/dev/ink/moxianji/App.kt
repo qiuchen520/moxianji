@@ -118,6 +118,10 @@ fun App(clockText: String, store: LayoutStore) {
                         }
                     },
             ) {
+                val wallpaper = settings.wallpaperImage
+                if (wallpaper.isNotBlank()) {
+                    dev.ink.moxianji.LocalImage(wallpaper, Modifier.fillMaxSize())
+                }
                 if (showSplash) {
                     InkSplash { showSplash = false }
                 } else if (needOnboarding) {

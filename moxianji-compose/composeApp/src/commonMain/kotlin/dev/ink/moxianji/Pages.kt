@@ -30,6 +30,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -275,6 +277,58 @@ fun ThemeSettingsPage(settings: AppSettings, onBack: () -> Unit) {
                             selected = settings.background,
                         ) {
                             settings.background = it
+                            settings.saveTheme()
+                        }
+                    }
+                }
+                item { MoxSection("桌面背景") }
+                item {
+                    MoxGroup {
+                        val pickWallpaper = rememberImagePicker { bytes ->
+                            val path = saveImageBytes(bytes)
+                            if (path.isNotBlank()) {
+                                settings.wallpaperImage = path
+                                settings.saveTheme()
+                            }
+                        }
+                        MoxNavRow(
+                            Icons.Outlined.PhotoLibrary,
+                            "上传背景图",
+                            if (settings.wallpaperImage.isBlank()) "当前用主题底色" else "已自定义",
+                            MoxAccent,
+                        ) { pickWallpaper() }
+                        MoxNavRow(
+                            Icons.Outlined.Close,
+                            "恢复默认背景",
+                            "清掉自定义图片",
+                            Color(0xFFE07A8B),
+                            showDivider = false,
+                        ) {
+                            settings.wallpaperImage = ""
+                            settings.saveTheme()
+                        }
+                    }
+                }
+                item { MoxSection("图标圆角") }
+                item {
+                    MoxGroup {
+                        ChoiceRows(
+                            options = listOf("12" to "小", "17" to "标准", "24" to "大", "28" to "圆形"),
+                            selected = settings.iconCorner.toString(),
+                        ) {
+                            settings.iconCorner = it.toIntOrNull() ?: 17
+                            settings.saveTheme()
+                        }
+                    }
+                }
+                item { MoxSection("气泡圆角") }
+                item {
+                    MoxGroup {
+                        ChoiceRows(
+                            options = listOf("12" to "小", "18" to "标准", "24" to "大"),
+                            selected = settings.bubbleRadius.toString(),
+                        ) {
+                            settings.bubbleRadius = it.toIntOrNull() ?: 18
                             settings.saveTheme()
                         }
                     }

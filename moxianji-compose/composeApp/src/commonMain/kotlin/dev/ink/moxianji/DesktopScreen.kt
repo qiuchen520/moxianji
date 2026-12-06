@@ -1181,6 +1181,7 @@ private fun AppIcon(
     size: Dp = 56.dp,
     solid: Boolean = false,
 ) {
+    val iconShape = RoundedCornerShape(LocalAppEnv.current.settings.iconCorner.dp)
     Column(
         modifier = modifier.then(
             if (lifted) Modifier.graphicsLayer { scaleX = 1.12f; scaleY = 1.12f } else Modifier,
@@ -1192,11 +1193,11 @@ private fun AppIcon(
                 .size(size)
                 .shadow(
                     elevation = if (lifted) 20.dp else 8.dp,
-                    shape = RoundedCornerShape(17.dp),
+                    shape = iconShape,
                     ambientColor = Color(0x22000000),
                     spotColor = Color(0x22000000),
                 )
-                .clip(RoundedCornerShape(17.dp))
+                .clip(iconShape)
                 .background(
                     if (solid) Brush.linearGradient(listOf(Ink, Color(0xFF3A3F46)))
                     else Brush.linearGradient(listOf(Color.White, Color(0xFFF7F7F7))),
