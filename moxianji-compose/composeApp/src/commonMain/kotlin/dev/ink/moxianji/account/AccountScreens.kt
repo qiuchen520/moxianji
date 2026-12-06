@@ -59,6 +59,7 @@ import dev.ink.moxianji.designsystem.MoxSub
 import dev.ink.moxianji.rememberImagePicker
 import dev.ink.moxianji.httpGet
 import dev.ink.moxianji.nowMillis
+import dev.ink.moxianji.InkSplash
 import dev.ink.moxianji.saveImageBytes
 
 private val EmailRegex = Regex("^[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}$")
@@ -88,6 +89,8 @@ fun AccountFlow(onDone: () -> Unit) {
     // 首启（或退出登录后）直接进登录页，登录页上就能切去注册；语言不再单独挡一道
     var page by remember { mutableStateOf(AccountPage.Login) }
     Box(Modifier.fillMaxSize().background(MoxBg)) {
+        // 背景就是开场动画的最后一帧（静止版），登录后不再看到它
+        InkSplash({}, staticFrame = true)
         when (page) {
             AccountPage.Language -> LanguageScreen(
                 current = account.language,
@@ -128,7 +131,7 @@ private fun AccountPage(
     header: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(MoxBg).imePadding()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         header?.invoke()
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
@@ -140,7 +143,10 @@ private fun AccountPage(
                         .widthIn(max = 360.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 24.dp),
+                        .padding(top = 16.dp, bottom = 20.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                        .background(Color(0xF2FFFFFF))
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                     content = content,
                 )
             }

@@ -42,8 +42,8 @@ import kotlinx.coroutines.delay
  * 3D 感用三层不同速度的墨点视差、绕中心旋转的墨环、墨滴景深缩放来伪造。
  */
 @Composable
-fun InkSplash(onDone: () -> Unit) {
-    val progress = remember { Animatable(0f) }
+fun InkSplash(onDone: () -> Unit, staticFrame: Boolean = false) {
+    val progress = remember { Animatable(if (staticFrame) 1f else 0f) }
     var finished by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun finish() {
@@ -51,10 +51,12 @@ fun InkSplash(onDone: () -> Unit) {
         finished = true
         onDone()
     }
-    LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(durationMillis = 20000, easing = FastOutSlowInEasing))
-        delay(160)
-        finish()
+    if (!staticFrame) {
+        LaunchedEffect(Unit) {
+            progress.animateTo(1f, tween(durationMillis = 20000, easing = FastOutSlowInEasing))
+            delay(160)
+            finish()
+        }
     }
     val p = progress.value
     val measurer = rememberTextMeasurer()
@@ -196,7 +198,7 @@ fun InkSplash(onDone: () -> Unit) {
             }
             }
         }
-        MaterialText(
+        if (!staticFrame) MaterialText(
             "跳过",
             color = Color(0xFF8A9099).copy(alpha = 0.8f),
             fontSize = 13.sp,

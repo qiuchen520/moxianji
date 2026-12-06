@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
@@ -131,7 +132,7 @@ fun MoxNavRow(
     }
 }
 
-/** 输入行：上面标签，下面输入框（白底描边胶囊）。 */
+/** 输入行：上面标签，下面白底描边框；占位符和输入文字放同一个 Box，输入时不会跳位置。 */
 @Composable
 fun MoxField(
     label: String,
@@ -147,9 +148,15 @@ fun MoxField(
         val shape = RoundedCornerShape(16.dp)
         val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
         Box(
-            Modifier.fillMaxWidth().clip(shape).background(MoxBg, shape).border(1.dp, MoxHairline, shape)
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = if (multiline) 96.dp else 48.dp)
+                .clip(shape)
+                .background(MoxBg, shape)
+                .border(1.dp, MoxHairline, shape)
                 .clickable { focus.requestFocus() }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = if (multiline) 12.dp else 0.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
             BasicTextField(
                 value = value,
@@ -157,13 +164,15 @@ fun MoxField(
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = !multiline,
                 minLines = if (multiline) 3 else 1,
-                textStyle = TextStyle(fontSize = 15.sp, color = MoxInk),
+                textStyle = TextStyle(fontSize = 15.sp, color = MoxInk, lineHeight = 20.sp),
                 cursorBrush = SolidColor(MoxAccent),
                 visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation()
                 else androidx.compose.ui.text.input.VisualTransformation.None,
                 decorationBox = { inner ->
-                    if (value.isEmpty()) Text(placeholder, fontSize = 15.sp, color = MoxSub)
-                    inner()
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Text(placeholder, fontSize = 15.sp, color = MoxSub)
+                        inner()
+                    }
                 },
             )
         }
