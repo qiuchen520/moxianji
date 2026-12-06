@@ -260,7 +260,11 @@ fun ChatScreen(
                 ChatTurn(if (msg.role == "narrator") "assistant" else msg.role, msg.text)
             }
         } + if (continueGen) listOf(ChatTurn("user", "（接着上一句继续往下写，不要重复已经说过的内容）")) else emptyList()
-        val messages = PromptLayering.build(systemLayers, lore, historyTurns)
+        val messages = PromptLayering.build(
+            systemLayers + ChatTurn("system", AgentToolsPrompt),
+            lore,
+            historyTurns,
+        )
         val model = current.card?.model?.ifBlank { settings.model } ?: settings.model
         val body = chatRequestBodyRaw(
             model = model,
@@ -296,8 +300,15 @@ fun ChatScreen(
                 )
                 val finalText = chat.messages(current.key).lastOrNull()?.text.orEmpty()
                 val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
+                // 模型要是写了 ```widget / ```html，就当成工具调用执行掉，聊天里只留「做好了什么」
+                val created = createFromReply(cleaned, LocalAppEnv.current.custom)
+                val toolNames = created.widgets.map { "桌面组件「${it.name}」" } + created.apps.map { "小应用「${it.name}」" }
+                val cleanedSafe = (
+                    created.text.trimEnd() +
+                        if (toolNames.isNotEmpty()) "\n\n（已调用工具：${toolNames.joinToString("、")}）" else ""
+                    ).trim()
                 val parts = TextSlicing.sliceReply(
-                    text = cleaned,
+                    text = cleanedSafe,
                     members = if (isGroup) members.map { it.name } else emptyList(),
                     maxBubbles = settings.bubbleCount.coerceIn(1, 5),
                     fallbackSpeaker = if (isGroup) "群友" else "",
@@ -965,11 +976,17 @@ private fun ChatPane(
                 val day = fmtDay(msg.ts)
                 val prevDay = prev?.let { fmtDay(it.ts) }.orEmpty()
                 // 同一个人连续说话：气泡靠紧、只在最后一条旁边显示头像（TG 的分组方式）
-                fun sameSender(a: StoredMessage?, b: StoredMessage?): Boolean =
-                    a != null && b != null && a.role == b.role && a.speaker == b.speaker &&
-                        a.ts > 0 && b.ts > 0 && kotlin.math.abs(b.ts - a.ts) < 5 * 60 * 1000
-                val groupStart = !sameSender(prev, msg)
-                val groupEnd = !sameSender(msg, next)
+                fun senderKey(m: StoredMessage?): String = when {
+                    m == null -> ""
+                    m.role == "user" -> "me"
+                    m.role == "narrator" -> "narrator"
+                    open.group != null -> if (m.speaker.isBlank()) "assistant" else m.speaker
+                    else -> "assistant"
+                }
+                fun closeTo(a: StoredMessage?, b: StoredMessage?): Boolean =
+                    a != null && b != null && kotlin.math.abs(b.ts - a.ts) < 5 * 60 * 1000
+                val groupStart = senderKey(prev) != senderKey(msg) || !closeTo(prev, msg)
+                val groupEnd = senderKey(next) != senderKey(msg) || !closeTo(msg, next)
                 val gap = if (prev == null) Long.MAX_VALUE else msg.ts - prev.ts
                 if (msg.ts > 0 && (prev == null || gap > 5 * 60 * 1000)) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -1259,16 +1276,21 @@ private fun TelegramMessageRow(
         return
     }
     val mine = msg.role == "user"
-    // TG 式气泡角：组内相连，组尾那一角是小圆角当尾巴
-    val bubbleShape = when {
-        !mine && groupStart && groupEnd -> RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
-        !mine && groupStart -> RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
-        !mine && groupEnd -> RoundedCornerShape(6.dp, 18.dp, 18.dp, 6.dp)
-        !mine -> RoundedCornerShape(6.dp, 18.dp, 18.dp, 18.dp)
-        mine && groupStart && groupEnd -> RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp)
-        mine && groupStart -> RoundedCornerShape(18.dp, 18.dp, 18.dp, 18.dp)
-        mine && groupEnd -> RoundedCornerShape(18.dp, 18.dp, 6.dp, 6.dp)
-        else -> RoundedCornerShape(18.dp)
+    // 只有「组尾那一角」是尖的当尾巴，其它三个角永远圆
+    val round = 18.dp
+    val tail = 7.dp
+    val bubbleShape = if (mine) {
+        RoundedCornerShape(
+            topStart = round, topEnd = round,
+            bottomEnd = if (groupEnd) tail else round,
+            bottomStart = round,
+        )
+    } else {
+        RoundedCornerShape(
+            topStart = round, topEnd = round,
+            bottomEnd = round,
+            bottomStart = if (groupEnd) tail else round,
+        )
     }
     Row(
         Modifier.fillMaxWidth().padding(top = if (groupStart) 8.dp else 2.dp),
@@ -1707,7 +1729,12 @@ private fun NewGroupDialog(
     }
 }
 
-/** 角色卡里的 avatarColor（hex 字符串）→ Compose Color。 */
+/** 告诉模型能调用哪些本机工具，以及不要把源码丢给用户。 */
+private const val AgentToolsPrompt =
+    "你可以调用本机工具：用 \u0060\u0060\u0060widget {\"name\":\"名称\",\"kind\":\"note\",\"text\":\"内容\"} \u0060\u0060\u0060 创建桌面组件；" +
+        "用 \u0060\u0060\u0060html ... \u0060\u0060\u0060 创建可直接打开的 HTML 小应用。" +
+        "调用工具时不要向用户展示任何源码，直接说「做好了什么」。"
+
 private const val PAGE_SIZE = 80
 
 private fun hexColor(hex: String): Color {

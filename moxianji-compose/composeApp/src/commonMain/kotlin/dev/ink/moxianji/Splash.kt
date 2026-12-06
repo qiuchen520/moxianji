@@ -73,6 +73,34 @@ fun InkSplash(onDone: () -> Unit) {
             val cy = size.height * 0.44f
             val unit = size.minDimension
 
+            // 宣纸：细纤维纹理 + 四周压暗，镜头感更厚
+            for (i in 0 until 140) {
+                val seed = (i * 7919 + 104729) % 104729
+                val a = seed / 104729f
+                val b = ((i * 6151 + 31337) % 65537) / 65537f
+                val y = a * size.height
+                drawLine(
+                    color = Color(0xFFE8E2D4).copy(alpha = 0.018f + 0.02f * b),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y + (b - 0.5f) * 6f),
+                    strokeWidth = 1f,
+                )
+            }
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Transparent, Color(0xCC03050A)),
+                    center = Offset(cx, cy),
+                    radius = size.maxDimension * 0.75f,
+                ),
+            )
+
+            // 镜头：整幅画面缓慢推近 + 轻微平移（3D 推镜）
+            withTransform({
+                val zoom = 1f + 0.28f * p
+                scale(zoom, zoom, pivot = Offset(cx, cy))
+                translate(left = -unit * 0.05f * p, top = unit * 0.025f * p)
+            }) {
+
             // 墨晕：慢慢散开
             val halo = 0.25f + 0.75f * p
             drawCircle(
@@ -165,6 +193,7 @@ fun InkSplash(onDone: () -> Unit) {
                     textLayoutResult = sub,
                     topLeft = Offset(cx - sub.size.width / 2f, cy + unit * 0.14f),
                 )
+            }
             }
         }
         MaterialText(

@@ -76,7 +76,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, Profile, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Notice, KeepAlive, About, Credits }
+private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Notice, KeepAlive, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -90,6 +90,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             onOpenApi = { page = SettingsPage.Api },
         )
         SettingsPage.Api -> ApiPage(env.settings) { page = SettingsPage.ApiHub }
+        SettingsPage.Models -> ModelPickerPage(env.settings) { page = SettingsPage.ApiHub }
         SettingsPage.Theme -> ThemeSettingsPage(env.settings) { page = SettingsPage.Hub }
         SettingsPage.Data -> DataPage(env) { page = SettingsPage.Hub }
         SettingsPage.Characters -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 0, true)
@@ -143,9 +144,16 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
             item { MoxSection("模型接口") }
             item {
                 MoxGroup {
-                    MoxNavRow(Icons.Outlined.Key, "大模型接口", "地址 / 密钥 / 模型 / 测连通 / 系统提示词", MoxAccent, showDivider = false) {
+                    MoxNavRow(Icons.Outlined.Key, "大模型接口", "地址 / 密钥 / 测连通 / 系统提示词", MoxAccent) {
                         onOpen(SettingsPage.ApiHub)
                     }
+                    MoxNavRow(
+                        Icons.Outlined.Psychology,
+                        "模型",
+                        env.settings.model.ifBlank { "还没选" },
+                        Color(0xFF5B8DEF),
+                        showDivider = false,
+                    ) { onOpen(SettingsPage.Models) }
                 }
             }
 
@@ -362,6 +370,70 @@ private fun ApiHubPage(env: AppEnv, onBack: () -> Unit, onOpenApi: () -> Unit) {
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun ModelPickerPage(settings: AppSettings, onBack: () -> Unit) {
+    val cached = remember(settings.models) { settings.models.split(",").filter { it.isNotBlank() } }
+    var manual by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar("模型", "选一个全局默认模型；每个角色也能单独指定", onBack)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item { MoxSection("当前使用") }
+            item {
+                MoxGroup {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(settings.model.ifBlank { "还没选" }, fontSize = 15.sp, color = MoxInk, modifier = Modifier.weight(1f))
+                        Text("全局默认", fontSize = 12.sp, color = MoxSub)
+                    }
+                }
+            }
+            item { MoxSection("可用模型") }
+            if (cached.isEmpty()) {
+                item { MoxNotice("还没拉过模型列表：去「大模型接口」点一次「拉取模型列表」。") }
+            } else {
+                item {
+                    MoxGroup {
+                        cached.forEachIndexed { index, id ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    settings.model = id
+                                    settings.saveApi()
+                                }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(id, fontSize = 15.sp, color = MoxInk, modifier = Modifier.weight(1f))
+                                if (settings.model == id) Text("使用中", fontSize = 12.sp, color = MoxAccent)
+                            }
+                            if (index != cached.lastIndex) {
+                                Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MoxHairline))
+                            }
+                        }
+                    }
+                }
+            }
+            item { MoxSection("手动填写") }
+            item {
+                MoxGroup {
+                    MoxField("模型名", manual, { manual = it }, placeholder = "比如 deepseek-chat")
+                }
+            }
+            item {
+                MoxPrimaryButton("用这个模型") {
+                    if (manual.isNotBlank()) {
+                        settings.model = manual.trim()
+                        settings.saveApi()
+                        manual = ""
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(28.dp)) }
         }
     }
 }
@@ -625,5 +697,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.54.0"
+    const val VERSION = "0.55.0"
 }
