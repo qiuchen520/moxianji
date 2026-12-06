@@ -303,8 +303,9 @@ fun ChatScreen(
         var ticks = 0
         val isGroup = current.group != null
         job = scope.launch {
+            var lastUiAt = 0L
             try {
-                streamChat(
+                val returned = streamChat(
                     url = normalizeApiUrl(settings.apiBase),
                     headers = mapOf(
                         "Authorization" to "Bearer ${settings.apiKey}",
@@ -314,11 +315,16 @@ fun ChatScreen(
                     onDelta = { full ->
                         val clean = PromptLayering.applyRegex(full, tavern.regexes.toList())
                         ticks += 1
-                        chat.updateLast(current.key, clean, persistNow = ticks % 4 == 0)
+                        // 每 80ms 才刷新一次界面，流式输出不再一个字一次重组
+                        val nowMs = nowMillis()
+                        if (nowMs - lastUiAt >= 80 || nowMs < lastUiAt) {
+                            lastUiAt = nowMs
+                            chat.updateLast(current.key, clean, persistNow = ticks % 4 == 0)
+                        }
                     },
                     onReasoning = { thinking -> chat.updateLastReasoning(current.key, thinking) },
                 )
-                val finalText = chat.messages(current.key).lastOrNull()?.text.orEmpty()
+                val finalText = returned.ifBlank { chat.messages(current.key).lastOrNull()?.text.orEmpty() }
                 val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
                 // 模型要是写了 ```widget / ```html，就当成工具调用执行掉，聊天里只留「做好了什么」
                 val created = createFromReply(cleaned, customStore)
@@ -992,7 +998,7 @@ private fun ChatPane(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 28.dp),
         ) {
             itemsIndexed(history) { index, msg ->
                 val prev = history.getOrNull(index - 1)
@@ -1231,6 +1237,10 @@ private fun ChatPane(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = "发图片", tint = TgIcon, modifier = Modifier.size(22.dp))
                 }
+                androidx.compose.foundation.layout.Box(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
                 BasicTextField(
                     value = inputField,
                     onValueChange = {
@@ -1238,8 +1248,7 @@ private fun ChatPane(
                         onInput(it.text)
                     },
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
+                        .fillMaxWidth()
                         .focusRequester(inputFocus),
                     singleLine = true,
                     textStyle = TextStyle(fontSize = 15.sp, color = Color(0xFF1A1A1A)),
@@ -1280,6 +1289,7 @@ private fun ChatPane(
             }
         }
         }
+    }
     }
 }
 
@@ -1372,10 +1382,8 @@ private fun TelegramMessageRow(
                 Modifier
                     .widthIn(max = 520.dp)
                     .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
-                    .glassSurface(
-                        shape = bubbleShape,
-                        tint = if (mine) Color(0xD9E4EFFF) else Color(0xD9FFFFFF),
-                    )
+                    .background(if (mine) Color(0xF2E4EFFF) else Color(0xF7FFFFFF), bubbleShape)
+                    .border(1.dp, if (mine) Color(0xFFD3E3FF) else Color(0xFFEFF1F4), bubbleShape)
                     .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
             ) {
                 if (!mine && open.group != null && msg.speaker.isNotBlank()) {
