@@ -63,9 +63,18 @@ class SponsorStore(private val store: LayoutStore) {
     val active: Boolean get() = until > nowMillis()
 
     /** 兑换：校验格式后加 60 天（一码一设备）。返回提示文案。 */
+    var wrongTries by mutableIntStateOf(0)
+    var lockUntil by mutableIntStateOf(0)
+
     fun redeem(code: String): String {
+        val now = nowMillis()
+        if (now < lockUntil) return "错误次数太多，${(lockUntil - now) / 1000 + 1} 秒后再试"
         val c = code.trim().uppercase()
-        if (!c.startsWith("MX2M-") || c.length < 15) return "卡密格式不对，应该是 MX2M-XXXX-XXXX"
+        if (!c.startsWith("MX2M-") || c.length < 15) {
+            wrongTries += 1
+            if (wrongTries >= 3) { lockUntil = now + 60_000; wrongTries = 0 }
+            return "卡密格式不对，应该是 MX2M-XXXX-XXXX"
+        }
         if (redeemed().any { it.first == c }) return "这个码已经在这台设备上用过了"
         val base = maxOf(nowMillis(), until)
         val next = base + 60L * 24 * 60 * 60 * 1000
@@ -96,7 +105,7 @@ fun SponsorScreen(store: SponsorStore, onDone: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Text(
                 "现在全部功能免费、不限量、不限登录。\n" +
-                    "如果你愿意赞赏，我们会记下这份钱：以后正式收费时，按赞赏金额折算成两倍的时长返还给你。",
+                    "当前内测赞赏，未来公测 9 元/月时，赞赏金额可双倍兑换 Pro 时长。",
                 fontSize = 15.sp,
                 color = MoxSub,
             )

@@ -284,6 +284,24 @@ fun LoginScreen(account: AccountStore, onRegister: () -> Unit, onDone: () -> Uni
             }
         }
         Spacer(Modifier.height(12.dp))
+        // 明牌彩蛋：密钥栏直接填暗号也能进（拉新用，不做防刷）
+        MoxChip("🔑 用暗号直接进入体验") {
+            if (inviteKey.trim() == BETA_INVITE_KEY) {
+                account.inviteKey = inviteKey.trim()
+                account.guest = true
+                account.onboarded = true
+                onDone()
+            } else {
+                keyError = "暗号不对：$BETA_INVITE_KEY"
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        MoxChip("先随便逛逛（免注册）") {
+            account.guest = true
+            account.onboarded = true
+            onDone()
+        }
+        Spacer(Modifier.height(12.dp))
         TextAction("注册新账号", MoxAccent, onRegister)
         Spacer(Modifier.height(24.dp))
     }

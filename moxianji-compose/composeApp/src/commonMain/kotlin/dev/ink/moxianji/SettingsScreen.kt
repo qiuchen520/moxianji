@@ -138,6 +138,16 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
             item { MoxSection("账号") }
             item {
                 MoxGroup {
+                    val proDays = run {
+                        val until = account.proUntil
+                        if (until <= nowMillis()) 0L else (until - nowMillis()) / (24 * 60 * 60 * 1000)
+                    }
+                    MoxNavRow(
+                        Icons.Outlined.Star,
+                        "Pro 剩余时长",
+                        if (proDays > 0) "还剩 $proDays 天" else "暂无 · 赞赏或兑换卡密获得",
+                        Color(0xFFE0A24E),
+                    ) { onOpen(SettingsPage.Sponsor) }
                     MoxNavRow(
                         Icons.Outlined.PersonOutline,
                         "个人资料",
@@ -873,5 +883,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.74.0"
+    const val VERSION = "0.75.0"
 }

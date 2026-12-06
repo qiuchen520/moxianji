@@ -45,6 +45,16 @@ class AccountStore(private val store: LayoutStore) {
         get() = store.get("account.lastLoginAt")?.toLongOrNull() ?: 0L
         set(value) = store.put("account.lastLoginAt", value.toString())
 
+    /** 免注册体验（访客）。云同步等高级功能要注册后才开。 */
+    var guest: Boolean
+        get() = store.get("account.guest") == "1"
+        set(value) = store.put("account.guest", if (value) "1" else "0")
+
+    /** Pro 到期时间（毫秒）；0 = 没有。云端卡密兑换后写入。 */
+    var proUntil: Long
+        get() = store.get("account.proUntil")?.toLongOrNull() ?: 0L
+        set(value) = store.put("account.proUntil", value.toString())
+
     var onboarded: Boolean
         get() = store.get("account.onboarded") == "1"
         set(value) = store.put("account.onboarded", if (value) "1" else "0")
