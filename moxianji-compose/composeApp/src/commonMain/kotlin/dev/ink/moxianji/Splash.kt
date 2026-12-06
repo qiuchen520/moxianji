@@ -5,8 +5,18 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text as MaterialText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -34,10 +44,17 @@ import kotlinx.coroutines.delay
 @Composable
 fun InkSplash(onDone: () -> Unit) {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(durationMillis = 2400, easing = FastOutSlowInEasing))
-        delay(160)
+    var finished by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun finish() {
+        if (finished) return
+        finished = true
         onDone()
+    }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(durationMillis = 20000, easing = FastOutSlowInEasing))
+        delay(160)
+        finish()
     }
     val p = progress.value
     val measurer = rememberTextMeasurer()
@@ -150,5 +167,14 @@ fun InkSplash(onDone: () -> Unit) {
                 )
             }
         }
+        MaterialText(
+            "跳过",
+            color = Color(0xFF8A9099).copy(alpha = 0.8f),
+            fontSize = 13.sp,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(24.dp)
+                .clickable { finish() },
+        )
     }
 }
