@@ -112,6 +112,8 @@ var customLookup: ((String) -> AppInfo?)? = null
 
 /** 从模型的回复里抠出小墨造的东西。 */
 data class Created(
+    /** 去掉代码块后的正文（聊天里只显示这个）。 */
+    val text: String = "",
     val widgets: List<CustomWidget> = emptyList(),
     val apps: List<HtmlApp> = emptyList(),
 )
@@ -143,7 +145,7 @@ fun createFromReply(reply: String, store: CustomStore): Created {
         (widgets.map { it.name } + apps.map { it.name }).joinToString("、").ifBlank { "东西" }
     }」加到桌面了。")
 
-    return Created(widgets, apps)
+    return Created(text.trim(), widgets, apps)
 }
 
 /** 极简 JSON 取字段（够用就行）。 */
