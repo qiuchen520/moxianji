@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ink.moxianji.LocalAppEnv
+import dev.ink.moxianji.copyToClipboard
+import dev.ink.moxianji.nowMillis
 import dev.ink.moxianji.designsystem.MoxAccent
 import dev.ink.moxianji.designsystem.MoxAccentSoft
 import dev.ink.moxianji.designsystem.MoxAvatar
@@ -258,11 +260,6 @@ fun LoginScreen(account: AccountStore, onRegister: () -> Unit, onDone: () -> Uni
         }
         Spacer(Modifier.height(12.dp))
         TextAction("注册新账号", MoxAccent, onRegister)
-        Spacer(Modifier.height(4.dp))
-        TextAction("先跳过，直接使用", MoxSub) {
-            account.onboarded = true
-            onDone()
-        }
         Spacer(Modifier.height(24.dp))
     }
 }

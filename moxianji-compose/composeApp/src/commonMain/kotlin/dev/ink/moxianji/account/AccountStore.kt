@@ -19,6 +19,17 @@ class AccountStore(private val store: LayoutStore) {
         get() = store.get("account.avatarPath") ?: ""
         set(value) = store.put("account.avatarPath", value)
 
+    /** 每台设备一个推送 key，之后接推送服务时用它在服务端定位设备。 */
+    var pushKey: String
+        get() {
+            val saved = store.get("account.pushKey").orEmpty()
+            if (saved.isNotBlank()) return saved
+            val key = "mx-" + (1..24).map { "0123456789abcdef"[(nowMillis().toInt() shr it xor it * 7919) and 15] }.joinToString("")
+            store.put("account.pushKey", key)
+            return key
+        }
+        set(value) = store.put("account.pushKey", value)
+
     var onboarded: Boolean
         get() = store.get("account.onboarded") == "1"
         set(value) = store.put("account.onboarded", if (value) "1" else "0")
