@@ -147,6 +147,7 @@ fun ChatScreen(
     val loreHits = remember { mutableStateMapOf<String, List<String>>() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val customStore = LocalAppEnv.current.custom
 
     fun historyOf(key: String?): List<StoredMessage> =
         if (key == null) emptyList() else allMessages[key] ?: emptyList()
@@ -261,9 +262,9 @@ fun ChatScreen(
             }
         } + if (continueGen) listOf(ChatTurn("user", "（接着上一句继续往下写，不要重复已经说过的内容）")) else emptyList()
         val messages = PromptLayering.build(
-            systemLayers + ChatTurn("system", AgentToolsPrompt),
+            systemLayers,
             lore,
-            historyTurns,
+            listOf(ChatTurn("system", AgentToolsPrompt)) + historyTurns,
         )
         val model = current.card?.model?.ifBlank { settings.model } ?: settings.model
         val body = chatRequestBodyRaw(
@@ -301,7 +302,7 @@ fun ChatScreen(
                 val finalText = chat.messages(current.key).lastOrNull()?.text.orEmpty()
                 val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
                 // 模型要是写了 ```widget / ```html，就当成工具调用执行掉，聊天里只留「做好了什么」
-                val created = createFromReply(cleaned, LocalAppEnv.current.custom)
+                val created = createFromReply(cleaned, customStore)
                 val toolNames = created.widgets.map { "桌面组件「${it.name}」" } + created.apps.map { "小应用「${it.name}」" }
                 val cleanedSafe = (
                     created.text.trimEnd() +
