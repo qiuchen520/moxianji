@@ -189,7 +189,7 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                         Color(0xFF9B7BE0),
                     ) { onOpen(SettingsPage.KeepAlive) }
                     MoxNavRow(
-                        Icons.Outlined.VisibilityOff,
+                        Icons.Outlined.Lock,
                         "守护与权限",
                         "让角色能禁掉应用、抓你现行 · 通知/无障碍/悬浮窗授权",
                         Color(0xFFD9534F),
@@ -241,6 +241,7 @@ private fun SettingsRow(
 private fun DataPage(env: AppEnv, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
     val conversationCount = env.tavern.characters.size + env.tavern.groups.size
     Box(Modifier.fillMaxSize().background(MoxBg)) {
         Column(Modifier.fillMaxSize()) {
@@ -279,6 +280,38 @@ private fun DataPage(env: AppEnv, onBack: () -> Unit) {
                                     } else {
                                         env.tavern.addCharacter(card)
                                         message = "已导入角色：${card.name}"
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    item { SmallTitle("换机迁移") }
+                    item {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp, insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = "备份全部数据到剪贴板",
+                                summary = "设置/角色/世界书/聊天记录/收藏/守护规则，一整段文本",
+                                onClick = {
+                                    val payload = Backup.export(env.store)
+                                    copyToClipboard(payload)
+                                    message = "备份已复制（${payload.length} 个字符）。发到新手机后，在那边点「从剪贴板恢复」。"
+                                },
+                            )
+                        }
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp, insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = if (confirmRestore) "再点一次：确认覆盖当前数据" else "从剪贴板恢复备份",
+                                summary = "会用备份里的内容覆盖现有数据，重启后生效",
+                                onClick = {
+                                    if (!confirmRestore) {
+                                        confirmRestore = true
+                                    } else {
+                                        confirmRestore = false
+                                        val raw = clipboardText()
+                                        val (count, error) = Backup.restore(env.store, raw)
+                                        message = if (error != null) error else "已恢复 $count 条，重启应用后生效。"
                                     }
                                 },
                             )

@@ -11,4 +11,7 @@ class DefaultsLayoutStore : LayoutStore {
     override fun put(key: String, value: String) {
         defaults.setObject(value, forKey = key)
     }
+
+    override fun keys(): Set<String> =
+        defaults.dictionaryRepresentation().keys.mapNotNull { it as? String }.toSet()
 }

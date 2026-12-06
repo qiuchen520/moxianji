@@ -4,6 +4,9 @@ package dev.ink.moxianji
 interface LayoutStore {
     fun get(key: String): String?
     fun put(key: String, value: String)
+
+    /** 所有已存的键：备份/换机迁移要用。 */
+    fun keys(): Set<String>
 }
 
 /** 内存版：给测试和没接存储的平台用。 */
@@ -13,4 +16,6 @@ object MemoryLayoutStore : LayoutStore {
     override fun put(key: String, value: String) {
         values[key] = value
     }
+
+    override fun keys(): Set<String> = values.keys.toSet()
 }

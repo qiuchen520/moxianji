@@ -374,14 +374,31 @@ fun ChatScreen(
             append("。")
         }
         val guardLine = env.guard.pressureLine().ifBlank { null }
+        // 时间宏 + 「距上次聊天多久」：模型对时间有概念，不会把昨天当成刚才
+        val nowTs = nowMillis()
+        fun withTime(text: String): String = text
+            .replace("{{time}}", fmtClock(nowTs))
+            .replace("{{date}}", fmtDay(nowTs))
+        val systemWithTime = systemLayers.map { it.copy(content = withTime(it.content)) }
+        val loreWithTime = lore.map { it.copy(content = withTime(it.content)) }
+        val lastTs = historyNow.lastOrNull()?.ts ?: 0L
+        val gapMinutes = if (lastTs > 0) (nowTs - lastTs) / 60_000 else 0
+        val gapLine = when {
+            gapMinutes >= 24 * 60 -> "（距上次对话过了 ${gapMinutes / (24 * 60)} 天，现在是 ${fmtClock(nowTs)}。）"
+            gapMinutes >= 60 -> "（距上次对话过了 ${gapMinutes / 60} 小时 ${gapMinutes % 60} 分，现在是 ${fmtClock(nowTs)}。）"
+            else -> ""
+        }
         val messages = PromptLayering.build(
-            systemLayers,
-            lore,
+            systemWithTime,
+            loreWithTime,
             listOf(
                 ChatTurn("system", AgentToolsPrompt),
                 ChatTurn("system", dev.ink.moxianji.domain.tools.ActionRunner.hint()),
                 ChatTurn("system", rpPrompt),
-            ) + guardLine?.let { listOf(ChatTurn("system", it)) }.orEmpty() + historyTurns,
+            ) + listOfNotNull(
+                gapLine.takeIf { it.isNotBlank() }?.let { ChatTurn("system", it) },
+                guardLine?.let { ChatTurn("system", it) },
+            ) + historyTurns,
         )
         val model = current.card?.model?.ifBlank { settings.model } ?: settings.model
         val body = chatRequestBodyRaw(

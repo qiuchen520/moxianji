@@ -11,4 +11,6 @@ class PrefsLayoutStore(context: Context) : LayoutStore {
     override fun put(key: String, value: String) {
         prefs.edit().putString(key, value).apply()
     }
+
+    override fun keys(): Set<String> = prefs.all.keys.toSet()
 }
