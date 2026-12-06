@@ -304,3 +304,132 @@ actual fun rememberFilePicker(onPicked: (ByteArray, String) -> Unit): () -> Unit
     }
     return { launcher.launch("*/*") }
 }
+
+// ---- 权限清单 / 守护 ----
+
+private fun hasAccessibility(ctx: android.content.Context): Boolean {
+    val enabled = android.provider.Settings.Secure.getString(
+        ctx.contentResolver,
+        android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+    ).orEmpty()
+    return enabled.contains("${ctx.packageName}/${GuardAccessibilityService::class.java.name}")
+}
+
+private fun hasUsageAccess(ctx: android.content.Context): Boolean {
+    val appOps = ctx.getSystemService(android.content.Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+    val mode = if (android.os.Build.VERSION.SDK_INT >= 29) {
+        appOps.unsafeCheckOpNoThrow(
+            android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            ctx.packageName,
+        )
+    } else {
+        @Suppress("DEPRECATION")
+        appOps.checkOpNoThrow(
+            android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            ctx.packageName,
+        )
+    }
+    return mode == android.app.AppOpsManager.MODE_ALLOWED
+}
+
+actual fun platformPermissions(): List<MoxPermission> {
+    val ctx = currentActivity ?: return emptyList()
+    val notifications = if (android.os.Build.VERSION.SDK_INT >= 33) {
+        ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+    val overlay = android.provider.Settings.canDrawOverlays(ctx)
+    val battery = (ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager)
+        .isIgnoringBatteryOptimizations(ctx.packageName)
+    return listOf(
+        MoxPermission("notifications", "通知权限", notifications, "没有它，AI 没法主动发消息找你"),
+        MoxPermission("accessibility", "无障碍服务", hasAccessibility(ctx), "有了它，才能真正把被禁的应用关掉"),
+        MoxPermission("overlay", "悬浮窗", overlay, "允许在别的应用上盖一层"),
+        MoxPermission("usage", "使用情况访问", hasUsageAccess(ctx), "用来判断你偷偷开了什么"),
+        MoxPermission("battery", "电池优化白名单", battery, "防止后台监视被系统杀掉"),
+    )
+}
+
+actual fun requestPlatformPermission(id: String) {
+    val activity = currentActivity ?: return
+    runCatching {
+        when (id) {
+            "notifications" -> if (android.os.Build.VERSION.SDK_INT >= 33) {
+                activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)
+            }
+            "overlay" -> activity.startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:${activity.packageName}"),
+                ),
+            )
+            "accessibility" -> activity.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+            )
+            "usage" -> activity.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS),
+            )
+            "battery" -> requestBatteryWhitelist()
+        }
+    }
+}
+
+actual fun postLocalNotification(title: String, text: String) {
+    val ctx = currentActivity ?: return
+    runCatching {
+        val manager = ctx.getSystemService(android.app.NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(CHANNEL_GUARD) == null) {
+            manager.createNotificationChannel(
+                android.app.NotificationChannel(
+                    CHANNEL_GUARD,
+                    "角色找你",
+                    android.app.NotificationManager.IMPORTANCE_HIGH,
+                ),
+            )
+        }
+        val tap = android.app.PendingIntent.getActivity(
+            ctx,
+            1,
+            android.content.Intent(ctx, MainActivity::class.java),
+            android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        manager.notify(
+            2001,
+            android.app.Notification.Builder(ctx, CHANNEL_GUARD)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .build(),
+        )
+    }
+}
+
+actual fun guardSupported(): Boolean = true
+
+const val CHANNEL_GUARD = "moxianji.guard"
+
+actual fun resolveApp(query: String): Pair<String, String>? {
+    val ctx = currentActivity ?: return null
+    val q = query.trim().lowercase()
+    if (q.isBlank()) return null
+    return runCatching {
+        val pm = ctx.packageManager
+        val apps = pm.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
+        apps.asSequence()
+            .filter { it.packageName != ctx.packageName }
+            .map { it to pm.getApplicationLabel(it).toString() }
+            .firstOrNull { (info, label) ->
+                info.packageName.lowercase() == q ||
+                    info.packageName.lowercase().contains(q) ||
+                    label.lowercase() == q ||
+                    label.lowercase().contains(q)
+            }
+            ?.let { (info, label) -> info.packageName to label }
+    }.getOrNull()
+}

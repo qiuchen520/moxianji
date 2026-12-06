@@ -81,7 +81,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, About, Credits }
+private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, Guard, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -107,6 +107,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.Profile -> ProfileScreen(onBack = { page = SettingsPage.Hub })
         SettingsPage.Notice -> NoticePage { page = SettingsPage.Hub }
         SettingsPage.KeepAlive -> KeepAlivePage { page = SettingsPage.Hub }
+        SettingsPage.Guard -> GuardPage(env.guard) { page = SettingsPage.Hub }
         SettingsPage.About -> AboutPage(
             onBack = { page = SettingsPage.Hub },
             onOpenCredits = { page = SettingsPage.Credits },
@@ -186,8 +187,14 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                         "后台保护与自启动",
                         "前台服务常驻 · 开机拉起 · 电池白名单",
                         Color(0xFF9B7BE0),
-                        showDivider = false,
                     ) { onOpen(SettingsPage.KeepAlive) }
+                    MoxNavRow(
+                        Icons.Outlined.VisibilityOff,
+                        "守护与权限",
+                        "让角色能禁掉应用、抓你现行 · 通知/无障碍/悬浮窗授权",
+                        Color(0xFFD9534F),
+                        showDivider = false,
+                    ) { onOpen(SettingsPage.Guard) }
                 }
             }
 
@@ -818,5 +825,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.66.0"
+    const val VERSION = "0.67.0"
 }

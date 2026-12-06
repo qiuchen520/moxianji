@@ -85,14 +85,10 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.MaterialTheme
 import dev.ink.moxianji.designsystem.MxAction
-import dev.ink.moxianji.designsystem.MxTag
-import dev.ink.moxianji.designsystem.MxIconButton
 import dev.ink.moxianji.chat.ManageChatScreen
 import dev.ink.moxianji.account.AccountStore
 import dev.ink.moxianji.account.ProfileScreen
 import dev.ink.moxianji.designsystem.MxAvatarCircle
-import dev.ink.moxianji.designsystem.MxDivider
-import dev.ink.moxianji.designsystem.MxEmptyState
 import dev.ink.moxianji.designsystem.MxPanel
 import dev.ink.moxianji.designsystem.MxRow
 import dev.ink.moxianji.designsystem.MoxBar
@@ -257,6 +253,21 @@ fun ChatScreen(
                 chat.append(current.key, StoredMessage("assistant", greeting, speaker = current.card?.name ?: ""))
             }
         }
+        // 用户偷偷破了规矩：角色进来先点破，不用等用户开口
+        val unseen = env.guard.unseenHits()
+        if (unseen.isNotEmpty()) {
+            val grouped = unseen.groupBy { it.label }.mapValues { it.value.size }
+            val detail = grouped.entries.joinToString("、") { "${it.key} ${it.value} 次" }
+            env.guard.seenAt = nowMillis()
+            chat.append(
+                current.key,
+                StoredMessage(
+                    "assistant",
+                    "（我看见你又在看$detail。你是不是觉得我看不见？）",
+                    speaker = current.card?.name ?: "",
+                ),
+            )
+        }
     }
     LaunchedEffect(selectedKey, historyOf(selectedKey).size, scrollReq) {
         val history = historyOf(selectedKey)
@@ -362,10 +373,15 @@ fun ChatScreen(
             if (me.desc.isNotBlank()) append("，对方的身份与设定：${me.desc}")
             append("。")
         }
+        val guardLine = env.guard.pressureLine().ifBlank { null }
         val messages = PromptLayering.build(
             systemLayers,
             lore,
-            listOf(ChatTurn("system", AgentToolsPrompt), ChatTurn("system", rpPrompt)) + historyTurns,
+            listOf(
+                ChatTurn("system", AgentToolsPrompt),
+                ChatTurn("system", dev.ink.moxianji.domain.tools.ActionRunner.hint()),
+                ChatTurn("system", rpPrompt),
+            ) + guardLine?.let { listOf(ChatTurn("system", it)) }.orEmpty() + historyTurns,
         )
         val model = current.card?.model?.ifBlank { settings.model } ?: settings.model
         val body = chatRequestBodyRaw(
@@ -408,9 +424,15 @@ fun ChatScreen(
                 )
                 val finalText = returned.ifBlank { chat.messages(current.key).lastOrNull()?.text.orEmpty() }
                 val cleaned = PromptLayering.applyRegex(finalText, tavern.regexes.toList())
-                // 模型要是写了 ```widget / ```html，就当成工具调用执行掉，聊天里只留「做好了什么」
-                val created = createFromReply(cleaned, customStore)
-                val toolNames = created.widgets.map { "桌面组件「${it.name}」" } + created.apps.map { "小应用「${it.name}」" }
+                // 模型要是写了 ```widget / ```html / ```tool，就当成工具调用执行掉，聊天里只留「做好了什么」
+                val (noToolText, toolActions) = dev.ink.moxianji.domain.tools.ToolFences.extract(cleaned)
+                val toolResults = toolActions.map { action ->
+                    val result = dev.ink.moxianji.domain.tools.ActionRunner.run(action, env.guard)
+                    "${action.name}：$result"
+                }
+                val created = createFromReply(noToolText.ifBlank { cleaned }, customStore)
+                val toolNames = created.widgets.map { "桌面组件「${it.name}」" } + created.apps.map { "小应用「${it.name}」" } +
+                    toolResults
                 val cleanedSafe = (
                     created.text.trimEnd() +
                         if (toolNames.isNotEmpty()) "\n\n（已调用工具：${toolNames.joinToString("、")}）" else ""

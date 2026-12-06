@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guard_accessibility_desc">让角色能把你答应不看的应用关掉。只监听前台应用切换，不读取屏幕内容。</string>
+</resources>

@@ -55,3 +55,26 @@ expect fun SystemBackHandler(enabled: Boolean, onBack: () -> Unit)
 /** 系统文件选择器：返回字节 + 文件名（导入酒馆角色卡/世界书用）。iOS 先 No-op。 */
 @Composable
 expect fun rememberFilePicker(onPicked: (ByteArray, String) -> Unit): () -> Unit
+
+/** 一项「AI 能不能替你做」的权限状态。 */
+data class MoxPermission(
+    val id: String,
+    val label: String,
+    val granted: Boolean,
+    val how: String,
+)
+
+/** 当前设备上相关权限的清单；iOS 返回空表（这轮只做安卓）。 */
+expect fun platformPermissions(): List<MoxPermission>
+
+/** 跳到/弹出某个权限的授权入口（id 来自 [platformPermissions]）。 */
+expect fun requestPlatformPermission(id: String)
+
+/** 发一条本地通知（守护提醒、AI 主动找用户）。 */
+expect fun postLocalNotification(title: String, text: String)
+
+/** 守护（禁应用 + 抓违规）是否可用：安卓无障碍；iOS 无。 */
+expect fun guardSupported(): Boolean
+
+/** 按名字找一个已安装应用（「小红书」→ 包名 + 显示名）。iOS 返回 null。 */
+expect fun resolveApp(query: String): Pair<String, String>?

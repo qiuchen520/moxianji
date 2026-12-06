@@ -1,0 +1,129 @@
+package dev.ink.moxianji.domain.tools
+
+import dev.ink.moxianji.GuardStore
+import dev.ink.moxianji.platformPermissions
+import dev.ink.moxianji.postLocalNotification
+import dev.ink.moxianji.requestPlatformPermission
+import dev.ink.moxianji.resolveApp
+
+/** 模型在回复里写一条 ```` ```tool {"name":"…"} ```` 就等于调用一次本机工具。 */
+data class ToolAction(val name: String, val args: Map<String, String>, val raw: String)
+
+object ToolFences {
+    private val FENCE = Regex("```(?:tool|action)[ \\t]*\\r?\\n?([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
+
+    /** 把工具围栏从正文里摘掉，返回（清理后的正文，调用列表）。 */
+    fun extract(text: String): Pair<String, List<ToolAction>> {
+        val actions = mutableListOf<ToolAction>()
+        val clean = FENCE.replace(text) { match ->
+            val body = match.groupValues[1].trim()
+            val args = FlatJson.parseObject(body)
+            val name = args["name"].orEmpty().trim()
+            if (name.isBlank()) {
+                ""
+            } else {
+                actions.add(ToolAction(name, args - "name", match.value))
+                ""
+            }
+        }
+        return clean.trim() to actions
+    }
+}
+
+/**
+ * 本机工具执行器。工具不多、都是同步的，直接 when 分发。
+ * 返回一句话结果，会作为「（已调用工具：…）」拼回气泡里给用户看。
+ */
+object ActionRunner {
+
+    private val PERMISSION_IDS = listOf("notifications", "accessibility", "overlay", "usage", "battery")
+
+    /** 写给模型的工具清单（拼进系统提示）。 */
+    fun hint(): String = """
+        你还能调用本机工具：在回复里写一个代码块，语言标 tool，里面是一行 JSON：
+        ```tool {"name":"工具名","参数":"值"}
+        ```
+        可用工具：
+        - permission_status：查看通知/无障碍/悬浮窗/使用情况/电池白名单哪些没授权
+        - permission_request：参数 id（notifications/accessibility/overlay/usage/battery），弹出或跳到授权页
+        - guard_add：参数 app（用户说的应用名，如「小红书」），禁止这个应用；需要无障碍权限
+        - guard_remove：参数 app，解除禁止
+        - guard_status：看现在禁了哪些、违规几次
+        - notify：参数 title、text，给用户发一条本地通知
+        规则：做不到的事先调 permission_status 差什么权限，再调 permission_request 把授权页弹出来，
+        然后告诉用户「去点上允许，点完我就能替你办」。调用工具时不要给用户看 JSON 源码。
+    """.trimIndent()
+
+    fun run(action: ToolAction, guard: GuardStore): String = when (action.name) {
+        "permission_status" -> {
+            val list = platformPermissions()
+            if (list.isEmpty()) {
+                "这台设备上拿不到权限信息（iOS 暂不支持）。"
+            } else {
+                list.joinToString("\n") { "${it.label}：${if (it.granted) "已授权" else "没授权"}" }
+            }
+        }
+
+        "permission_request" -> {
+            val id = action.args["id"].orEmpty().trim()
+            when {
+                id !in PERMISSION_IDS -> "没有叫「$id」的权限。可用：${PERMISSION_IDS.joinToString("/")}"
+                platformPermissions().firstOrNull { it.id == id }?.granted == true -> "「$id」已经授权过了，不用再申请。"
+                else -> {
+                    requestPlatformPermission(id)
+                    "已经打开「$id」的授权入口，等用户同意；之后可以用 permission_status 复查。"
+                }
+            }
+        }
+
+        "guard_add" -> {
+            val query = action.args["app"].orEmpty().trim()
+            if (query.isBlank()) {
+                "guard_add 要带上 app，比如「小红书」。"
+            } else {
+                val found = resolveApp(query)
+                if (found == null) {
+                    "手机里没找到叫「$query」的应用。"
+                } else {
+                    guard.addRule(found.first, found.second)
+                    val accessibility = platformPermissions().firstOrNull { it.id == "accessibility" }?.granted == true
+                    if (accessibility) {
+                        "已经禁止「${found.second}」：它一出现就会被踢回桌面，违规会记账。"
+                    } else {
+                        "规则记下了，但还没有无障碍权限，现在还拦不住。调 permission_request 要 accessibility。"
+                    }
+                }
+            }
+        }
+
+        "guard_remove" -> {
+            val query = action.args["app"].orEmpty().trim()
+            val rule = guard.rules().firstOrNull { it.label.contains(query) || it.pkg.contains(query) }
+            if (rule == null) "没找到要解除的应用「$query」。" else {
+                guard.removeRule(rule.pkg)
+                "已经解除对「${rule.label}」的禁止。"
+            }
+        }
+
+        "guard_status" -> {
+            val rules = guard.rules()
+            val hits = guard.hits()
+            buildString {
+                append("现在禁止：")
+                append(if (rules.isEmpty()) "无" else rules.joinToString("、") { it.label })
+                append("；累计违规 ${hits.size} 次")
+                val last = hits.lastOrNull()
+                if (last != null) append("，最近一次是「${last.label}」")
+            }
+        }
+
+        "notify" -> {
+            val title = action.args["title"].orEmpty().ifBlank { "墨线机" }
+            val text = action.args["text"].orEmpty().ifBlank { "他找你有事。" }
+            postLocalNotification(title, text)
+            "通知已经发出去了。"
+        }
+
+        else -> "没有叫「${action.name}」的工具。"
+    }
+}

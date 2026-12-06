@@ -31,7 +31,6 @@ import dev.ink.moxianji.LocalAppEnv
 import dev.ink.moxianji.TavernStore
 import dev.ink.moxianji.designsystem.MxAvatarCircle
 import dev.ink.moxianji.designsystem.MxAction
-import dev.ink.moxianji.designsystem.MxTag
 import dev.ink.moxianji.designsystem.MxRow
 import dev.ink.moxianji.designsystem.MoxTextField
 import dev.ink.moxianji.designsystem.mox

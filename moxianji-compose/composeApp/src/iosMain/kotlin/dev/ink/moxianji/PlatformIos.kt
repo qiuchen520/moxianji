@@ -79,3 +79,14 @@ actual fun SystemBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
 
 @Composable
 actual fun rememberFilePicker(onPicked: (ByteArray, String) -> Unit): () -> Unit = {}
+
+// iOS 这轮只保证编译：权限/守护/通知都先空实现。
+actual fun platformPermissions(): List<MoxPermission> = emptyList()
+
+actual fun requestPlatformPermission(id: String) = Unit
+
+actual fun postLocalNotification(title: String, text: String) = Unit
+
+actual fun guardSupported(): Boolean = false
+
+actual fun resolveApp(query: String): Pair<String, String>? = null
