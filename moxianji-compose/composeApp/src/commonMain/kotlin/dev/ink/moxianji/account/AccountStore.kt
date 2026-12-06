@@ -31,6 +31,20 @@ class AccountStore(private val store: LayoutStore) {
         }
         set(value) = store.put("account.pushKey", value)
 
+    /** 公测邀请密钥（登录/注册都要）。 */
+    var inviteKey: String
+        get() = store.get("account.inviteKey") ?: ""
+        set(value) = store.put("account.inviteKey", value)
+
+    /** 最近一次登录的公网 IP（人肉统计用，服务端才是权威）。 */
+    var lastLoginIp: String
+        get() = store.get("account.lastLoginIp") ?: ""
+        set(value) = store.put("account.lastLoginIp", value)
+
+    var lastLoginAt: Long
+        get() = store.get("account.lastLoginAt")?.toLongOrNull() ?: 0L
+        set(value) = store.put("account.lastLoginAt", value.toString())
+
     var onboarded: Boolean
         get() = store.get("account.onboarded") == "1"
         set(value) = store.put("account.onboarded", if (value) "1" else "0")

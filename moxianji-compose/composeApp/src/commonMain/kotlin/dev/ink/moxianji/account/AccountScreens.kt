@@ -57,9 +57,23 @@ import dev.ink.moxianji.designsystem.MoxPrimaryButton
 import dev.ink.moxianji.designsystem.MoxSection
 import dev.ink.moxianji.designsystem.MoxSub
 import dev.ink.moxianji.rememberImagePicker
+import dev.ink.moxianji.httpGet
+import dev.ink.moxianji.nowMillis
 import dev.ink.moxianji.saveImageBytes
 
 private val EmailRegex = Regex("^[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}$")
+
+/** 公测密钥：先客户端校验，服务端严格校验等公测结束再上。 */
+private const val BETA_INVITE_KEY = "sh_墨线"
+
+/** 登录成功后尽力记一下公网 IP（失败就算了，不影响登录）。 */
+private suspend fun recordLogin(account: AccountStore) {
+    account.lastLoginAt = nowMillis()
+    runCatching {
+        val ip = httpGet("https://api.ipify.org", emptyMap()).trim()
+        if (ip.isNotBlank() && ip.length < 64) account.lastLoginIp = ip
+    }
+}
 
 /** 语义错误色，只用于校验提示。 */
 private val MoxDanger = Color(0xFFD9534F)
@@ -215,6 +229,8 @@ fun LoginScreen(account: AccountStore, onRegister: () -> Unit, onDone: () -> Uni
     var password by remember { mutableStateOf("") }
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
+    var keyError by remember { mutableStateOf<String?>(null) }
+    var inviteKey by remember { mutableStateOf(account.inviteKey) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -236,18 +252,28 @@ fun LoginScreen(account: AccountStore, onRegister: () -> Unit, onDone: () -> Uni
                 secret = true,
             )
             passwordError?.let { FieldError(it) }
+            MoxField(
+                label = "公测密钥",
+                value = inviteKey,
+                onChange = { inviteKey = it; keyError = null },
+                placeholder = "内测分发的密钥",
+            )
+            keyError?.let { FieldError(it) }
         }
         Spacer(Modifier.height(16.dp))
         MoxPrimaryButton(if (busy) "正在登录…" else "登录", enabled = !busy) {
             emailError = if (!EmailRegex.matches(email.trim())) "邮箱格式不对，检查 @ 和域名" else null
             passwordError = if (password.length < 8) "密码至少 8 位" else null
-            if (emailError == null && passwordError == null) {
+            keyError = if (inviteKey.trim() != BETA_INVITE_KEY) "密钥不对，找管理员要" else null
+            if (emailError == null && passwordError == null && keyError == null) {
                 scope.launch {
                     busy = true
                     try {
                         signInRemote(email.trim(), password)
                         account.email = email.trim()
+                        account.inviteKey = inviteKey.trim()
                         account.onboarded = true
+                        recordLogin(account)
                         onDone()
                     } catch (e: Exception) {
                         passwordError = readableAuthError(e)
@@ -273,6 +299,8 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: (String, String) -> Unit) {
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
     var repeatError by remember { mutableStateOf<String?>(null) }
+    var keyError by remember { mutableStateOf<String?>(null) }
+    var inviteKey by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -309,6 +337,13 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: (String, String) -> Unit) {
                 secret = true,
             )
             repeatError?.let { FieldError(it) }
+            MoxField(
+                label = "公测密钥",
+                value = inviteKey,
+                onChange = { inviteKey = it; keyError = null },
+                placeholder = "内测分发的密钥",
+            )
+            keyError?.let { FieldError(it) }
         }
         Spacer(Modifier.height(16.dp))
         MoxPrimaryButton(if (busy) "正在注册…" else "创建账号", enabled = !busy) {
@@ -316,7 +351,8 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: (String, String) -> Unit) {
             emailError = if (!EmailRegex.matches(email.trim())) "邮箱格式不对，检查 @ 和域名" else null
             passwordError = if (password.length < 8) "密码至少 8 位" else null
             repeatError = if (password != repeat) "两次输入不一致" else null
-            if (nicknameError == null && emailError == null && passwordError == null && repeatError == null) {
+            keyError = if (inviteKey.trim() != BETA_INVITE_KEY) "密钥不对，找管理员要" else null
+            if (nicknameError == null && emailError == null && passwordError == null && repeatError == null && keyError == null) {
                 scope.launch {
                     busy = true
                     try {

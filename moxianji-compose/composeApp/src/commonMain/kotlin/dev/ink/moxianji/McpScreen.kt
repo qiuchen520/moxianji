@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ import dev.ink.moxianji.designsystem.MoxNotice
 import dev.ink.moxianji.designsystem.MoxPrimaryButton
 import dev.ink.moxianji.designsystem.MoxSection
 import dev.ink.moxianji.designsystem.MoxSub
+import kotlinx.coroutines.launch
 
 /** MCP：填服务器地址就能接第三方工具（HTTP JSON-RPC，不做 OAuth）。 */
 @Composable
@@ -47,6 +49,7 @@ fun McpScreen(store: McpStore, onBack: () -> Unit) {
     var url by remember { mutableStateOf("") }
     var headers by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(MoxBg)) {
         MoxBar("MCP 服务器", "${servers.count { it.enabled }} 台启用", onBack)
         LazyColumn(
@@ -65,6 +68,16 @@ fun McpScreen(store: McpStore, onBack: () -> Unit) {
                                     Text(server.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MoxInk)
                                     Text(server.url, fontSize = 11.sp, color = MoxSub, maxLines = 1)
                                 }
+                                MoxChip("测试") {
+                                    notice = "正在连 ${server.name}…"
+                                    scope.launch {
+                                        notice = runCatching {
+                                            val tools = dev.ink.moxianji.domain.tools.McpClient.listTools(server)
+                                            "✓ ${server.name} 可用，${tools.size} 个工具：${tools.take(8).joinToString("、") { it.first }}"
+                                        }.getOrElse { "✗ ${server.name}：${it.message?.take(120)}" }
+                                    }
+                                }
+                                Spacer(Modifier.width(6.dp))
                                 MoxChip(if (server.enabled) "已启用" else "启用", selected = server.enabled) { store.toggle(server.name) }
                                 Spacer(Modifier.width(6.dp))
                                 MoxChip("删除") { store.remove(server.name) }
