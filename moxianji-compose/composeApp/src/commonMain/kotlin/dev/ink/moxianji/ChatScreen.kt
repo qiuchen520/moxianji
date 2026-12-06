@@ -479,9 +479,12 @@ fun ChatScreen(
                     chat.flush(current.key)
                     return@launch
                 }
+                // 流式期间思考是记在占位消息上的，替换成气泡时要带过来，否则「思考过程」会消失
+                val streamedReasoning = chat.messages(current.key).lastOrNull()?.reasoning.orEmpty()
                 chat.replace(
                     current.key,
-                    chat.messages(current.key).dropLast(1) + parts.first().toStored(ts = baseTs),
+                    chat.messages(current.key).dropLast(1) +
+                        parts.first().toStored(ts = baseTs).copy(reasoning = streamedReasoning),
                 )
                 chat.flush(current.key)
                 for (part in parts.drop(1)) {

@@ -31,7 +31,7 @@ fun MoxMarkdown(
     fontSize: Float = 15f,
     modifier: Modifier = Modifier,
 ) {
-    val segments = splitCodeFences(text)
+    val segments = androidx.compose.runtime.remember(text) { splitCodeFences(text) }
     Column(modifier.fillMaxWidth()) {
         segments.forEach { (isCode, body) ->
             if (isCode) {
@@ -49,7 +49,7 @@ fun MoxMarkdown(
                 )
             } else if (body.isNotBlank()) {
                 Text(
-                    inlineMarkdown(body.trim('\n')),
+                    androidx.compose.runtime.remember(body) { inlineMarkdown(body.trim('\n')) },
                     fontSize = fontSize.sp,
                     color = color,
                 )

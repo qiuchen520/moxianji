@@ -1,6 +1,7 @@
 package dev.ink.moxianji
 
 import android.webkit.WebView
+import java.util.LinkedHashMap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -213,13 +214,30 @@ actual fun saveImageBytes(bytes: ByteArray): String {
 }
 
 @Composable
+/** 头像/图片的 LRU 缓存：列表滚动时不重复解码，头像也就不会每帧闪一下。 */
+private val imageCache = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, androidx.compose.ui.graphics.ImageBitmap>?) = size > 48
+}
+
+private fun decodeSampled(path: String, maxSide: Int = 1280): androidx.compose.ui.graphics.ImageBitmap? {
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(path, bounds)
+    var sample = 1
+    var w = bounds.outWidth
+    var h = bounds.outHeight
+    while (w / sample > maxSide || h / sample > maxSide) sample *= 2
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    return android.graphics.BitmapFactory.decodeFile(path, opts)?.asImageBitmap()
+}
+
 actual fun LocalImage(path: String, modifier: Modifier) {
     val bitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-        initialValue = null,
+        initialValue = imageCache[path],
         key1 = path,
     ) {
+        if (value != null) return@produceState
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap()
+            decodeSampled(path)?.also { imageCache[path] = it }
         }
     }
     val bmp = bitmap
