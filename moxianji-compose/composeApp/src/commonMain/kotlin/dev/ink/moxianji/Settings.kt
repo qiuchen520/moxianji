@@ -27,6 +27,11 @@ class AppSettings(private val store: LayoutStore) {
     // 后台保活（安卓前台服务；开机自启由系统广播拉起）
     var keepAlive by mutableStateOf(store.get("keep.alive") == "1")
 
+    // 扮演（RP）：线下见面 / 线上聊天 + 场景设定 + 连发模式
+    var rpScene by mutableStateOf(store.get("rp.scene") ?: "offline")
+    var rpSetting by mutableStateOf(store.get("rp.setting") ?: "")
+    var rpMulti by mutableStateOf(store.get("rp.multi") == "1")
+
     // 聊天开关
     var deepThink by mutableStateOf(store.get("chat.think") == "1")
     var webSearch by mutableStateOf(store.get("chat.search") == "1")
@@ -42,6 +47,12 @@ class AppSettings(private val store: LayoutStore) {
         store.put("api.models", models)
         store.put("user.name", userName)
         store.put("chat.system", systemPrompt)
+    }
+
+    fun saveRp() {
+        store.put("rp.scene", rpScene)
+        store.put("rp.setting", rpSetting)
+        store.put("rp.multi", if (rpMulti) "1" else "0")
     }
 
     fun saveKeepAlive() {

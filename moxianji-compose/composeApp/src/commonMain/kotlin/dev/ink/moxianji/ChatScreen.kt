@@ -205,11 +205,20 @@ fun ChatScreen(
             }
     }
 
-    fun send(regenerate: Boolean = false, continueGen: Boolean = false) {
+    fun send(
+        regenerate: Boolean = false,
+        continueGen: Boolean = false,
+        queued: List<String> = emptyList(),
+    ) {
         val current = open ?: return
         if (busy) return
         var previousVariant: StoredMessage? = null
-        if (regenerate) {
+        if (queued.isNotEmpty()) {
+            // RP 连发：先把待发的一串消息按顺序发出去，再统一让模型接话
+            queued.map { it.trim() }.filter { it.isNotEmpty() }.forEach { text ->
+                chat.append(current.key, StoredMessage("user", text))
+            }
+        } else if (regenerate) {
             val history = chat.messages(current.key)
             if (history.isNotEmpty() && history.last().role == "assistant") {
                 previousVariant = history.last()
@@ -261,10 +270,19 @@ fun ChatScreen(
                 ChatTurn(if (msg.role == "narrator") "assistant" else msg.role, msg.text)
             }
         } + if (continueGen) listOf(ChatTurn("user", "（接着上一句继续往下写，不要重复已经说过的内容）")) else emptyList()
+        val rpScene = when (settings.rpScene) {
+            "online" -> "现在只能线上聊天（文字/语音），不可能真的见面。"
+            else -> "现在是线下见面，你们在同一个空间里，可以描述动作、表情、距离和环境。"
+        }
+        val rpPrompt = buildString {
+            append("扮演提示：")
+            append(rpScene)
+            if (settings.rpSetting.isNotBlank()) append("场景设定：${settings.rpSetting}")
+        }
         val messages = PromptLayering.build(
             systemLayers,
             lore,
-            listOf(ChatTurn("system", AgentToolsPrompt)) + historyTurns,
+            listOf(ChatTurn("system", AgentToolsPrompt), ChatTurn("system", rpPrompt)) + historyTurns,
         )
         val model = current.card?.model?.ifBlank { settings.model } ?: settings.model
         val body = chatRequestBodyRaw(
@@ -446,6 +464,8 @@ fun ChatScreen(
                         summarizing = summarizing,
                         settings = settings,
                         onSend = { send() },
+                onSendQueue = { texts -> send(queued = texts) },
+                        onSendQueue = { texts -> send(queued = texts) },
                         onSendImage = { path -> open?.let { chat.append(it.key, StoredMessage("user", "", imagePath = path)) } },
                         onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
                         onChangeCardAvatar = { path ->
@@ -841,6 +861,7 @@ private fun ChatPane(
     summarizing: Boolean,
     settings: AppSettings,
     onSend: () -> Unit,
+    onSendQueue: (List<String>) -> Unit,
     onSendImage: (String) -> Unit,
     onEditMessage: (Int, String) -> Unit,
     onChangeCardAvatar: (String) -> Unit,
@@ -865,6 +886,7 @@ private fun ChatPane(
     var editIndex by remember { mutableStateOf<Int?>(null) }
     var editText by remember { mutableStateOf("") }
     var modelPicker by remember { mutableStateOf(false) }
+    val pendingSend = remember { mutableStateListOf<String>() }
     var inputField by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(input)) }
     val inputFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(input) {
@@ -1160,6 +1182,33 @@ private fun ChatPane(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
+        if (settings.rpMulti && pendingSend.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                pendingSend.forEachIndexed { i, text ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text,
+                            fontSize = 13.sp,
+                            color = Color(0xFF1A1A1A),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "移除",
+                            fontSize = 12.sp,
+                            color = TgGrey,
+                            modifier = Modifier.clickable { pendingSend.removeAt(i) }.padding(8.dp),
+                        )
+                    }
+                }
+                MoxPrimaryButton("生成（${pendingSend.size} 条）") {
+                    val texts = pendingSend.toList()
+                    pendingSend.clear()
+                    onSendQueue(texts)
+                }
+            }
+        }
         // 底部：描边胶囊输入框（左加号）+ 蓝色发送胶囊
         Row(
             Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1206,7 +1255,16 @@ private fun ChatPane(
                     .height(56.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(if (busy) TgSendIdle else TgBlue)
-                    .clickable(enabled = !busy) { onSend() }
+                    .clickable(enabled = !busy) {
+                        if (settings.rpMulti) {
+                            if (input.isNotBlank()) {
+                                pendingSend.add(input.trim())
+                                onInput("")
+                            }
+                        } else {
+                            onSend()
+                        }
+                    }
                     .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1533,6 +1591,22 @@ private fun ChatSettingsPane(
                     if (onSwitchModel != null) {
                         TgTextRow("模型", settings.model.ifBlank { "未设置" }, onClick = onSwitchModel)
                     }
+                    TgTextRow(
+                        "扮演场景",
+                        if (settings.rpScene == "online") "线上聊天" else "线下见面",
+                        onClick = {
+                            settings.rpScene = if (settings.rpScene == "online") "offline" else "online"
+                            settings.saveRp()
+                        },
+                    )
+                    TgTextRow(
+                        "连发模式",
+                        if (settings.rpMulti) "开" else "关",
+                        onClick = {
+                            settings.rpMulti = !settings.rpMulti
+                            settings.saveRp()
+                        },
+                    )
                     if (onChangeBg != null && open.card != null) {
                         val pickBg = rememberImagePicker { bytes ->
                             val path = saveImageBytes(bytes)
@@ -1556,6 +1630,20 @@ private fun ChatSettingsPane(
                     TgTextRow("继续生成", "", onClick = onContinue)
                     TgTextRow("重新生成", "", onClick = onRegenerate)
                     TgTextRow("清空聊天记录", "", danger = true, onClick = onClearChat)
+                }
+            }
+            item {
+                TgSection("场景设定") {
+                    MoxField(
+                        "地点 / 时间 / 关系（会写进提示词）",
+                        settings.rpSetting,
+                        {
+                            settings.rpSetting = it
+                            settings.saveRp()
+                        },
+                        placeholder = "例如：周末傍晚，街角咖啡店，认识三个月",
+                        multiline = true,
+                    )
                 }
             }
             if (loreHits.isNotEmpty()) {
