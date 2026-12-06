@@ -538,6 +538,7 @@ fun ChatScreen(
                 summarizing = summarizing,
                 settings = settings,
                 onSend = { send() },
+                onSendQueue = { texts -> send(queued = texts) },
                 onSendImage = { path -> open?.let { chat.append(it.key, StoredMessage("user", "", imagePath = path)) } },
                 onEditMessage = { index, text -> open?.let { chat.editAt(it.key, index, text) } },
                 onChangeCardAvatar = { path ->
