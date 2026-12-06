@@ -71,9 +71,8 @@ enum class AccountPage { Language, Login, Register, Success }
 fun AccountFlow(onDone: () -> Unit) {
     val env = LocalAppEnv.current
     val account = remember { AccountStore(env.store) }
-    var page by remember {
-        mutableStateOf(if (account.email.isBlank()) AccountPage.Language else AccountPage.Login)
-    }
+    // 首启（或退出登录后）直接进登录页，登录页上就能切去注册；语言不再单独挡一道
+    var page by remember { mutableStateOf(AccountPage.Login) }
     Box(Modifier.fillMaxSize().background(MoxBg)) {
         when (page) {
             AccountPage.Language -> LanguageScreen(
