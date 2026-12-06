@@ -10,6 +10,7 @@ import dev.ink.moxianji.account.ProfileScreen
 import dev.ink.moxianji.designsystem.MoxAccent
 import dev.ink.moxianji.designsystem.MoxAvatar
 import dev.ink.moxianji.designsystem.MoxBar
+import dev.ink.moxianji.designsystem.MoxChip
 import dev.ink.moxianji.designsystem.MoxBg
 import dev.ink.moxianji.designsystem.MoxGroup
 import dev.ink.moxianji.designsystem.MoxPrimaryButton
