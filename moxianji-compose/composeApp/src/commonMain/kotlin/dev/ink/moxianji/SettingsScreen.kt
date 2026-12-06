@@ -1,5 +1,6 @@
 package dev.ink.moxianji
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 import dev.ink.moxianji.designsystem.MoxAccentSoft
@@ -7,6 +8,7 @@ import dev.ink.moxianji.designsystem.MoxAccentSoft
 import dev.ink.moxianji.account.AccountStore
 import dev.ink.moxianji.account.ProfileScreen
 import dev.ink.moxianji.designsystem.MoxAccent
+import dev.ink.moxianji.designsystem.MoxAvatar
 import dev.ink.moxianji.designsystem.MoxBar
 import dev.ink.moxianji.designsystem.MoxBg
 import dev.ink.moxianji.designsystem.MoxGroup
@@ -78,7 +80,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Notice, KeepAlive, About, Credits }
+private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -100,6 +102,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.Presets -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 2, true)
         SettingsPage.Regex -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 3, true)
         SettingsPage.Memory -> MemoryScreen(env.memory) { page = SettingsPage.Hub }
+        SettingsPage.Personas -> PersonasPage(env.tavern) { page = SettingsPage.Hub }
         SettingsPage.Profile -> ProfileScreen(onBack = { page = SettingsPage.Hub })
         SettingsPage.Notice -> NoticePage { page = SettingsPage.Hub }
         SettingsPage.KeepAlive -> KeepAlivePage { page = SettingsPage.Hub }
@@ -168,6 +171,12 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                         "角色 ${env.tavern.characters.size} · 世界书 ${env.tavern.lorebooks.size} · 预设 ${env.tavern.presets.size} · 正则 ${env.tavern.regexes.size}",
                         Color(0xFF2F6BFF),
                     ) { onOpen(SettingsPage.Characters) }
+                    MoxNavRow(
+                        Icons.Outlined.PersonOutline,
+                        "我的角色皮",
+                        "当前：${env.tavern.currentPersona().name} · 可建多个身份分别去聊",
+                        Color(0xFFE07A8B),
+                    ) { onOpen(SettingsPage.Personas) }
                     MoxNavRow(Icons.Outlined.Psychology, "记忆", "${env.memory.items.size} 条 · 候选箱 / 记忆库", Color(0xFF4FB6A8), showDivider = false) {
                         onOpen(SettingsPage.Memory)
                     }
@@ -435,6 +444,130 @@ private fun ModelPickerPage(settings: AppSettings, onBack: () -> Unit) {
 }
 
 @Composable
+private fun PersonasPage(tavern: TavernStore, onBack: () -> Unit) {
+    var editing by remember { mutableStateOf<Persona?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var draftName by remember { mutableStateOf("") }
+    var draftDesc by remember { mutableStateOf("") }
+    var draftAvatar by remember { mutableStateOf("") }
+    val pickAvatar = rememberImagePicker { bytes ->
+        val path = saveImageBytes(bytes)
+        if (path.isNotBlank()) draftAvatar = path
+    }
+    fun startAdd() {
+        editing = null
+        adding = true
+        draftName = ""
+        draftDesc = ""
+        draftAvatar = ""
+    }
+    Column(Modifier.fillMaxSize().background(MoxBg)) {
+        MoxBar("我的角色皮", "换一个身份去和角色聊；每个皮有自己的名字和设定", onBack)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item {
+                MoxGroup {
+                    tavern.personas.forEachIndexed { index, persona ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                tavern.setPersona(persona.id)
+                            }.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MoxAvatar(persona.avatarImage, persona.name, MoxAccent, 40.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(persona.name, fontSize = 15.sp, color = MoxInk)
+                                Text(
+                                    persona.desc.ifBlank { "没有设定" },
+                                    fontSize = 12.sp,
+                                    color = MoxSub,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (tavern.currentPersonaId == persona.id) {
+                                Text("使用中", fontSize = 12.sp, color = MoxAccent)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "编辑",
+                                fontSize = 12.sp,
+                                color = MoxSub,
+                                modifier = Modifier.clickable {
+                                    editing = persona
+                                    adding = true
+                                    draftName = persona.name
+                                    draftDesc = persona.desc
+                                    draftAvatar = persona.avatarImage
+                                }.padding(6.dp),
+                            )
+                        }
+                        if (index != tavern.personas.lastIndex) {
+                            Box(Modifier.fillMaxWidth().padding(start = 66.dp).height(1.dp).background(MoxHairline))
+                        }
+                    }
+                }
+            }
+            item {
+                Spacer(Modifier.height(8.dp))
+                MoxPrimaryButton("＋ 新建一个角色皮") { startAdd() }
+            }
+            if (adding) {
+                item { MoxSection(if (editing == null) "新建角色皮" else "编辑角色皮") }
+                item {
+                    MoxGroup {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            MoxAvatar(draftAvatar, draftName, MoxAccent, 56.dp)
+                            Spacer(Modifier.width(12.dp))
+                            MoxChip("换头像", selected = false) { pickAvatar() }
+                        }
+                        MoxField("名字", draftName, { draftName = it }, placeholder = "比如：小镇学徒")
+                        MoxField(
+                            "设定（会写进提示词）",
+                            draftDesc,
+                            { draftDesc = it },
+                            placeholder = "年龄、身份、说话风格、和对方的关系",
+                            multiline = true,
+                        )
+                    }
+                }
+                item {
+                    MoxPrimaryButton("保存") {
+                        val name = draftName.trim()
+                        if (name.isNotBlank()) {
+                            if (editing == null) {
+                                val created = tavern.addPersona(name, draftDesc.trim(), draftAvatar)
+                                tavern.setPersona(created.id)
+                            } else {
+                                tavern.updatePersona(
+                                    editing!!.copy(name = name, desc = draftDesc.trim(), avatarImage = draftAvatar),
+                                )
+                            }
+                            adding = false
+                            editing = null
+                        }
+                    }
+                }
+                if (editing != null) {
+                    item {
+                        MoxChip("删除这个角色皮") {
+                            tavern.removePersona(editing!!.id)
+                            editing = null
+                            adding = false
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(28.dp)) }
+        }
+    }
+}
+
+@Composable
 private fun KeepAlivePage(onBack: () -> Unit) {
     val settings = LocalAppEnv.current.settings
     var enabled by remember { mutableStateOf(settings.keepAlive) }
@@ -693,5 +826,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.62.0"
+    const val VERSION = "0.63.0"
 }

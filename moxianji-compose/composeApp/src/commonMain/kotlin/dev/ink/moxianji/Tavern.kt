@@ -15,6 +15,8 @@ data class CharacterCard(
     val avatarColor: String = "2F63C8", // 头像底色（hex）
     val avatarImage: String = "",       // 上传的头像图片路径（空 = 用首字）
     val bgImage: String = "",           // 这个角色聊天页的自定义背景图（空 = 默认）
+    val rpScene: String = "",           // "" = 跟随全局；offline / online
+    val rpSetting: String = "",         // 这个角色专属的场景设定
     val description: String = "",       // 人设
     val personality: String = "",
     val scenario: String = "",
@@ -29,6 +31,14 @@ data class CharacterCard(
     val presetId: String = "",          // 关联预设
     val memory: String = "",            // 长期记忆摘要（由聊天记录总结而来）
     val builtin: Boolean = false,
+)
+
+/** 玩家自己的「皮」：换一个身份去和角色聊。 */
+data class Persona(
+    val id: String,
+    val name: String,
+    val desc: String = "",
+    val avatarImage: String = "",
 )
 
 /** 群聊：多个角色同一个房间。 */
@@ -103,7 +113,9 @@ class TavernStore(private val store: LayoutStore) {
     val presets = mutableStateListOf<Preset>()
     val regexes = mutableStateListOf<RegexRule>()
     val groups = mutableStateListOf<GroupChat>()
-    private var seq = 1
+    val personas = mutableStateListOf<Persona>()
+    var currentPersonaId by mutableStateOf(store.get("persona.current") ?: "")
+    private var seq = 100
 
     init {
         seedIfEmpty()
@@ -173,6 +185,61 @@ class TavernStore(private val store: LayoutStore) {
 
     private fun joinList(items: List<String>): String = items.joinToString("\u0001")
 
+    /** 当前使用的玩家身份；没设置就用第一个，再没有就给一个默认「我」。 */
+    fun currentPersona(): Persona {
+        personas.firstOrNull { it.id == currentPersonaId }?.let { return it }
+        personas.firstOrNull()?.let { return it }
+        val fallback = Persona("me", "我")
+        personas.add(fallback)
+        currentPersonaId = fallback.id
+        return fallback
+    }
+
+    fun setPersona(id: String) {
+        currentPersonaId = id
+        store.put("persona.current", id)
+    }
+
+    fun addPersona(name: String, desc: String, avatarImage: String): Persona {
+        val persona = Persona(nid("p"), name, desc, avatarImage)
+        personas.add(persona)
+        persistPersonas()
+        return persona
+    }
+
+    fun updatePersona(persona: Persona) {
+        val index = personas.indexOfFirst { it.id == persona.id }
+        if (index >= 0) {
+            personas[index] = persona
+            persistPersonas()
+        }
+    }
+
+    fun removePersona(id: String) {
+        personas.removeAll { it.id == id }
+        if (currentPersonaId == id) currentPersonaId = personas.firstOrNull()?.id.orEmpty()
+        persistPersonas()
+    }
+
+    private fun persistPersonas() {
+        store.put(
+            "persona.items",
+            personas.joinToString("\n") {
+                listOf(it.id, esc(it.name), esc(it.desc), esc(it.avatarImage)).joinToString("|")
+            },
+        )
+        store.put("persona.current", currentPersonaId)
+    }
+
+    private fun loadPersonas() {
+        store.get("persona.items")?.lineSequence()?.filter { it.isNotBlank() }?.forEach { line ->
+            val f = line.split("|")
+            if (f.size >= 2) personas.add(Persona(f[0], unesc(f[1]), unesc(f.getOrElse(2) { "" }), unesc(f.getOrElse(3) { "" })))
+        }
+        if (personas.isEmpty()) personas.add(Persona("me", "我"))
+        currentPersonaId = store.get("persona.current") ?: personas.first().id
+    }
+
     private fun persist() {
         store.put(
             "tavern.characters",
@@ -184,6 +251,7 @@ class TavernStore(private val store: LayoutStore) {
                     esc(joinList(c.alternateGreetings)), esc(joinList(c.tags)),
                     esc(c.model), c.lorebookId, c.presetId, if (c.builtin) "1" else "0",
                     esc(c.memory), esc(c.avatarImage), esc(c.bgImage),
+                    c.rpScene, esc(c.rpSetting),
                 ).joinToString("|")
             },
         )
@@ -236,6 +304,7 @@ class TavernStore(private val store: LayoutStore) {
     }
 
     private fun load() {
+        loadPersonas()
         store.get("tavern.characters")?.let { raw ->
             characters.clear()
             raw.lineSequence().filter { it.isNotBlank() }.forEach { line ->
@@ -253,6 +322,8 @@ class TavernStore(private val store: LayoutStore) {
                         memory = if (f.size > 17) unesc(f[17]) else "",
                         avatarImage = if (f.size > 18) unesc(f[18]) else "",
                         bgImage = if (f.size > 19) unesc(f[19]) else "",
+                        rpScene = if (f.size > 20) f[20] else "",
+                        rpSetting = if (f.size > 21) unesc(f[21]) else "",
                     ),
                 )
             }

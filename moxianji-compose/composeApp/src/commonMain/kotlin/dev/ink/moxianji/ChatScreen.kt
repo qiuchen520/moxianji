@@ -245,13 +245,14 @@ fun ChatScreen(
             ?.mapNotNull { id -> tavern.characters.firstOrNull { it.id == id } }
             ?: emptyList()
 
+        val me = tavern.currentPersona()
         val systemLayers = if (current.group != null) {
-            groupLayers(current.group, members, preset, settings.userName)
+            groupLayers(current.group, members, preset, me.name)
         } else {
             PromptLayering.baseBlocks(
                 current.card ?: return,
                 preset,
-                settings.userName,
+                me.name,
             )
         }
         // 群聊用第一个成员绑定的世界书
@@ -271,14 +272,19 @@ fun ChatScreen(
                 ChatTurn(if (msg.role == "narrator") "assistant" else msg.role, msg.text)
             }
         } + if (continueGen) listOf(ChatTurn("user", "（接着上一句继续往下写，不要重复已经说过的内容）")) else emptyList()
-        val rpScene = when (settings.rpScene) {
+        val sceneValue = current.card?.rpScene?.takeIf { it.isNotBlank() } ?: settings.rpScene
+        val sceneSetting = current.card?.rpSetting?.takeIf { it.isNotBlank() } ?: settings.rpSetting
+        val rpScene = when (sceneValue) {
             "online" -> "现在只能线上聊天（文字/语音），不可能真的见面。"
             else -> "现在是线下见面，你们在同一个空间里，可以描述动作、表情、距离和环境。"
         }
         val rpPrompt = buildString {
             append("扮演提示：")
             append(rpScene)
-            if (settings.rpSetting.isNotBlank()) append("场景设定：${settings.rpSetting}")
+            if (sceneSetting.isNotBlank()) append("场景设定：$sceneSetting")
+            append("和你对话的人是「${me.name}」")
+            if (me.desc.isNotBlank()) append("，对方的身份与设定：${me.desc}")
+            append("。")
         }
         val messages = PromptLayering.build(
             systemLayers,
@@ -480,6 +486,7 @@ fun ChatScreen(
                         onChangeCardBg = { path ->
                             open?.card?.let { card -> tavern.updateCharacter(card.copy(bgImage = path)) }
                         },
+                        onChangeCardRp = { card -> tavern.updateCharacter(card) },
                         onRegenerate = { send(regenerate = true) },
                         onContinue = { send(continueGen = true) },
                         onSummarize = { summarizeMemory() },
@@ -553,6 +560,7 @@ fun ChatScreen(
                 onChangeCardBg = { path ->
                     open?.card?.let { card -> tavern.updateCharacter(card.copy(bgImage = path)) }
                 },
+                onChangeCardRp = { card -> tavern.updateCharacter(card) },
                 onRegenerate = { send(regenerate = true) },
                 onContinue = { send(continueGen = true) },
                 onSummarize = { summarizeMemory() },
@@ -899,6 +907,7 @@ private fun ChatPane(
     onEditMessage: (Int, String) -> Unit,
     onChangeCardAvatar: (String) -> Unit,
     onChangeCardBg: (String) -> Unit,
+    onChangeCardRp: (CharacterCard) -> Unit,
     onRegenerate: () -> Unit,
     onContinue: () -> Unit,
     onSummarize: () -> Unit,
@@ -977,6 +986,11 @@ private fun ChatPane(
             onSwitchModel = { modelPicker = true },
             onChangeAvatar = { path -> open.card?.let { onChangeCardAvatar(path) } },
             onChangeBg = { path -> open.card?.let { onChangeCardBg(path) } },
+            onCardRp = open.card?.let { card ->
+                { scene: String, setting: String ->
+                    onChangeCardRp(card.copy(rpScene = scene, rpSetting = setting))
+                }
+            },
         )
         return
     }
@@ -1586,6 +1600,7 @@ private fun ChatSettingsPane(
     onSwitchModel: (() -> Unit)? = null,
     onChangeAvatar: ((String) -> Unit)? = null,
     onChangeBg: ((String) -> Unit)? = null,
+    onCardRp: ((String, String) -> Unit)? = null,
 ) {
     var showLore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -1679,6 +1694,35 @@ private fun ChatSettingsPane(
                         placeholder = "例如：周末傍晚，街角咖啡店，认识三个月",
                         multiline = true,
                     )
+                }
+            }
+            if (onCardRp != null && open.card != null) {
+                item {
+                    TgSection("这个角色专属") {
+                        TgTextRow(
+                            "场景",
+                            when (open.card?.rpScene) {
+                                "online" -> "线上聊天"
+                                "offline" -> "线下见面"
+                                else -> "跟随全局"
+                            },
+                            onClick = {
+                                val next = when (open.card?.rpScene) {
+                                    "" -> "offline"
+                                    "offline" -> "online"
+                                    else -> ""
+                                }
+                                onCardRp(next, open.card?.rpSetting.orEmpty())
+                            },
+                        )
+                        MoxField(
+                            "专属场景设定",
+                            open.card?.rpSetting.orEmpty(),
+                            { text -> onCardRp(open.card?.rpScene.orEmpty(), text) },
+                            placeholder = "可空；空 = 用全局设定",
+                            multiline = true,
+                        )
+                    }
                 }
             }
             if (loreHits.isNotEmpty()) {

@@ -171,6 +171,7 @@ fun TavernScreen(
     lockTab: Boolean = false,
 ) {
     var tab by remember { mutableStateOf(initialTab) }
+    var hintOpen by remember { mutableStateOf(true) }
     var editing by remember { mutableStateOf<CharacterCard?>(null) }
     var editingBook by remember { mutableStateOf<Lorebook?>(null) }
     var editingPreset by remember { mutableStateOf<Preset?>(null) }
