@@ -125,8 +125,7 @@ object ActionRunner {
 
         "list_skills" -> {
             val list = skills.all()
-            if (list.isEmpty()) "用户还没装技能。" else list.joinToString("
-") {
+            if (list.isEmpty()) "用户还没装技能。" else list.joinToString("\n") {
                 "- ${it.name}：${it.description.ifBlank { "（无说明）" }}${if (it.enabled) "" else "（未启用）"}"
             }
         }
