@@ -162,18 +162,12 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
             item { MoxSection("角色与设定") }
             item {
                 MoxGroup {
-                    MoxNavRow(Icons.Outlined.PersonOutline, "角色卡", "${env.tavern.characters.size} 个角色 · 人设 / 开场白 / 头像 / 背景", Color(0xFF2F6BFF)) {
-                        onOpen(SettingsPage.Characters)
-                    }
-                    MoxNavRow(Icons.Outlined.MenuBook, "世界书", "${env.tavern.lorebooks.size} 本 · 关键词触发 / 常驻 / 概率", Color(0xFF4FB6A8)) {
-                        onOpen(SettingsPage.WorldBook)
-                    }
-                    MoxNavRow(Icons.Outlined.Settings, "预设", "${env.tavern.presets.size} 个 · 采样参数 + 分层提示块", Color(0xFF9B7BE0)) {
-                        onOpen(SettingsPage.Presets)
-                    }
-                    MoxNavRow(Icons.Outlined.Code, "正则规则", "${env.tavern.regexes.size} 条 · 回复文本替换", Color(0xFFE0A24E)) {
-                        onOpen(SettingsPage.Regex)
-                    }
+                    MoxNavRow(
+                        Icons.Outlined.MenuBook,
+                        "酒馆设定",
+                        "角色 ${env.tavern.characters.size} · 世界书 ${env.tavern.lorebooks.size} · 预设 ${env.tavern.presets.size} · 正则 ${env.tavern.regexes.size}",
+                        Color(0xFF2F6BFF),
+                    ) { onOpen(SettingsPage.Characters) }
                     MoxNavRow(Icons.Outlined.Psychology, "记忆", "${env.memory.items.size} 条 · 候选箱 / 记忆库", Color(0xFF4FB6A8), showDivider = false) {
                         onOpen(SettingsPage.Memory)
                     }
@@ -699,5 +693,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.59.0"
+    const val VERSION = "0.60.0"
 }

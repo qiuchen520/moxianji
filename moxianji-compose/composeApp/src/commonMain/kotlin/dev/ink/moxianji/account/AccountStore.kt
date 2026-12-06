@@ -1,6 +1,7 @@
 package dev.ink.moxianji.account
 
 import dev.ink.moxianji.LayoutStore
+import dev.ink.moxianji.nowMillis
 
 /**
   * 密码不落盘，注册只是把昵称/邮箱写进本地）。
