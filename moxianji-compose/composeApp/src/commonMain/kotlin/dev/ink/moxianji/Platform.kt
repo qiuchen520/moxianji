@@ -78,3 +78,12 @@ expect fun guardSupported(): Boolean
 
 /** 按名字找一个已安装应用（「小红书」→ 包名 + 显示名）。iOS 返回 null。 */
 expect fun resolveApp(query: String): Pair<String, String>?
+
+/** 朗读一段文字（安卓系统 TTS；iOS 先空实现）。 */
+expect fun speakText(text: String)
+
+/** 停止朗读。 */
+expect fun stopSpeaking()
+
+/** 这台设备有没有可用的朗读引擎。 */
+expect fun ttsAvailable(): Boolean

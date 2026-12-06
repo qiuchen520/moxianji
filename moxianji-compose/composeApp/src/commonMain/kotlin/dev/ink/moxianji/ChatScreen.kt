@@ -83,6 +83,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.MaterialTheme
 import dev.ink.moxianji.designsystem.MxAction
 import dev.ink.moxianji.chat.ManageChatScreen
@@ -157,6 +159,7 @@ fun ChatScreen(
     var showProfile by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showFavorites by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
     // 从收藏跳回某条消息：请求号 + 目标时间戳（用请求号区分「已经处理过」）
     var scrollReq by remember { mutableStateOf(0) }
     var scrollReqTs by remember { mutableStateOf(0L) }
@@ -564,6 +567,21 @@ fun ChatScreen(
         SettingsScreen(onBack = { showSettings = false })
         return
     }
+    if (showSearch) {
+        SearchScreen(
+            tavern = tavern,
+            allMessages = allMessages,
+            meta = meta,
+            onBack = { showSearch = false },
+            onOpen = { key, ts ->
+                showSearch = false
+                scrollReqTs = ts
+                scrollReq += 1
+                selectedKey = key
+            },
+        )
+        return
+    }
     if (showFavorites) {
         FavoritesScreen(
             store = favorites,
@@ -591,6 +609,7 @@ fun ChatScreen(
                     onNewGroup = { newGroupOpen = true },
                     onOpenProfile = { showProfile = true },
                     onOpenSettings = { showSettings = true },
+                    onOpenSearch = { showSearch = true },
                     showExit = false,
                     modifier = Modifier.width(300.dp),
                 )
@@ -680,6 +699,7 @@ fun ChatScreen(
                 onNewGroup = { newGroupOpen = true },
                 onOpenProfile = { showProfile = true },
                 onOpenSettings = { showSettings = true },
+                onOpenSearch = { showSearch = true },
                 showExit = true,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -804,6 +824,7 @@ private fun ConversationPane(
     onNewGroup: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSearch: () -> Unit,
     showExit: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -850,7 +871,13 @@ private fun ConversationPane(
                 TelegramIconButton(Icons.Outlined.Add, "新建会话", onNewGroup)
                 if (showExit) TgThinBack("退出聊天", onBack)
             }
-            TgSearchBar(value = query, onValueChange = { query = it }, modifier = Modifier.padding(horizontal = 12.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TgSearchBar(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f))
+                TelegramIconButton(Icons.Outlined.Search, "全局搜索", onOpenSearch)
+            }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1599,6 +1626,20 @@ private fun ChatPane(
                                             ts = msg.ts,
                                         ),
                                     )
+                                    menuIndex = null
+                                },
+                            )
+                        }
+                        if (msg.role != "user" && msg.text.isNotBlank() && ttsAvailable()) {
+                            add(
+                                SheetAction("朗读这条", icon = Icons.Outlined.VolumeUp) {
+                                    speakText(msg.text)
+                                    menuIndex = null
+                                },
+                            )
+                            add(
+                                SheetAction("停止朗读", icon = Icons.Outlined.Stop) {
+                                    stopSpeaking()
                                     menuIndex = null
                                 },
                             )
