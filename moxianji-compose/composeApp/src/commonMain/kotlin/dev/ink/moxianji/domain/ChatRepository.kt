@@ -89,7 +89,7 @@ class KeyValueChatPersistence(private val store: LayoutStore) : ChatPersistence 
                 val variants = if (it.variants.isEmpty()) listOf(it.text) else it.variants
                 val idx = it.variantIndex.coerceIn(0, variants.lastIndex)
                 // shortcut: 版本之间用 \u0004 分隔，正文里出现这个字符的概率极低
-                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}|${esc(it.speaker)}|${it.ts}|${esc(it.imagePath)}"
+                "${it.role}|$idx|${esc(variants.joinToString("\u0004"))}|${esc(it.speaker)}|${it.ts}|${esc(it.imagePath)}|${esc(it.reasoning)}"
             },
         )
     }
@@ -204,6 +204,13 @@ class ChatRepository(private val persistence: ChatPersistence) {
         val items = list(conversationId)
         if (index !in items.indices) return
         items.removeAt(index)
+        flush(conversationId)
+    }
+
+    /** 多选批量删除：从后往前删，下标不会串。 */
+    fun removeAll(conversationId: String, indices: Collection<Int>) {
+        val items = list(conversationId)
+        indices.sortedDescending().forEach { if (it in items.indices) items.removeAt(it) }
         flush(conversationId)
     }
 

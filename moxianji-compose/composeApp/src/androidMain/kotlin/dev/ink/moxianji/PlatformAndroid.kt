@@ -172,6 +172,18 @@ actual fun clipboardText(): String {
     return manager.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: ""
 }
 
+actual fun shareText(text: String) {
+    val activity = currentActivity ?: return
+    runCatching {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        // 长对话直接分享可能超过 Binder 上限，交给系统截断前先提示失败更好
+        activity.startActivity(android.content.Intent.createChooser(send, "分享到"))
+    }
+}
+
 @Composable
 actual fun rememberImagePicker(onPicked: (ByteArray) -> Unit): () -> Unit {
     val launcher = androidx.activity.compose.rememberLauncherForActivityResult(

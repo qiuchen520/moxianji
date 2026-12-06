@@ -77,6 +77,12 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.CallSplit
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.MaterialTheme
 import dev.ink.moxianji.designsystem.MxAction
 import dev.ink.moxianji.designsystem.MxTag
@@ -126,6 +132,17 @@ private data class OpenChat(
     val memberImages: Map<String, String> = emptyMap(),
 )
 
+/** 聊天页额外能力：收藏、标题、分支。打包传，免得 ChatPane 参数越加越长。 */
+private data class ChatExtras(
+    val title: String,
+    val favorites: FavoritesStore,
+    val meta: ConvMeta,
+    val isFork: Boolean,
+    val onFork: (Int) -> Unit,
+    val onOpenFavorites: () -> Unit,
+    val onDeleteFork: (() -> Unit)?,
+)
+
 @Composable
 fun ChatScreen(
     settings: AppSettings,
@@ -144,17 +161,34 @@ fun ChatScreen(
     var newGroupOpen by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showFavorites by remember { mutableStateOf(false) }
     var visibleCount by remember(selectedKey) { mutableStateOf(PAGE_SIZE) }
     val loreHits = remember { mutableStateMapOf<String, List<String>>() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val customStore = LocalAppEnv.current.custom
+    val env = LocalAppEnv.current
+    val customStore = env.custom
+    val favorites = remember { FavoritesStore(env.store) }
+    val meta = remember { ConvMeta(env.store) }
 
     fun historyOf(key: String?): List<StoredMessage> =
         if (key == null) emptyList() else allMessages[key] ?: emptyList()
 
-    val open: OpenChat? = remember(selectedKey, tavern.characters.toList(), tavern.groups.toList()) {
+    val open: OpenChat? = remember(selectedKey, tavern.characters.toList(), tavern.groups.toList(), meta.version) {
         val key = selectedKey ?: return@remember null
+        if (key.startsWith("f:")) {
+            val cardId = key.split(":").getOrNull(1).orEmpty()
+            val card = tavern.characters.firstOrNull { it.id == cardId } ?: return@remember null
+            return@remember OpenChat(
+                key,
+                meta.title(key).ifBlank { "${card.name} · 分支" },
+                card.avatar,
+                card.avatarColor,
+                card.avatarImage,
+                null,
+                card,
+            )
+        }
         if (key.startsWith("g:")) {
             val group = tavern.groups.firstOrNull { "g:${it.id}" == key } ?: return@remember null
             OpenChat(
@@ -173,6 +207,36 @@ fun ChatScreen(
             OpenChat(key, card.name, card.avatar, card.avatarColor, card.avatarImage, null, card)
         }
     }
+
+    /** 从某条消息分出一个新分支会话（群聊不支持）。 */
+    fun forkFrom(index: Int) {
+        val current = open ?: return
+        val card = current.card ?: return
+        val history = chat.messages(current.key)
+        if (index !in history.indices) return
+        val ref = meta.newFork(card.id)
+        chat.replace(ref.key, history.take(index + 1))
+        meta.setTitle(ref.key, "${card.name} · 分支 ${ref.n}")
+        selectedKey = ref.key
+    }
+
+    val extras = ChatExtras(
+        title = open?.let { meta.title(it.key).ifBlank { it.title } }.orEmpty(),
+        favorites = favorites,
+        meta = meta,
+        isFork = open?.key?.startsWith("f:") == true,
+        onFork = { index -> forkFrom(index) },
+        onOpenFavorites = { showFavorites = true },
+        onDeleteFork = {
+            val current = open
+            if (current != null && current.key.startsWith("f:")) {
+                val parts = current.key.split(":")
+                chat.clear(current.key)
+                meta.removeFork(ForkRef(parts.getOrNull(1).orEmpty(), parts.getOrNull(2)?.toIntOrNull() ?: 0))
+                selectedKey = null
+            }
+        },
+    )
 
     // 切换会话：取消上一个请求、清空输入与错误，杜绝串台；空会话补开场白
     LaunchedEffect(selectedKey) {
@@ -365,6 +429,11 @@ fun ChatScreen(
                     delay(settings.bubbleDelay.toLong() + part.text.length * 4L)
                     chat.append(current.key, part.toStored())
                 }
+                // 第一次聊完自动起个短标题（失败就当没发生，不打扰）
+                if (settings.autoTitle && meta.title(current.key).isBlank()) {
+                    val title = TitleGen.generate(settings, chat.messages(current.key), settings.userName)
+                    if (title.isNotBlank()) meta.setTitle(current.key, title)
+                }
             } catch (cancel: CancellationException) {
                 chat.flush(current.key)
                 throw cancel
@@ -441,6 +510,17 @@ fun ChatScreen(
         SettingsScreen(onBack = { showSettings = false })
         return
     }
+    if (showFavorites) {
+        FavoritesScreen(
+            store = favorites,
+            onBack = { showFavorites = false },
+            onOpen = { item ->
+                showFavorites = false
+                selectedKey = item.convKey
+            },
+        )
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
         val wide = maxWidth > 720.dp
         if (wide) {
@@ -448,6 +528,7 @@ fun ChatScreen(
                 ConversationPane(
                     tavern = tavern,
                     allMessages = allMessages,
+                    meta = meta,
                     selectedKey = selectedKey,
                     onBack = onBack,
                     onSelect = { selectedKey = it },
@@ -469,6 +550,7 @@ fun ChatScreen(
                     ) {
                     ChatPane(
                         open = open,
+                        extras = extras,
                         history = historyOf(open.key).takeLast(visibleCount),
                         input = input,
                         onInput = { input = it },
@@ -501,6 +583,7 @@ fun ChatScreen(
                         listState = listState,
                         onCopy = { copyToClipboard(it) },
                         onDeleteMessage = { index -> chat.removeAt(open.key, index) },
+                        onDeleteMessages = { indices -> chat.removeAll(open.key, indices) },
                         onSelectVariant = { index, variant ->
                             chat.selectVariant(open.key, index, variant)
                         },
@@ -531,6 +614,7 @@ fun ChatScreen(
             ConversationPane(
                 tavern = tavern,
                 allMessages = allMessages,
+                meta = meta,
                 selectedKey = null,
                 onBack = onBack,
                 onSelect = { selectedKey = it },
@@ -543,6 +627,7 @@ fun ChatScreen(
         } else {
             ChatPane(
                 open = open,
+                extras = extras,
                 history = historyOf(open.key).takeLast(visibleCount),
                 input = input,
                 onInput = { input = it },
@@ -575,6 +660,7 @@ fun ChatScreen(
                 listState = listState,
                 onCopy = { copyToClipboard(it) },
                 onDeleteMessage = { index -> chat.removeAt(open.key, index) },
+                        onDeleteMessages = { indices -> chat.removeAll(open.key, indices) },
                 onSelectVariant = { index, variant ->
                     chat.selectVariant(open.key, index, variant)
                 },
@@ -648,6 +734,7 @@ private fun Slice.toStored(): StoredMessage =
 private fun ConversationPane(
     tavern: TavernStore,
     allMessages: Map<String, List<StoredMessage>>,
+    meta: ConvMeta,
     selectedKey: String?,
     onBack: () -> Unit,
     onSelect: (String) -> Unit,
@@ -660,14 +747,21 @@ private fun ConversationPane(
     val env = LocalAppEnv.current
     val account = remember { AccountStore(env.store) }
     var query by remember { mutableStateOf("") }
+    // 读一下 version：新建/删除分支后列表要重组
+    val metaVersion = meta.version
     val groups = tavern.groups.toList()
     val characters = tavern.characters.toList()
+    val forks = meta.forks().filter { ref -> characters.any { it.id == ref.cardId } }
+    val titleOf: (String, String) -> String = { key, fallback -> meta.title(key).ifBlank { fallback } }
+    val visibleForks = if (query.isBlank()) forks else forks.filter { titleOf(it.key, "").contains(query, ignoreCase = true) }
     val visibleGroups = groups.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
     val visibleCharacters = characters.filter {
         query.isBlank() ||
             it.name.contains(query, ignoreCase = true) ||
+            titleOf(it.id, it.name).contains(query, ignoreCase = true) ||
             it.description.contains(query, ignoreCase = true)
     }
+    val noChats = visibleForks.isEmpty() && visibleGroups.isEmpty() && visibleCharacters.isEmpty()
     // 左栏做成一张圆角卡片（surfaceContainerLow）：用户行 / 搜索 / 会话 / 设置
     Column(modifier.fillMaxSize().background(Color.White).padding(6.dp)) {
         Column(Modifier.fillMaxSize().clip(RoundedCornerShape(19.dp)).glassSurface(RoundedCornerShape(19.dp), Color(0xE6FFFFFF))) {
@@ -708,17 +802,45 @@ private fun ConversationPane(
                     .background(TgHairline),
             )
             Box(Modifier.weight(1f)) {
-                if (visibleGroups.isEmpty() && visibleCharacters.isEmpty()) {
+                if (noChats) {
                     Text("还没有聊天", color = TgGrey, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))
                 } else {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 6.dp)) {
+                        if (visibleForks.isNotEmpty()) {
+                            item {
+                                Text(
+                                    "分支 · ${visibleForks.size}",
+                                    fontSize = 12.sp,
+                                    color = TgGrey,
+                                    modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 2.dp),
+                                )
+                            }
+                        }
+                        items(visibleForks, key = { it.key }) { ref ->
+                            val key = ref.key
+                            val card = characters.firstOrNull { it.id == ref.cardId }
+                            val last = allMessages[key]?.lastOrNull()
+                            val name = titleOf(key, "${card?.name.orEmpty()} · 分支 ${ref.n}")
+                            TelegramChatRow(
+                                title = name,
+                                preview = last?.let { msg ->
+                                    (if (msg.role == "user") "我：" else "") +
+                                        if (msg.text.isBlank() && msg.imagePath.isNotBlank()) "[图片]" else msg.text.replace('\n', ' ')
+                                } ?: "从一条消息分出来的对话",
+                                time = fmtClock(last?.ts ?: 0),
+                                avatarColor = avatarColorFor(name),
+                                avatarImage = card?.avatarImage.orEmpty(),
+                                selected = key == selectedKey,
+                                onClick = { onSelect(key) },
+                            )
+                        }
                         if (visibleGroups.isNotEmpty()) {
                             item {
                                 Text(
                                     "群聊 · ${visibleGroups.size}",
                                     fontSize = 12.sp,
                                     color = TgGrey,
-                                    modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 2.dp),
+                                    modifier = Modifier.padding(start = 16.dp, top = if (visibleForks.isEmpty()) 6.dp else 12.dp, bottom = 2.dp),
                                 )
                             }
                         }
@@ -726,7 +848,7 @@ private fun ConversationPane(
                             val key = "g:${group.id}"
                             val last = allMessages[key]?.lastOrNull()
                             TelegramChatRow(
-                                title = group.name,
+                                title = titleOf(key, group.name),
                                 preview = last?.let { if (it.text.isBlank() && it.imagePath.isNotBlank()) "[图片]" else it.text.replace('\n', ' ') }
                                     ?: "群聊",
                                 time = fmtClock(last?.ts ?: 0),
@@ -749,7 +871,7 @@ private fun ConversationPane(
                         items(visibleCharacters) { card ->
                             val last = allMessages[card.id]?.lastOrNull()
                             TelegramChatRow(
-                                title = card.name,
+                                title = titleOf(card.id, card.name),
                                 preview = last?.let { msg ->
                                     (if (msg.role == "user") "我：" else "") +
                                         if (msg.text.isBlank() && msg.imagePath.isNotBlank()) "[图片]" else msg.text.replace('\n', ' ')
@@ -894,6 +1016,7 @@ private fun TelegramIconButton(icon: ImageVector, label: String, onClick: () -> 
 @Composable
 private fun ChatPane(
     open: OpenChat,
+    extras: ChatExtras,
     history: List<StoredMessage>,
     input: String,
     onInput: (String) -> Unit,
@@ -916,6 +1039,7 @@ private fun ChatPane(
     listState: androidx.compose.foundation.lazy.LazyListState,
     onCopy: (String) -> Unit,
     onDeleteMessage: (Int) -> Unit,
+    onDeleteMessages: (List<Int>) -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
     onClearChat: () -> Unit,
     loreHits: List<String>,
@@ -928,6 +1052,12 @@ private fun ChatPane(
     var editIndex by remember { mutableStateOf<Int?>(null) }
     var editText by remember { mutableStateOf("") }
     var modelPicker by remember { mutableStateOf(false) }
+    // 多选：null = 不在多选模式
+    var selectedIndices by remember { mutableStateOf<Set<Int>?>(null) }
+    // 收藏列表（读 version 订阅变更）
+    val favKeys = remember(extras.favorites.version) {
+        extras.favorites.all().map { it.convKey to it.ts }.toSet()
+    }
     val pendingSend = remember { mutableStateListOf<String>() }
     var inputField by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(input)) }
     val inputFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -951,6 +1081,7 @@ private fun ChatPane(
         memoryOpen = false
         manageOpen = false
         menuIndex = null
+        selectedIndices = null
     }
     if (memoryOpen) {
         MemoryScreen(LocalAppEnv.current.memory) { memoryOpen = false }
@@ -984,6 +1115,15 @@ private fun ChatPane(
             onDeleteGroup = if (open.group != null) onDeleteGroup else null,
             onOpenMemory = { memoryOpen = true },
             onSwitchModel = { modelPicker = true },
+            onOpenFavorites = extras.onOpenFavorites,
+            onDeleteFork = extras.onDeleteFork,
+            resolvedTitle = extras.title.ifBlank { open.title },
+            onRenameTitle = { extras.meta.setTitle(open.key, it) },
+            autoTitle = settings.autoTitle,
+            onToggleAutoTitle = {
+                settings.autoTitle = !settings.autoTitle
+                settings.saveChatFlags()
+            },
             onChangeAvatar = { path -> open.card?.let { onChangeCardAvatar(path) } },
             onChangeBg = { path -> open.card?.let { onChangeCardBg(path) } },
             onCardRp = open.card?.let { card ->
@@ -1020,10 +1160,15 @@ private fun ChatPane(
                     .padding(start = 4.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TelegramAvatar(open.title.take(1), avatarColorFor(open.title), 44.dp, image = open.avatarImage)
+                TelegramAvatar(
+                    extras.title.ifBlank { open.title }.take(1),
+                    avatarColorFor(extras.title.ifBlank { open.title }),
+                    44.dp,
+                    image = open.avatarImage,
+                )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    open.title,
+                    extras.title.ifBlank { open.title },
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -1077,7 +1222,22 @@ private fun ChatPane(
                     showAvatar = groupEnd,
                     groupStart = groupStart,
                     groupEnd = groupEnd,
-                    onLongPress = { menuIndex = index },
+                    selectionMode = selectedIndices != null,
+                    selected = selectedIndices?.contains(index) == true,
+                    onTap = {
+                        val sel = selectedIndices
+                        if (sel != null) {
+                            selectedIndices = if (sel.contains(index)) sel - index else sel + index
+                        }
+                    },
+                    onLongPress = {
+                        val sel = selectedIndices
+                        if (sel != null) {
+                            selectedIndices = if (sel.contains(index)) sel - index else sel + index
+                        } else {
+                            menuIndex = index
+                        }
+                    },
                     onSelectVariant = onSelectVariant,
                 )
             }
@@ -1176,49 +1336,78 @@ private fun ChatPane(
         menuIndex?.let { index ->
             val msg = history.getOrNull(index)
             if (msg != null) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(TgInputGrey)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "编辑",
-                        fontSize = 14.sp,
-                        color = TgBlue,
-                        modifier = Modifier.clickable {
-                            editText = msg.text
-                            editIndex = index
-                            menuIndex = null
-                        }.padding(8.dp),
-                    )
-                    Text(
-                        "复制",
-                        fontSize = 14.sp,
-                        color = TgBlue,
-                        modifier = Modifier.clickable {
-                            onCopy(msg.text)
-                            menuIndex = null
-                        }.padding(8.dp),
-                    )
-                    Text(
-                        "删除",
-                        fontSize = 14.sp,
-                        color = Color(0xFFD9534F),
-                        modifier = Modifier.clickable {
-                            onDeleteMessage(index)
-                            menuIndex = null
-                        }.padding(8.dp),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "关闭",
-                        fontSize = 14.sp,
-                        color = TgGrey,
-                        modifier = Modifier.clickable { menuIndex = null }.padding(8.dp),
-                    )
-                }
+                val isFav = favKeys.contains(open.key to msg.ts)
+                val title = extras.title.ifBlank { open.title }
+                MessageActionSheet(
+                    title = title,
+                    subtitle = buildString {
+                        if (msg.ts > 0) append(fmtClock(msg.ts))
+                        if (msg.ts > 0) append(" · ")
+                        append(if (msg.role == "user") "我" else msg.speaker.ifBlank { open.title })
+                    },
+                    actions = buildList {
+                        add(
+                            SheetAction("复制全文", icon = Icons.Outlined.ContentCopy) {
+                                onCopy(msg.text)
+                                menuIndex = null
+                            },
+                        )
+                        add(
+                            SheetAction("编辑", icon = Icons.Outlined.Edit) {
+                                editText = msg.text
+                                editIndex = index
+                                menuIndex = null
+                            },
+                        )
+                        if (msg.text.isNotBlank()) {
+                            add(
+                                SheetAction(
+                                    if (isFav) "取消收藏" else "收藏",
+                                    icon = Icons.Outlined.Star,
+                                ) {
+                                    extras.favorites.toggle(
+                                        FavoriteItem(
+                                            convKey = open.key,
+                                            title = title,
+                                            role = msg.role,
+                                            speaker = msg.speaker,
+                                            text = msg.text,
+                                            ts = msg.ts,
+                                        ),
+                                    )
+                                    menuIndex = null
+                                },
+                            )
+                        }
+                        add(
+                            SheetAction("分享这条", icon = Icons.Outlined.Share) {
+                                shareText(ConversationExport.markdown(title, settings.userName, listOf(msg)))
+                                menuIndex = null
+                            },
+                        )
+                        if (open.card != null) {
+                            add(
+                                SheetAction("从这条分叉", "把这条之前的历史复制成一个新会话", icon = Icons.Outlined.CallSplit) {
+                                    menuIndex = null
+                                    extras.onFork(index)
+                                },
+                            )
+                        }
+                        add(
+                            SheetAction("多选", icon = MultiSelectIcon) {
+                                selectedIndices = setOf(index)
+                                menuIndex = null
+                            },
+                        )
+                        add(
+                            SheetAction("删除", icon = Icons.Outlined.Delete, danger = true) {
+                                onDeleteMessage(index)
+                                menuIndex = null
+                            },
+                        )
+                    },
+                    onDismiss = { menuIndex = null },
+                )
             }
         }
         error?.let {
@@ -1256,6 +1445,54 @@ private fun ChatPane(
                 }
             }
         }
+        val selection = selectedIndices
+        if (selection != null) {
+            SelectionBar(
+                count = selection.size,
+                allSelected = selection.size == history.size,
+                onToggleAll = {
+                    selectedIndices = if (selection.size == history.size) emptySet() else history.indices.toSet()
+                },
+                onCopy = {
+                    val picked = history.filterIndexed { i, _ -> i in selection }
+                    onCopy(ConversationExport.plain(settings.userName, picked))
+                    selectedIndices = null
+                },
+                onDelete = {
+                    onDeleteMessages(selection.toList())
+                    selectedIndices = null
+                },
+                onFavorite = {
+                    history.forEachIndexed { i, msg ->
+                        if (i in selection && msg.text.isNotBlank()) {
+                            extras.favorites.toggle(
+                                FavoriteItem(
+                                    convKey = open.key,
+                                    title = extras.title.ifBlank { open.title },
+                                    role = msg.role,
+                                    speaker = msg.speaker,
+                                    text = msg.text,
+                                    ts = msg.ts,
+                                ),
+                            )
+                        }
+                    }
+                    selectedIndices = null
+                },
+                onExport = {
+                    val picked = history.filterIndexed { i, _ -> i in selection }
+                    shareText(
+                        ConversationExport.markdown(
+                            extras.title.ifBlank { open.title },
+                            settings.userName,
+                            picked,
+                        ),
+                    )
+                    selectedIndices = null
+                },
+                onCancel = { selectedIndices = null },
+            )
+        } else {
         // 底部：描边胶囊输入框（左加号）+ 蓝色发送胶囊
         Row(
             Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1329,6 +1566,7 @@ private fun ChatPane(
             }
         }
         }
+        }
     }
     }
 }
@@ -1368,6 +1606,9 @@ private fun TelegramMessageRow(
     showAvatar: Boolean,
     groupStart: Boolean = true,
     groupEnd: Boolean = true,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onTap: () -> Unit = {},
     onLongPress: () -> Unit,
     onSelectVariant: (Int, Int) -> Unit,
 ) {
@@ -1380,7 +1621,7 @@ private fun TelegramMessageRow(
             color = TgGrey,
             modifier = Modifier
                 .fillMaxWidth()
-                .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
+                .pointerInput(index) { detectTapGestures(onTap = { onTap() }, onLongPress = { onLongPress() }) }
                 .padding(horizontal = 24.dp, vertical = 2.dp),
         )
         return
@@ -1407,7 +1648,13 @@ private fun TelegramMessageRow(
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
+        if (selectionMode && mine) {
+            Box(Modifier.padding(end = 8.dp, bottom = 6.dp)) { SelectionDot(selected) }
+        }
         if (!mine) {
+            if (selectionMode) {
+                Box(Modifier.padding(end = 8.dp, bottom = 6.dp)) { SelectionDot(selected) }
+            }
             val speaker = msg.speaker.ifBlank { open.title }
             val speakerImage = if (open.group != null) open.memberImages[speaker].orEmpty() else open.avatarImage
             if (showAvatar) {
@@ -1421,7 +1668,12 @@ private fun TelegramMessageRow(
             Column(
                 Modifier
                     .widthIn(max = 520.dp)
-                    .pointerInput(index) { detectTapGestures(onLongPress = { onLongPress() }) }
+                    .pointerInput(index) { detectTapGestures(onTap = { onTap() }, onLongPress = { onLongPress() }) }
+                    .border(
+                        if (selectionMode && selected) 2.dp else 0.dp,
+                        if (selectionMode && selected) TgBlue else Color.Transparent,
+                        bubbleShape,
+                    )
                     .background(if (mine) Color(0xF2E4EFFF) else Color(0xF7FFFFFF), bubbleShape)
                     .border(1.dp, if (mine) Color(0xFFD3E3FF) else Color(0xFFEFF1F4), bubbleShape)
                     .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
@@ -1601,11 +1853,19 @@ private fun ChatSettingsPane(
     onChangeAvatar: ((String) -> Unit)? = null,
     onChangeBg: ((String) -> Unit)? = null,
     onCardRp: ((String, String) -> Unit)? = null,
+    onOpenFavorites: (() -> Unit)? = null,
+    onDeleteFork: (() -> Unit)? = null,
+    resolvedTitle: String = "",
+    onRenameTitle: ((String) -> Unit)? = null,
+    autoTitle: Boolean = true,
+    onToggleAutoTitle: (() -> Unit)? = null,
 ) {
     var showLore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var renameOpen by remember { mutableStateOf(false) }
+    var titleDraft by remember(resolvedTitle) { mutableStateOf(resolvedTitle) }
     Column(Modifier.fillMaxSize().background(Color(0xFFF5F6F8))) {
-        MoxBar("会话设置", open.title, onBack)
+        MoxBar("会话设置", resolvedTitle.ifBlank { open.title }, onBack)
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1622,7 +1882,7 @@ private fun ChatSettingsPane(
                     TelegramAvatar(open.avatar, hexColor(open.avatarColor), 56.dp)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text(open.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(resolvedTitle.ifBlank { open.title }, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(
                             if (open.group != null) "${open.group.memberIds.size} 位成员" else "在线",
                             fontSize = 12.sp,
@@ -1640,6 +1900,33 @@ private fun ChatSettingsPane(
                     }
                     if (onSwitchModel != null) {
                         TgTextRow("模型", settings.model.ifBlank { "未设置" }, onClick = onSwitchModel)
+                    }
+                    if (onRenameTitle != null) {
+                        TgTextRow("会话标题", resolvedTitle.ifBlank { "未命名" }, onClick = { titleDraft = resolvedTitle; renameOpen = true })
+                    }
+                    if (onToggleAutoTitle != null) {
+                        TgTextRow("自动起标题", if (autoTitle) "开" else "关", onClick = onToggleAutoTitle)
+                    }
+                    if (onOpenFavorites != null) {
+                        TgTextRow("收藏消息", "长按消息就能收藏", onClick = onOpenFavorites)
+                    }
+                    if (renameOpen && onRenameTitle != null) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                            MoxField(
+                                "会话标题",
+                                titleDraft,
+                                { titleDraft = it.take(24) },
+                                placeholder = "起个短一点的名字",
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MoxPrimaryButton("保存") {
+                                    onRenameTitle(titleDraft.trim())
+                                    renameOpen = false
+                                }
+                                MoxChip("取消") { renameOpen = false }
+                            }
+                        }
                     }
                     TgTextRow(
                         "扮演场景",
@@ -1739,6 +2026,13 @@ private fun ChatSettingsPane(
                                 )
                             }
                         }
+                    }
+                }
+            }
+            if (onDeleteFork != null) {
+                item {
+                    TgSection("分支") {
+                        TgTextRow("删除这个分支", "这个分支的聊天记录会一起删掉", danger = true, onClick = { onDeleteFork?.invoke() })
                     }
                 }
             }

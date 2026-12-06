@@ -16,6 +16,9 @@ expect fun copyToClipboard(text: String)
 /** 读取剪贴板文本（导入角色卡用）。 */
 expect fun clipboardText(): String
 
+/** 把文本交给系统分享面板（安卓 ACTION_SEND；iOS 先复制到剪贴板）。 */
+expect fun shareText(text: String)
+
 /** 本地时间 HH:mm；ts<=0 返回空串。 */
 expect fun fmtClock(ts: Long): String
 

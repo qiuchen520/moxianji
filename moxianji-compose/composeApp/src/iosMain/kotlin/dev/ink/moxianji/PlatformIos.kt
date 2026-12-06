@@ -48,6 +48,11 @@ actual fun copyToClipboard(text: String) {
 actual fun clipboardText(): String =
     platform.UIKit.UIPasteboard.generalPasteboard.string ?: ""
 
+// iOS 这轮只保证编译；分享面板等接入 iOS 版时再写。
+actual fun shareText(text: String) {
+    platform.UIKit.UIPasteboard.generalPasteboard.string = text
+}
+
 @Composable
 actual fun rememberImagePicker(onPicked: (ByteArray) -> Unit): () -> Unit = {}
 
