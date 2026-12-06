@@ -55,6 +55,11 @@ class AccountStore(private val store: LayoutStore) {
         get() = store.get("account.proUntil")?.toLongOrNull() ?: 0L
         set(value) = store.put("account.proUntil", value.toString())
 
+    /** 这一版要求的登录/暗号通过标记（老版本升级上来会强制再走一次）。 */
+    var authPassed: Boolean
+        get() = store.get("account.authV2") == "1"
+        set(value) = store.put("account.authV2", if (value) "1" else "0")
+
     var onboarded: Boolean
         get() = store.get("account.onboarded") == "1"
         set(value) = store.put("account.onboarded", if (value) "1" else "0")

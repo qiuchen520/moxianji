@@ -60,7 +60,7 @@ fun App(clockText: String, store: LayoutStore) {
     var lastSwipeBack by remember { mutableStateOf(0L) }
     var lastBackAt by remember { mutableStateOf(0L) }
         val account = remember { AccountStore(store) }
-    var needOnboarding by remember { mutableStateOf(!account.onboarded) }
+    var needOnboarding by remember { mutableStateOf(!account.authPassed) }
     val sponsor = remember { SponsorStore(store) }
     val baseDensity = LocalDensity.current
     // 毛玻璃：由 liquid-glass 自动选档（API 31+ 真模糊，低版本降级成着色+描边）
@@ -129,7 +129,10 @@ fun App(clockText: String, store: LayoutStore) {
                 if (showSplash) {
                     InkSplash { showSplash = false }
                 } else if (needOnboarding) {
-                    AccountFlow { needOnboarding = false }
+                    AccountFlow {
+                        account.authPassed = true
+                        needOnboarding = false
+                    }
                 } else if (!sponsor.seen) {
                     SponsorScreen(sponsor) { sponsor.seen = true }
                 } else if (openApp == null) {
