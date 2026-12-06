@@ -74,7 +74,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Notice, KeepAlive, About, Credits }
+private enum class SettingsPage { Hub, Profile, ApiHub, Api, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Notice, KeepAlive, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -95,6 +95,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.Presets -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 2, true)
         SettingsPage.Regex -> TavernScreen(env.tavern, { page = SettingsPage.Hub }, 3, true)
         SettingsPage.Memory -> MemoryScreen(env.memory) { page = SettingsPage.Hub }
+        SettingsPage.Profile -> com.dev.ink.moxianji.account.ProfileScreen(onBack = { page = SettingsPage.Hub })
         SettingsPage.Notice -> NoticePage { page = SettingsPage.Hub }
         SettingsPage.KeepAlive -> KeepAlivePage { page = SettingsPage.Hub }
         SettingsPage.About -> AboutPage(
@@ -108,26 +109,48 @@ fun SettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
     var notice by remember { mutableStateOf<String?>(null) }
+    val account = remember { com.dev.ink.moxianji.account.AccountStore(env.store) }
     Column(Modifier.fillMaxSize().background(MoxBg)) {
-        MoxBar("设置", "接口 · 数据 · 外观 · 运行", onBack)
+        MoxBar("设置", "账号 · 接口 · 角色设定 · 聊天 · 数据", onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             notice?.let { message -> item { MoxNotice(message) } }
-            item { MoxSection("接口配置") }
+
+            item { MoxSection("账号") }
             item {
                 MoxGroup {
-                    MoxNavRow(Icons.Outlined.Key, "接口配置", "大模型接口 · 语音 · 图像生成", MoxAccent, showDivider = false) {
+                    MoxNavRow(
+                        Icons.Outlined.PersonOutline,
+                        "个人资料",
+                        account.nickname.ifBlank { "昵称 / 头像 / 统计" },
+                        MoxAccent,
+                    ) { onOpen(SettingsPage.Profile) }
+                    MoxNavRow(
+                        Icons.Outlined.Key,
+                        "官网账号",
+                        if (account.email.isBlank()) "还没登录 · moxian.cloudzyro.app" else account.email,
+                        Color(0xFF4FB6A8),
+                        showDivider = false,
+                    ) { onOpen(SettingsPage.Profile) }
+                }
+            }
+
+            item { MoxSection("模型接口") }
+            item {
+                MoxGroup {
+                    MoxNavRow(Icons.Outlined.Key, "大模型接口", "地址 / 密钥 / 模型 / 测连通 / 系统提示词", MoxAccent, showDivider = false) {
                         onOpen(SettingsPage.ApiHub)
                     }
                 }
             }
-            item { MoxSection("数据与规则") }
+
+            item { MoxSection("角色与设定") }
             item {
                 MoxGroup {
-                    MoxNavRow(Icons.Outlined.PersonOutline, "角色卡", "${env.tavern.characters.size} 个角色 · 人设 / 开场白 / 世界书绑定", Color(0xFF2F6BFF)) {
+                    MoxNavRow(Icons.Outlined.PersonOutline, "角色卡", "${env.tavern.characters.size} 个角色 · 人设 / 开场白 / 头像 / 背景", Color(0xFF2F6BFF)) {
                         onOpen(SettingsPage.Characters)
                     }
                     MoxNavRow(Icons.Outlined.MenuBook, "世界书", "${env.tavern.lorebooks.size} 本 · 关键词触发 / 常驻 / 概率", Color(0xFF4FB6A8)) {
@@ -139,47 +162,44 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                     MoxNavRow(Icons.Outlined.Code, "正则规则", "${env.tavern.regexes.size} 条 · 回复文本替换", Color(0xFFE0A24E)) {
                         onOpen(SettingsPage.Regex)
                     }
-                    MoxNavRow(Icons.Outlined.Psychology, "记忆", "${env.memory.items.size} 条 · 候选箱 / 记忆库 / 归档", Color(0xFF4FB6A8)) {
+                    MoxNavRow(Icons.Outlined.Psychology, "记忆", "${env.memory.items.size} 条 · 候选箱 / 记忆库", Color(0xFF4FB6A8), showDivider = false) {
                         onOpen(SettingsPage.Memory)
                     }
-                    MoxNavRow(Icons.Outlined.FolderOpen, "数据管理", "导入导出角色卡 / 清空聊天记录", Color(0xFF7FA65A), showDivider = false) {
-                        onOpen(SettingsPage.Data)
-                    }
                 }
             }
-            item { MoxSection("外观") }
+
+            item { MoxSection("聊天") }
             item {
                 MoxGroup {
-                    MoxNavRow(Icons.Outlined.WbSunny, "主题与背景", "背景、图标风格、字号", Color(0xFFE07A8B), showDivider = false) {
+                    MoxNavRow(Icons.Outlined.WbSunny, "外观与背景", "全App背景、图标风格、字号、聊天节奏", Color(0xFFE07A8B)) {
                         onOpen(SettingsPage.Theme)
-                    }
-                }
-            }
-            item { MoxSection("运行设置") }
-            item {
-                MoxGroup {
-                    MoxNavRow(Icons.Outlined.Psychology, "在线状态", "在线：即时回复；离线推送需要云端，还没接", Color(0xFF5B8DEF)) {
-                        notice = "离线推送需要云端服务，纯本地版先把在线做好。"
-                    }
-                    MoxNavRow(Icons.Outlined.Schedule, "真实时间感知", "让角色知道现在几点、今天几号 · 还没接", Color(0xFF4FB6A8)) {
-                        notice = "真实时间感知还没接：要把设备时间注入提示词，下一版补。"
                     }
                     MoxNavRow(
                         Icons.Outlined.Settings,
                         "后台保护与自启动",
-                        "前台服务常驻 · 开机自动拉起 · 电池白名单",
+                        "前台服务常驻 · 开机拉起 · 电池白名单",
                         Color(0xFF9B7BE0),
                         showDivider = false,
                     ) { onOpen(SettingsPage.KeepAlive) }
                 }
             }
+
+            item { MoxSection("数据") }
+            item {
+                MoxGroup {
+                    MoxNavRow(Icons.Outlined.FolderOpen, "数据管理", "导入导出角色卡 / 清空聊天记录", Color(0xFF7FA65A), showDivider = false) {
+                        onOpen(SettingsPage.Data)
+                    }
+                }
+            }
+
             item { MoxSection("关于") }
             item {
                 MoxGroup {
                     MoxNavRow(Icons.Outlined.Campaign, "公告与更新", "官网 moxian.cloudzyro.app · 最新版本", Color(0xFF5B8DEF)) {
                         onOpen(SettingsPage.Notice)
                     }
-                    MoxNavRow(Icons.Outlined.Info, "关于墨线机", "版本 ${MoxianjiVersion.VERSION} · 开源致谢 · 声明", Color(0xFF8A9099), showDivider = false) {
+                    MoxNavRow(Icons.Outlined.Favorite, "关于墨线机", "版本 ${MoxianjiVersion.VERSION} · 声明 · 致谢", Color(0xFF8A9099), showDivider = false) {
                         onOpen(SettingsPage.About)
                     }
                 }
@@ -603,5 +623,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.51.0"
+    const val VERSION = "0.52.0"
 }
