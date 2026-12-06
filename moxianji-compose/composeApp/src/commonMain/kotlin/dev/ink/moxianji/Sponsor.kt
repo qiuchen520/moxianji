@@ -64,7 +64,7 @@ class SponsorStore(private val store: LayoutStore) {
 
     /** 兑换：校验格式后加 60 天（一码一设备）。返回提示文案。 */
     var wrongTries by mutableIntStateOf(0)
-    var lockUntil by mutableIntStateOf(0)
+    var lockUntil by mutableStateOf(0L)
 
     fun redeem(code: String): String {
         val now = nowMillis()
