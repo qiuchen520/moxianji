@@ -84,7 +84,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置：入口分类——
  * 接口配置 / 数据与规则 / 外观 / 运行设置 / 关于，一行一个入口，点进去是子页。
  */
-private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, Guard, Skills, Mcp, About, Credits }
+private enum class SettingsPage { Hub, Profile, ApiHub, Api, Models, Theme, Data, Characters, WorldBook, Presets, Regex, Memory, Personas, Notice, KeepAlive, Guard, Skills, Mcp, Sponsor, About, Credits }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -113,6 +113,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsPage.Guard -> GuardPage(env.guard) { page = SettingsPage.Hub }
         SettingsPage.Skills -> SkillsScreen(env.skills) { page = SettingsPage.Hub }
         SettingsPage.Mcp -> McpScreen(env.mcp) { page = SettingsPage.Hub }
+        SettingsPage.Sponsor -> SponsorScreen(remember { SponsorStore(env.store) }) { page = SettingsPage.Hub }
         SettingsPage.About -> AboutPage(
             onBack = { page = SettingsPage.Hub },
             onOpenCredits = { page = SettingsPage.Credits },
@@ -223,6 +224,9 @@ private fun SettingsHub(env: AppEnv, onBack: () -> Unit, onOpen: (SettingsPage) 
                 MoxGroup {
                     MoxNavRow(Icons.Outlined.Campaign, "公告与更新", "官网 moxian.cloudzyro.app · 最新版本", Color(0xFF5B8DEF)) {
                         onOpen(SettingsPage.Notice)
+                    }
+                    MoxNavRow(Icons.Outlined.Favorite, "赞赏与卡密", "公测免费 · 赞赏以后按两倍时长返还", Color(0xFFE0A24E)) {
+                        onOpen(SettingsPage.Sponsor)
                     }
                     MoxNavRow(Icons.Outlined.Favorite, "关于墨线机", "版本 ${MoxianjiVersion.VERSION} · 声明 · 致谢", Color(0xFF8A9099), showDivider = false) {
                         onOpen(SettingsPage.About)
@@ -869,5 +873,5 @@ private fun CreditsPage(onBack: () -> Unit) {
 
 /** 版本号：和 build.gradle.kts 的 versionName 保持一致。 */
 object MoxianjiVersion {
-    const val VERSION = "0.73.0"
+    const val VERSION = "0.74.0"
 }

@@ -87,3 +87,6 @@ expect fun stopSpeaking()
 
 /** 这台设备有没有可用的朗读引擎。 */
 expect fun ttsAvailable(): Boolean
+
+/** 用系统浏览器打开一个链接（赞赏/官网/卡密核销页）。 */
+expect fun openUrl(url: String)

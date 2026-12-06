@@ -61,6 +61,7 @@ fun App(clockText: String, store: LayoutStore) {
     var lastBackAt by remember { mutableStateOf(0L) }
         val account = remember { AccountStore(store) }
     var needOnboarding by remember { mutableStateOf(!account.onboarded) }
+    val sponsor = remember { SponsorStore(store) }
     val baseDensity = LocalDensity.current
     // 毛玻璃：由 liquid-glass 自动选档（API 31+ 真模糊，低版本降级成着色+描边）
     val glass = rememberLiquidGlassState()
@@ -129,6 +130,8 @@ fun App(clockText: String, store: LayoutStore) {
                     InkSplash { showSplash = false }
                 } else if (needOnboarding) {
                     AccountFlow { needOnboarding = false }
+                } else if (!sponsor.seen) {
+                    SponsorScreen(sponsor) { sponsor.seen = true }
                 } else if (openApp == null) {
                     DesktopContent(clockText, desk, settings, custom) { appId -> openApp = appId }
                     // 固定位置的「退出应用」三角：不随页面移动，样式全局统一

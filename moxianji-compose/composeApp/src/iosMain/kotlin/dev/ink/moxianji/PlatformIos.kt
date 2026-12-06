@@ -108,3 +108,6 @@ actual suspend fun httpRequest(
     val text = if (body != null) postJson(url, headers, body) else httpGet(url, headers)
     return HttpResult(200, emptyMap(), text)
 }
+
+// iOS 只保证编译：外部链接先不做。
+actual fun openUrl(url: String) = Unit

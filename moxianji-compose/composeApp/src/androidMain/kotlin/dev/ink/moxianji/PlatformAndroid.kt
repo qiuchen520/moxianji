@@ -520,3 +520,10 @@ actual suspend fun httpRequest(
         conn.disconnect()
     }
 }
+
+actual fun openUrl(url: String) {
+    val ctx = currentActivity ?: return
+    runCatching {
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    }
+}
